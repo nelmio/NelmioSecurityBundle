@@ -141,6 +141,15 @@ class FilterTest extends TestCase
                 'effective-directive' => 'script-src',
             ]],
             [true, new Request(), [
+                'source-file' => 'chrome-extension://gighmmpiobklfepjocnamgkkbiglidom',
+                'effective-directive' => 'script-src',
+            ]],
+            [true, new Request(), [
+                'blocked-uri' => 'inline',
+                'source-file' => 'chrome-extension',
+                'effective-directive' => 'style-src-elem',
+            ]],
+            [true, new Request(), [
                 'blocked-uri' => 'self',
                 'effective-directive' => 'script-src',
                 'script-sample' => 'try {  for(var lastpass_iter=0; lastpass',
