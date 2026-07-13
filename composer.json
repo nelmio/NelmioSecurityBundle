@@ -24,7 +24,6 @@
         "symfony/security-core": "^5.4 || ^6.3 || ^7.0 || ^8.0",
         "symfony/security-csrf": "^5.4 || ^6.3 || ^7.0 || ^8.0",
         "symfony/security-http": "^5.4 || ^6.3 || ^7.0 || ^8.0",
-        "symfony/yaml": "^5.4 || ^6.3 || ^7.0 || ^8.0",
         "ua-parser/uap-php": "^3.4.4"
     },
     "require-dev": {
@@ -39,6 +38,7 @@
         "symfony/cache": "^5.4 || ^6.3 || ^7.0 || ^8.0",
         "symfony/phpunit-bridge": "^6.3 || ^7.0 || ^8.0",
         "symfony/twig-bundle": "^5.4 || ^6.3 || ^7.0 || ^8.0",
+        "symfony/yaml": "^5.4 || ^6.3 || ^7.0 || ^8.0",
         "twig/twig": "^2.10 || ^3.0"
     },
     "autoload": {
