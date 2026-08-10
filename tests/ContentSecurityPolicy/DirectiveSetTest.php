@@ -445,6 +445,63 @@ class DirectiveSetTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider provideGranularSrcDirectives
+     *
+     * @param array<string, list<string>> $directives
+     */
+    public function testGranularSrcDirectives(string $expected, string $ua, array $directives): void
+    {
+        $ds = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => array_merge(['level1_fallback' => true], $directives)], 'enforce');
+
+        $request = new Request();
+        $request->headers->set('user-agent', $ua);
+        $this->assertSame($expected, $ds->buildHeaderValue($request));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: array<string, list<string>>}>
+     */
+    public static function provideGranularSrcDirectives(): array
+    {
+        $directives = [
+            'default-src' => ["'self'"],
+            'script-src-attr' => ["'unsafe-inline'"],
+            'script-src-elem' => ['script-elem.example.org', "'self'"],
+            'style-src-attr' => ["'unsafe-inline'"],
+            'style-src-elem' => ['style-elem.example.org', "'self'"],
+        ];
+
+        return [
+            // Chrome (CSP level 3) emits the granular directives.
+            'chrome emits granular directives' => [
+                'default-src \'self\'; '.
+                'script-src-attr \'unsafe-inline\'; '.
+                'script-src-elem script-elem.example.org \'self\'; '.
+                'style-src-attr \'unsafe-inline\'; '.
+                'style-src-elem style-elem.example.org \'self\'',
+                self::UA_CHROME,
+                $directives,
+            ],
+            // Granular directives fall back to script-src/style-src (not default-src),
+            // so they must NOT be dropped even when equal to default-src.
+            'granular directive equal to default-src is kept' => [
+                'default-src \'self\'; script-src-elem \'self\'',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'script-src-elem' => ["'self'"],
+                ],
+            ],
+            // Safari (CSP level 1) does not support them, so they are omitted.
+            'safari omits granular directives' => [
+                'default-src \'self\'',
+                self::UA_SAFARI,
+                $directives,
+            ],
+        ];
+    }
+
     private function createPolicyManager(): PolicyManager
     {
         return new PolicyManager(new UserAgentParser(new UAFamilyParser(Parser::create())));

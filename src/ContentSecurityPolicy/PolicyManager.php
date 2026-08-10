@@ -132,6 +132,10 @@ final class PolicyManager
                 'worker-src',
                 'prefetch-src',
                 'report-to',
+                'script-src-attr',
+                'script-src-elem',
+                'style-src-attr',
+                'style-src-elem',
             ]);
         }
 

@@ -196,7 +196,13 @@ The policy contains many different directives; ``default-src``, ``script-src``,
 ``object-src``, ``style-src``, ``img-src``, ``media-src``, ``frame-src``,
 ``font-src``, ``connect-src``, ``base-uri``, ``child-src``, ``form-action``,
 ``frame-ancestors``, ``plugin-types``, ``block-all-mixed-content``,
-``upgrade-insecure-requests``, ``report-uri``, ``manifest-src``.
+``upgrade-insecure-requests``, ``report-uri``, ``manifest-src``,
+``script-src-attr``, ``script-src-elem``, ``style-src-attr``, ``style-src-elem``.
+
+The granular ``script-src-attr``/``script-src-elem`` and
+``style-src-attr``/``style-src-elem`` directives fall back to ``script-src`` and
+``style-src`` respectively (not to ``default-src``), so they are always emitted
+as configured for browsers that support CSP level 3.
 
 You can provide an array of directives per content type, except for ``block-all-mixed-content``
 and ``upgrade-insecure-requests`` that only accept boolean values. Empty content
