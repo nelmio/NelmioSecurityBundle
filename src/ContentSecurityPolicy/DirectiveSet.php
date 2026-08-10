@@ -31,6 +31,8 @@ final class DirectiveSet
     public const TYPE_SRC_LIST = 'source-list';
     /** @internal */
     public const TYPE_REPORTING_GROUP = 'reporting-group';
+    /** @internal */
+    public const TYPE_TRUSTED_TYPES_LIST = 'trusted-types-list';
 
     /**
      * @var array<string, string>
@@ -57,6 +59,8 @@ final class DirectiveSet
         'worker-src' => self::TYPE_SRC_LIST,
         'prefetch-src' => self::TYPE_SRC_LIST,
         'report-to' => self::TYPE_REPORTING_GROUP,
+        'require-trusted-types-for' => self::TYPE_TRUSTED_TYPES_LIST,
+        'trusted-types' => self::TYPE_TRUSTED_TYPES_LIST,
     ];
 
     /**

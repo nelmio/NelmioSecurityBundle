@@ -61,7 +61,9 @@ final class PolicyManager
      */
     private function getChromeDirectives(): array
     {
-        return [...$this->getLevel3(), ...$this->getDraftDirectives()];
+        // Trusted Types is currently only shipped by Chromium-based browsers, so
+        // these directives are advertised for Chrome/Opera only.
+        return [...$this->getLevel3(), ...$this->getDraftDirectives(), 'require-trusted-types-for', 'trusted-types'];
     }
 
     /**

@@ -28,6 +28,8 @@ final class ContentSecurityPolicyParser
         'report-sample',
         'unsafe-allow-redirects',
         'none',
+        'script',            // require-trusted-types-for 'script'
+        'allow-duplicates',  // trusted-types 'allow-duplicates'
     ];
 
     /**

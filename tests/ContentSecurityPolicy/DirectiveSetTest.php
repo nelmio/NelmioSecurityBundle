@@ -445,6 +445,57 @@ class DirectiveSetTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider provideTrustedTypesConfig
+     *
+     * @param array<string, list<string>> $directives
+     */
+    public function testTrustedTypesDirectives(string $expected, string $ua, array $directives): void
+    {
+        $ds = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => array_merge(['level1_fallback' => true], $directives)], 'enforce');
+
+        $request = new Request();
+        $request->headers->set('user-agent', $ua);
+        $this->assertSame($expected, $ds->buildHeaderValue($request));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: array<string, list<string>>}>
+     */
+    public static function provideTrustedTypesConfig(): array
+    {
+        $directives = [
+            'default-src' => ["'self'"],
+            'require-trusted-types-for' => ['script'],
+            'trusted-types' => ['my-policy', 'allow-duplicates'],
+        ];
+
+        return [
+            // Chrome supports Trusted Types: both directives are emitted, and the
+            // `script` / `allow-duplicates` keywords are quoted, while the custom
+            // policy name is left untouched.
+            'chrome emits trusted types directives' => [
+                'default-src \'self\'; '.
+                'require-trusted-types-for \'script\'; '.
+                'trusted-types my-policy \'allow-duplicates\'',
+                self::UA_CHROME,
+                $directives,
+            ],
+            // Firefox does not support Trusted Types, so the directives are omitted.
+            'firefox omits trusted types directives' => [
+                'default-src \'self\'',
+                self::UA_FIREFOX,
+                $directives,
+            ],
+            // Safari does not support Trusted Types either.
+            'safari omits trusted types directives' => [
+                'default-src \'self\'',
+                self::UA_SAFARI,
+                $directives,
+            ],
+        ];
+    }
+
     private function createPolicyManager(): PolicyManager
     {
         return new PolicyManager(new UserAgentParser(new UAFamilyParser(Parser::create())));

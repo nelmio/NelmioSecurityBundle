@@ -41,6 +41,8 @@ class ContentSecurityPolicyParserTest extends TestCase
             ['report-sample', "'report-sample'"],
             ['unsafe-allow-redirects', "'unsafe-allow-redirects'"],
             ['none', "'none'"],
+            ['script', "'script'"],
+            ['allow-duplicates', "'allow-duplicates'"],
             ['hostname', 'hostname'],
             ['example.com', 'example.com'],
             ['http://example.com', 'http://example.com'],

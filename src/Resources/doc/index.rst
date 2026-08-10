@@ -196,13 +196,35 @@ The policy contains many different directives; ``default-src``, ``script-src``,
 ``object-src``, ``style-src``, ``img-src``, ``media-src``, ``frame-src``,
 ``font-src``, ``connect-src``, ``base-uri``, ``child-src``, ``form-action``,
 ``frame-ancestors``, ``plugin-types``, ``block-all-mixed-content``,
-``upgrade-insecure-requests``, ``report-uri``, ``manifest-src``.
+``upgrade-insecure-requests``, ``report-uri``, ``manifest-src``,
+``require-trusted-types-for``, ``trusted-types``.
 
 You can provide an array of directives per content type, except for ``block-all-mixed-content``
 and ``upgrade-insecure-requests`` that only accept boolean values. Empty content
 types will inherit from ``default-src``, specified content types will never inherit
 from ``default-src``. Please see the `Content Security Policy 1.0`_ and
 `Content Security Policy 2.0`_ specifications for details.
+
+Trusted Types
+~~~~~~~~~~~~~
+
+The ``require-trusted-types-for`` and ``trusted-types`` directives let you opt
+into `Trusted Types <https://www.w3.org/TR/trusted-types/>`_, which help lock
+down DOM XSS sinks. They are currently
+only honored by Chromium-based browsers, so they are emitted for those browsers
+only when ``browser_adaptive`` is enabled.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            enforce:
+                require-trusted-types-for:
+                    - 'script'
+                trusted-types:
+                    - my-policy
+                    - 'allow-duplicates'
 
 Each directive should be a domain, URI or keyword. The keyword ``'self'`` will
 allow content from the same origin as the page. If you need to allow inline
