@@ -444,12 +444,28 @@ nonce, nonce will not be generated.
         }
     </style>
 
-If you're not using Twig, you can use nonce functionality with the ``ContentSecurityPolicyListener``::
+If you're not using Twig, you can use nonce functionality with the ``ContentSecurityPolicyListener``,
+which is autowirable::
 
-    // generates a nonce at first time, returns the same nonce once generated
-    $listener->getNonce('script');
-    // or
-    $listener->getNonce('style');
+    use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
+
+    class MyService
+    {
+        public function __construct(private ContentSecurityPolicyListener $listener)
+        {
+        }
+
+        public function __invoke(): string
+        {
+            // generates a nonce at first time, returns the same nonce once generated
+            return $this->listener->getNonce('script');
+            // or
+            // return $this->listener->getNonce('style');
+        }
+    }
+
+``NonceGeneratorInterface`` and ``ShaComputerInterface`` are autowirable as well, should you need to
+generate a nonce or a hash outside of the current response.
 
 Reporting
 ~~~~~~~~~
