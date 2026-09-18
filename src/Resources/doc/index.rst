@@ -193,16 +193,20 @@ Content Security Policy
 
 Using CSP you can set a policy which modern browsers understand and will honor.
 The policy contains many different directives; ``default-src``, ``script-src``,
-``object-src``, ``style-src``, ``img-src``, ``media-src``, ``frame-src``,
+``script-src-elem``, ``script-src-attr``, ``object-src``, ``style-src``,
+``style-src-elem``, ``style-src-attr``, ``img-src``, ``media-src``, ``frame-src``,
 ``font-src``, ``connect-src``, ``base-uri``, ``child-src``, ``form-action``,
 ``frame-ancestors``, ``plugin-types``, ``block-all-mixed-content``,
-``upgrade-insecure-requests``, ``report-uri``, ``manifest-src``.
+``upgrade-insecure-requests``, ``report-uri``, ``report-to``, ``manifest-src``,
+``worker-src``, ``prefetch-src``, ``sandbox``, ``require-trusted-types-for``,
+``trusted-types``, ``fenced-frame-src``, ``webrtc``.
 
 You can provide an array of directives per content type, except for ``block-all-mixed-content``
-and ``upgrade-insecure-requests`` that only accept boolean values. Empty content
+and ``upgrade-insecure-requests`` that only accept boolean values, and ``sandbox``
+that accepts either a boolean or a list of tokens. Empty content
 types will inherit from ``default-src``, specified content types will never inherit
-from ``default-src``. Please see the `Content Security Policy 1.0`_ and
-`Content Security Policy 2.0`_ specifications for details.
+from ``default-src``. Please see the `Content Security Policy 1.0`_,
+`Content Security Policy 2.0`_ and `Content Security Policy 3.0`_ specifications for details.
 
 Each directive should be a domain, URI or keyword. The keyword ``'self'`` will
 allow content from the same origin as the page. If you need to allow inline
@@ -310,6 +314,86 @@ to the default logger, to enable add the following to your ``routes.yaml``:
     nelmio_security:
         csp:
             compat_headers: false
+
+CSP Level 3 directives
+~~~~~~~~~~~~~~~~~~~~~~
+
+`Content Security Policy 3.0`_ splits ``script-src`` and ``style-src`` into more
+granular directives: ``script-src-elem`` / ``style-src-elem`` govern ``<script>``
+and ``<style>`` elements (and external resources), while ``script-src-attr`` /
+``style-src-attr`` govern inline event handlers (``onclick="..."``) and ``style``
+attributes. When a granular directive is set, browsers use it instead of the
+generic one, so the bundle automatically repeats the nonces and hashes it computes
+on ``script-src-elem`` and ``style-src-elem`` (never on ``-attr``, where nonces do
+not apply). A granular directive whose value is identical to the directive it falls
+back to is omitted from the header.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            enforce:
+                default-src: ['self']
+                script-src: ['self']
+                script-src-elem: ['self', 'https://cdn.example.org']
+                script-src-attr: ['none'] # no inline event handlers
+                style-src-attr: ['unsafe-hashes', "'sha256-...'"] # allow a specific style attribute
+
+The ``sandbox`` directive applies an ``<iframe>``-like sandbox to the page. Set it to
+``true`` to enable all restrictions, or to a list of tokens to relax some of them:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            enforce:
+                sandbox: ['allow-scripts', 'allow-forms', 'allow-same-origin']
+
+.. note::
+
+    Browsers ignore ``sandbox`` when sent in the ``Content-Security-Policy-Report-Only``
+    header, so it has no effect under ``report``.
+
+`Trusted Types`_ are configured with ``require-trusted-types-for`` and
+``trusted-types``. Values are quoted automatically:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            enforce:
+                require-trusted-types-for: ['script']
+                trusted-types: ['default', 'my-policy', 'allow-duplicates']
+
+The other Level 3 directives (``fenced-frame-src``, ``webrtc``, ``worker-src``,
+``manifest-src``, ``report-to``) are configured as any source list.
+
+Strict CSP
+~~~~~~~~~~
+
+Combined with the nonce support described below, ``'strict-dynamic'`` lets you
+deploy a `strict CSP`_ that does not depend on host allow lists: scripts carrying
+the nonce are trusted, as well as the scripts they load dynamically, and host
+sources are ignored by browsers supporting Level 3.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            enforce:
+                level1_fallback: false
+                default-src: ['self']
+                script-src: ['strict-dynamic']
+                object-src: ['none']
+                base-uri: ['none']
+
+.. code-block:: html+twig
+
+    <script nonce="{{ csp_nonce('script') }}" src="{{ asset('app.js') }}"></script>
 
 Using browser adaptive directives
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1288,6 +1372,9 @@ and can be used independently or together.
 .. _`HSTS`: http://tools.ietf.org/html/draft-hodges-strict-transport-sec-02
 .. _`Content Security Policy 1.0`: https://www.w3.org/TR/2012/CR-CSP-20121115/
 .. _`Content Security Policy 2.0`: https://www.w3.org/TR/2015/CR-CSP2-20150721/
+.. _`Content Security Policy 3.0`: https://www.w3.org/TR/CSP3/
+.. _`Trusted Types`: https://www.w3.org/TR/trusted-types/
+.. _`strict CSP`: https://web.dev/articles/strict-csp
 .. _`JSON payload`: https://developer.mozilla.org/en-US/docs/Security/CSP/Using_CSP_violation_reports#Sample_violation_report
 .. _`Twitter SecureHeaders library`: https://github.com/twitter/secureheaders
 .. _`not well supported`: https://developer.mozilla.org/en-US/docs/Web/HTTP/X-Frame-Options

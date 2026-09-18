@@ -362,6 +362,91 @@ class DirectiveSetTest extends TestCase
                     'report-uri' => ['/csp/report1', '/csp/report2'],
                 ],
             ],
+            'level 3 directives' => [
+                'default-src \'self\'; '.
+                'sandbox allow-scripts allow-forms; '.
+                'script-src \'self\' \'strict-dynamic\'; '.
+                'script-src-attr \'none\'; '.
+                'script-src-elem \'self\' cdn.example.org; '.
+                'style-src-attr \'unsafe-hashes\' \'sha256-abc\'; '.
+                'style-src-elem \'self\' fonts.example.org; '.
+                'require-trusted-types-for \'script\'; '.
+                'trusted-types default my-policy \'allow-duplicates\'; '.
+                'fenced-frame-src ads.example.org; '.
+                'webrtc \'block\'',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'sandbox' => ['allow-scripts', 'allow-forms'],
+                    'script-src' => ["'self'", 'strict-dynamic'],
+                    'script-src-elem' => ["'self'", 'cdn.example.org'],
+                    'script-src-attr' => ['none'],
+                    'style-src-elem' => ["'self'", 'fonts.example.org'],
+                    'style-src-attr' => ['unsafe-hashes', "'sha256-abc'"],
+                    'require-trusted-types-for' => ['script'],
+                    'trusted-types' => ['default', 'my-policy', 'allow-duplicates'],
+                    'fenced-frame-src' => ['ads.example.org'],
+                    'webrtc' => ['block'],
+                ],
+            ],
+            'sandbox without token' => [
+                'default-src \'self\'; sandbox',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'sandbox' => true,
+                ],
+            ],
+            'sandbox disabled' => [
+                'default-src \'self\'',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'sandbox' => false,
+                ],
+            ],
+            'level 3 directives identical to their fallback are omitted' => [
+                'default-src \'self\'; '.
+                'child-src \'self\' frames.example.org; '.
+                'script-src \'self\' scripts.example.org; '.
+                'style-src \'self\' styles.example.org',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'child-src' => ["'self'", 'frames.example.org'],
+                    'frame-src' => ["'self'", 'frames.example.org'],
+                    'worker-src' => ["'self'", 'frames.example.org'],
+                    'script-src' => ["'self'", 'scripts.example.org'],
+                    'script-src-elem' => ["'self'", 'scripts.example.org'],
+                    'script-src-attr' => ["'self'", 'scripts.example.org'],
+                    'style-src' => ["'self'", 'styles.example.org'],
+                    'style-src-elem' => ["'self'", 'styles.example.org'],
+                    'style-src-attr' => ["'self'", 'styles.example.org'],
+                ],
+            ],
+            'worker-src falls back to script-src when child-src is not set' => [
+                'default-src \'self\'; '.
+                'frame-src \'self\' frames.example.org; '.
+                'script-src \'self\' scripts.example.org',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'frame-src' => ["'self'", 'frames.example.org'],
+                    'worker-src' => ["'self'", 'scripts.example.org'],
+                    'script-src' => ["'self'", 'scripts.example.org'],
+                ],
+            ],
+            'a directive equal to default-src but different from its direct fallback is kept' => [
+                'default-src \'self\'; '.
+                'child-src frames.example.org; '.
+                'frame-src \'self\'',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'child-src' => ['frames.example.org'],
+                    'frame-src' => ["'self'"],
+                ],
+            ],
         ];
     }
 
@@ -442,7 +527,107 @@ class DirectiveSetTest extends TestCase
                     'style-src' => ['sha2'],
                 ],
             ],
+            'signatures are repeated on script-src-elem and style-src-elem' => [
+                'default-src \'self\'; '.
+                'script-src \'self\' \'sha-1\'; '.
+                'script-src-attr \'none\'; '.
+                'script-src-elem \'self\' cdn.example.org \'sha-1\'; '.
+                'style-src \'self\' \'sha2\'; '.
+                'style-src-attr \'none\'; '.
+                'style-src-elem \'self\' fonts.example.org \'sha2\'',
+                [
+                    'enforce' => [
+                        'level1_fallback' => false,
+                        'default-src' => ["'self'"],
+                        'script-src' => ["'self'"],
+                        'script-src-elem' => ["'self'", 'cdn.example.org'],
+                        'script-src-attr' => ['none'],
+                        'style-src' => ["'self'"],
+                        'style-src-elem' => ["'self'", 'fonts.example.org'],
+                        'style-src-attr' => ['none'],
+                    ],
+                ],
+                [
+                    'script-src' => ['sha-1'],
+                    'style-src' => ['sha2'],
+                ],
+            ],
+            'signatures are repeated on -elem directives with level 1 fallback' => [
+                'default-src \'self\'; '.
+                'script-src \'self\' \'unsafe-inline\' \'nonce-abc\'; '.
+                'script-src-elem \'self\' cdn.example.org \'unsafe-inline\' \'nonce-abc\'',
+                [
+                    'enforce' => [
+                        'level1_fallback' => true,
+                        'default-src' => ["'self'"],
+                        'script-src' => ["'self'"],
+                        'script-src-elem' => ["'self'", 'cdn.example.org'],
+                    ],
+                ],
+                [
+                    'script-src' => ['nonce-abc'],
+                ],
+            ],
+            'signatures are repeated on -elem directives derived from default-src' => [
+                'default-src \'self\'; '.
+                'script-src-elem \'self\' cdn.example.org \'nonce-abc\'; '.
+                'script-src \'self\' \'nonce-abc\'',
+                [
+                    'enforce' => [
+                        'level1_fallback' => false,
+                        'default-src' => ["'self'"],
+                        'script-src-elem' => ["'self'", 'cdn.example.org'],
+                    ],
+                ],
+                [
+                    'script-src' => ['nonce-abc'],
+                ],
+            ],
+            'strict-dynamic with nonce' => [
+                'default-src \'self\'; base-uri \'none\'; object-src \'none\'; script-src \'strict-dynamic\' \'nonce-abc\'',
+                [
+                    'enforce' => [
+                        'level1_fallback' => false,
+                        'default-src' => ["'self'"],
+                        'script-src' => ['strict-dynamic'],
+                        'object-src' => ['none'],
+                        'base-uri' => ['none'],
+                    ],
+                ],
+                [
+                    'script-src' => ['nonce-abc'],
+                ],
+            ],
         ];
+    }
+
+    public function testSandboxCannotBeSetWithoutValueOnOtherDirectives(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The CSP directive "script-src" requires a value.');
+
+        $directiveSet->setDirective('script-src', true);
+    }
+
+    public function testSandboxCanBeSetWithoutValue(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet->setDirective('sandbox', true);
+
+        $this->assertTrue($directiveSet->getDirective('sandbox'));
+        $this->assertSame('sandbox', $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    public function testUnknownDirectiveIsRejected(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown CSP directive name: navigate-to');
+
+        $directiveSet->setDirective('navigate-to', "'self'");
     }
 
     private function createPolicyManager(): PolicyManager

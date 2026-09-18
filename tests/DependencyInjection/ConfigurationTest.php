@@ -101,6 +101,76 @@ class ConfigurationTest extends TestCase
         $this->assertTrue($config['csp']['report']['block-all-mixed-content']);
     }
 
+    public function testCspWithLevel3Directives(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "csp:\n".
+            "  enforce:\n".
+            "    script-src-elem:\n".
+            "      - 'self'\n".
+            "    script-src-attr: ['none']\n".
+            "    style-src-elem: ['self']\n".
+            "    style-src-attr: ['none']\n".
+            "    require-trusted-types-for: ['script']\n".
+            "    trusted-types: ['default', 'allow-duplicates']\n".
+            "    fenced-frame-src: ['none']\n".
+            "    webrtc: ['block']\n".
+            "    sandbox:\n".
+            "      - allow-scripts\n".
+            "      - allow-forms\n"
+        );
+
+        $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
+        $this->assertSame(['self'], $config['csp']['enforce']['script-src-elem']);
+        $this->assertSame(['none'], $config['csp']['enforce']['script-src-attr']);
+        $this->assertSame(['self'], $config['csp']['enforce']['style-src-elem']);
+        $this->assertSame(['none'], $config['csp']['enforce']['style-src-attr']);
+        $this->assertSame(['script'], $config['csp']['enforce']['require-trusted-types-for']);
+        $this->assertSame(['default', 'allow-duplicates'], $config['csp']['enforce']['trusted-types']);
+        $this->assertSame(['none'], $config['csp']['enforce']['fenced-frame-src']);
+        $this->assertSame(['block'], $config['csp']['enforce']['webrtc']);
+        $this->assertSame(['allow-scripts', 'allow-forms'], $config['csp']['enforce']['sandbox']);
+    }
+
+    public function testCspSandboxDefaultsToFalse(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "csp:\n".
+            "  enforce:\n".
+            "    default-src: ['self']\n"
+        );
+
+        $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
+        $this->assertFalse($config['csp']['enforce']['sandbox']);
+    }
+
+    public function testCspSandboxAcceptsBoolean(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "csp:\n".
+            "  enforce:\n".
+            "    sandbox: true\n"
+        );
+
+        $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
+        $this->assertTrue($config['csp']['enforce']['sandbox']);
+    }
+
+    public function testCspSandboxRejectsInvalidValue(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageMatches('/The "sandbox" directive must be a boolean or a list of sandbox tokens/');
+
+        $this->processYamlConfiguration(
+            "csp:\n".
+            "  enforce:\n".
+            "    sandbox: allow-scripts\n"
+        );
+    }
+
     public function testBrowserAdaptiveArray(): void
     {
         $config = $this->processYamlConfiguration(

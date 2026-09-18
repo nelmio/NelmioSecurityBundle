@@ -115,6 +115,27 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         );
     }
 
+    public function testNonceAndSignaturesAreRepeatedOnElemDirectives(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('12345');
+
+        $listener = $this->buildSimpleListener([
+            'default-src' => "'self'",
+            'script-src' => "'self'",
+            'script-src-elem' => "'self' cdn.example.org",
+            'script-src-attr' => "'none'",
+            'style-src-elem' => "'self' fonts.example.org",
+        ]);
+        $response = $this->callListener($listener, '/', true, 'text/html', ['scripts' => ['<script></script>'], 'styles' => ['<style></style>']], 3);
+
+        $this->assertSame(
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'sha-script' 'nonce-12345'; script-src-elem 'self' cdn.example.org 'unsafe-inline' 'sha-script' 'nonce-12345'; script-src-attr 'none'; style-src-elem 'self' fonts.example.org 'unsafe-inline' 'sha-style' 'nonce-12345'; style-src 'self' 'unsafe-inline' 'sha-style' 'nonce-12345'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
     public function testDefaultWithAddScript(): void
     {
         $this->nonceGenerator

@@ -28,6 +28,19 @@ final class ContentSecurityPolicyParser
         'report-sample',
         'unsafe-allow-redirects',
         'none',
+        'inline-speculation-rules',
+        'allow-duplicates',
+    ];
+
+    /**
+     * Directives whose values are keywords only (e.g. `webrtc 'allow'`),
+     * they are always quoted whatever their value.
+     *
+     * @var list<string>
+     */
+    private array $keywordOnlyDirectives = [
+        'require-trusted-types-for',
+        'webrtc',
     ];
 
     /**
@@ -35,13 +48,13 @@ final class ContentSecurityPolicyParser
      *
      * @return string|true
      */
-    public function parseSourceList($sourceList)
+    public function parseSourceList($sourceList, ?string $directive = null)
     {
         if (!\is_array($sourceList)) {
             return $sourceList;
         }
 
-        $sourceList = $this->quoteKeywords($sourceList);
+        $sourceList = $this->quoteKeywords($sourceList, $directive);
 
         return implode(' ', $sourceList);
     }
@@ -51,8 +64,17 @@ final class ContentSecurityPolicyParser
      *
      * @return list<string>
      */
-    private function quoteKeywords(array $sourceList): array
+    private function quoteKeywords(array $sourceList, ?string $directive): array
     {
+        if (null !== $directive && \in_array($directive, $this->keywordOnlyDirectives, true)) {
+            return array_map(
+                static function (string $source): string {
+                    return 0 === strpos($source, "'") ? $source : \sprintf("'%s'", $source);
+                },
+                $sourceList
+            );
+        }
+
         $keywords = $this->keywords;
 
         return array_map(
