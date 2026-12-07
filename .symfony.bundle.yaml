@@ -6,4 +6,5 @@ maintained_branches:
     - 3.10.x
 current_branch: 3.9.x
 dev_branch: 3.10.x
+dev_branch_alias: 3.10.x
 doc_dir: src/Resources/doc/
