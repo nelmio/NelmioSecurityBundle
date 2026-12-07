@@ -40,7 +40,7 @@ class FilterTest extends TestCase
     public function testScenario(bool $expected, Request $request, array $payload): void
     {
         $filter = new Filter([
-            new BrowserBugsNoiseDetector(Parser::create()),
+            new BrowserBugsNoiseDetector(),
             new DomainsNoiseDetector(),
             new DomainsRegexNoiseDetector(),
             new InjectedScriptsNoiseDetector(),
@@ -56,21 +56,6 @@ class FilterTest extends TestCase
 
     public static function provideVariousCases(): array
     {
-        $firefox42 = new Request();
-        $firefox42->headers->set('user-agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/42.0');
-
-        $iceweasel38 = new Request();
-        $iceweasel38->headers->set('user-agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:38.0) Gecko/20100101 Firefox/38.0 Iceweasel/38.7.1');
-
-        $ff43mobile = new Request();
-        $ff43mobile->headers->set('user-agent', 'Mozilla/5.0 (Android 4.1.1; Tablet; rv:43.0) Gecko/43.0 Firefox/43.0');
-
-        $firefox43 = new Request();
-        $firefox43->headers->set('user-agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/43.0');
-
-        $firefox49 = new Request();
-        $firefox49->headers->set('user-agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/49.0');
-
         return [
             [true, new Request(), [
                 'blocked-uri' => 'https://static.cmptch.com',
@@ -182,34 +167,6 @@ window.AG_onLoad = function(func)',
                 'effective-directive' => 'script-src',
                 'script-sample' => "\n ;(function installGlobalHook(window) {",
             ]],
-            [true, $firefox42, [
-                'blocked-uri' => 'self',
-                'effective-directive' => 'script-src',
-            ]],
-            [true, $firefox42, [
-                'blocked-uri' => 'about',
-                'effective-directive' => 'base-uri',
-            ]],
-            [true, $firefox42, [
-                'blocked-uri' => 'about:blank',
-                'effective-directive' => 'base-uri',
-            ]],
-            [true, $iceweasel38, [
-                'blocked-uri' => 'about:blank',
-                'effective-directive' => 'base-uri',
-            ]],
-            [true, $ff43mobile, [
-                'blocked-uri' => 'about:blank',
-                'effective-directive' => 'base-uri',
-            ]],
-            [false, $firefox43, [
-                'blocked-uri' => 'self',
-                'effective-directive' => 'script-src',
-            ]],
-            [false, $firefox49, [
-                'blocked-uri' => 'about:blank',
-                'effective-directive' => 'base-uri',
-            ]],
             [true, new Request(), [
                 'blocked-uri' => 'ms-appx-web://',
                 'effective-directive' => 'script-src',
@@ -249,5 +206,107 @@ window.AG_onLoad = function(func)',
                 'effective-directive' => 'style-src-attr',
             ]],
         ];
+    }
+
+    /**
+     * Without a user agent parser, the bugs of Firefox 48 and older are no longer recognized.
+     *
+     * @dataProvider provideOldFirefoxReports
+     *
+     * @phpstan-param ReportData $payload
+     */
+    public function testOldFirefoxReportsAreNotFilteredWithoutAParser(bool $filteredWithAParser, string $userAgent, array $payload): void
+    {
+        $request = new Request();
+        $request->headers->set('user-agent', $userAgent);
+
+        $this->assertFalse((new BrowserBugsNoiseDetector())->match(new Report($payload), $request));
+    }
+
+    /**
+     * @group legacy
+     *
+     * @dataProvider provideOldFirefoxReports
+     *
+     * @phpstan-param ReportData $payload
+     */
+    public function testOldFirefoxReportsAreFilteredWithADeprecatedParser(bool $filteredWithAParser, string $userAgent, array $payload): void
+    {
+        $request = new Request();
+        $request->headers->set('user-agent', $userAgent);
+
+        $detector = null;
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.10.0: Passing a user agent parser to "Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\BrowserBugsNoiseDetector" is deprecated and will not be possible in 4.0: it only serves to recognize the reports of Firefox 48 and older, released in 2016.',
+        ], $this->collectDeprecations(static function () use (&$detector): void {
+            $detector = new BrowserBugsNoiseDetector(Parser::create());
+        }));
+        $this->assertInstanceOf(BrowserBugsNoiseDetector::class, $detector);
+
+        $this->assertSame($filteredWithAParser, $detector->match(new Report($payload), $request));
+    }
+
+    /**
+     * @return array<string, array{bool, string, array<string, string>}>
+     */
+    public static function provideOldFirefoxReports(): array
+    {
+        $firefox42 = 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/42.0';
+
+        return [
+            'Firefox 42, script-src self' => [true, $firefox42, [
+                'blocked-uri' => 'self',
+                'effective-directive' => 'script-src',
+            ]],
+            'Firefox 42, base-uri about' => [true, $firefox42, [
+                'blocked-uri' => 'about',
+                'effective-directive' => 'base-uri',
+            ]],
+            'Firefox 42, base-uri about:blank' => [true, $firefox42, [
+                'blocked-uri' => 'about:blank',
+                'effective-directive' => 'base-uri',
+            ]],
+            'Iceweasel 38, base-uri about:blank' => [true, 'Mozilla/5.0 (X11; Linux x86_64; rv:38.0) Gecko/20100101 Firefox/38.0 Iceweasel/38.7.1', [
+                'blocked-uri' => 'about:blank',
+                'effective-directive' => 'base-uri',
+            ]],
+            'Firefox Mobile 43, base-uri about:blank' => [true, 'Mozilla/5.0 (Android 4.1.1; Tablet; rv:43.0) Gecko/43.0 Firefox/43.0', [
+                'blocked-uri' => 'about:blank',
+                'effective-directive' => 'base-uri',
+            ]],
+            'Firefox 43, script-src self' => [false, 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/43.0', [
+                'blocked-uri' => 'self',
+                'effective-directive' => 'script-src',
+            ]],
+            'Firefox 49, base-uri about:blank' => [false, 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/49.0', [
+                'blocked-uri' => 'about:blank',
+                'effective-directive' => 'base-uri',
+            ]],
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function collectDeprecations(callable $callback): array
+    {
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $callback();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
     }
 }

@@ -19,17 +19,24 @@ use UAParser\Parser;
 
 final class BrowserBugsNoiseDetector implements NoiseDetectorInterface
 {
-    private Parser $uaParser;
+    private ?Parser $uaParser;
 
-    public function __construct(Parser $uaParser)
+    /**
+     * @param Parser|null $uaParser deprecated since 3.10: only needed to recognize the reports of Firefox 48 and older
+     */
+    public function __construct(?Parser $uaParser = null)
     {
+        if (null !== $uaParser) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Passing a user agent parser to "%s" is deprecated and will not be possible in 4.0: it only serves to recognize the reports of Firefox 48 and older, released in 2016.', self::class);
+        }
+
         $this->uaParser = $uaParser;
     }
 
     public function match(Report $report, Request $request): bool
     {
         // https://bugzilla.mozilla.org/show_bug.cgi?id=1026520
-        if ('script-src' === $report->getDirective() && 'self' === $report->getUri()) {
+        if (null !== $this->uaParser && 'script-src' === $report->getDirective() && 'self' === $report->getUri()) {
             if (null !== $ua = $request->headers->get('user-agent')) {
                 $result = $this->uaParser->parse($ua);
 
@@ -45,7 +52,7 @@ final class BrowserBugsNoiseDetector implements NoiseDetectorInterface
         }
 
         // https://bugzilla.mozilla.org/show_bug.cgi?id=1263286
-        if ('base-uri' === $report->getDirective() && \in_array($report->getUri(), ['about:blank', 'about'], true)) {
+        if (null !== $this->uaParser && 'base-uri' === $report->getDirective() && \in_array($report->getUri(), ['about:blank', 'about'], true)) {
             if (null !== $ua = $request->headers->get('user-agent')) {
                 $result = $this->uaParser->parse($ua);
 

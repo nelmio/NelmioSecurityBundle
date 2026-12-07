@@ -50,6 +50,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             ])
 
         ->set('nelmio_security.ua_parser.ua_php.provider', Parser::class)
+            ->deprecate('nelmio/security-bundle', '3.10.0', 'The "%service_id%" service is deprecated and will be removed in 4.0, which no longer requires "ua-parser/uap-php".')
             ->factory([Parser::class, 'create'])
 
         ->set('nelmio_security.policy_manager', PolicyManager::class)
@@ -76,9 +77,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->set('nelmio_security.csp_report.filter.noise_detector_injected_scripts', InjectedScriptsNoiseDetector::class)
 
         ->set('nelmio_security.csp_report.filter.noise_detector_browser_bugs', BrowserBugsNoiseDetector::class)
-            ->args([
-                new ReferenceConfigurator('nelmio_security.ua_parser.ua_php.provider'),
-            ])
 
         ->set('nelmio_security.csp_report.log_formatter', LogFormatter::class)
 

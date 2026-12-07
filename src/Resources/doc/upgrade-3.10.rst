@@ -17,6 +17,9 @@ Changes in behavior
   environment.
 * The report endpoint drops the violations triggered by Chrome extensions: they no longer show up in
   your logs.
+* The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
+  drops the false positives of Firefox 48 and older, released in 2016. The other browser bugs it knows
+  are still dropped.
 * Leaving ``signed_cookie.hash_algo`` out no longer triggers a deprecation, as in 3.9.1. The deprecation,
   added in 3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays
   the default, and the cookies signed so far stay valid.
@@ -77,6 +80,10 @@ Content Security Policy
   ``UAFamilyParser``, ``UAFamilyParserInterface`` and ``PsrCacheUAFamilyParser``), the
   ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the argument of the
   ``PolicyManager`` constructor. Remove the parser you declared for ``browser_adaptive.parser``.
+* Passing a user agent parser to ``BrowserBugsNoiseDetector`` is deprecated, and so is the
+  ``nelmio_security.ua_parser.ua_php.provider`` service: they only served to recognize the reports of
+  Firefox 48 and older. 4.0 no longer requires ``ua-parser/uap-php``: if your application uses it,
+  require it in its ``composer.json``.
 * The ``plugin-types`` and ``prefetch-src`` directives are deprecated: they left the specification.
   Remove them, and restrict plugins with ``object-src``.
 * The ``block-all-mixed-content`` directive is deprecated: browsers now block or upgrade mixed content on
