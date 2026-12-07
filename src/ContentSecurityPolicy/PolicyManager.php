@@ -75,7 +75,7 @@ final class PolicyManager
      */
     private function getLevel1(): array
     {
-        static $directives = [
+        return [
             'default-src',
             'connect-src',
             'font-src',
@@ -88,8 +88,6 @@ final class PolicyManager
             'style-src',
             'report-uri',
         ];
-
-        return $directives;
     }
 
     /**
@@ -97,19 +95,13 @@ final class PolicyManager
      */
     private function getLevel2(): array
     {
-        static $directives = null;
-
-        if (null === $directives) {
-            $directives = array_merge($this->getLevel1(), [
-                'base-uri',
-                'child-src',
-                'form-action',
-                'frame-ancestors',
-                'plugin-types',
-            ]);
-        }
-
-        return $directives;
+        return array_merge($this->getLevel1(), [
+            'base-uri',
+            'child-src',
+            'form-action',
+            'frame-ancestors',
+            'plugin-types',
+        ]);
     }
 
     /**
@@ -117,19 +109,13 @@ final class PolicyManager
      */
     private function getLevel3(): array
     {
-        static $directives = null;
-
-        if (null === $directives) {
-            $directives = array_merge($this->getLevel2(), [
-                'manifest-src',
-                'reflected-xss',
-                'worker-src',
-                'prefetch-src',
-                'report-to',
-            ]);
-        }
-
-        return $directives;
+        return array_merge($this->getLevel2(), [
+            'manifest-src',
+            'reflected-xss',
+            'worker-src',
+            'prefetch-src',
+            'report-to',
+        ]);
     }
 
     /**
@@ -137,11 +123,9 @@ final class PolicyManager
      */
     private function getDraftDirectives(): array
     {
-        static $directives = [
+        return [
             'block-all-mixed-content',
             'upgrade-insecure-requests',
         ];
-
-        return $directives;
     }
 }
