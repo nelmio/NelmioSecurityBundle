@@ -59,7 +59,6 @@ final class PolicyManager
             'child-src',
             'form-action',
             'frame-ancestors',
-            'plugin-types',
         ]);
     }
 
@@ -71,7 +70,6 @@ final class PolicyManager
         return array_merge($this->getLevel2(), [
             'manifest-src',
             'worker-src',
-            'prefetch-src',
             'report-to',
             'script-src-attr',
             'script-src-elem',
@@ -90,7 +88,6 @@ final class PolicyManager
     private function getDraftDirectives(): array
     {
         return [
-            'block-all-mixed-content',
             'upgrade-insecure-requests',
         ];
     }

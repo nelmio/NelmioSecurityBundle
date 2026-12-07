@@ -49,7 +49,6 @@ class DirectiveSetTest extends TestCase
             [
                 'default-src example.org \'self\'; '.
                 'base-uri base-uri.example.org \'self\'; '.
-                'block-all-mixed-content; '.
                 'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
@@ -60,7 +59,6 @@ class DirectiveSetTest extends TestCase
                 'manifest-src manifest.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
-                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
                 'upgrade-insecure-requests; '.
@@ -86,8 +84,6 @@ class DirectiveSetTest extends TestCase
                     'child-src' => ['child-src.example.org', "'self'"],
                     'form-action' => ['form-action.example.org', "'self'"],
                     'frame-ancestors' => ['frame-ancestors.example.org', "'self'"],
-                    'plugin-types' => ['application/shockwave-flash'],
-                    'block-all-mixed-content' => true,
                     'upgrade-insecure-requests' => true,
                 ],
             ],
@@ -95,7 +91,6 @@ class DirectiveSetTest extends TestCase
             [
                 'default-src example.org \'self\'; '.
                 'base-uri base-uri.example.org \'self\'; '.
-                'block-all-mixed-content; '.
                 'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
@@ -106,7 +101,6 @@ class DirectiveSetTest extends TestCase
                 'manifest-src manifest.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
-                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
                 'upgrade-insecure-requests; '.
@@ -132,8 +126,6 @@ class DirectiveSetTest extends TestCase
                     'child-src' => ['child-src.example.org', "'self'"],
                     'form-action' => ['form-action.example.org', "'self'"],
                     'frame-ancestors' => ['frame-ancestors.example.org', "'self'"],
-                    'plugin-types' => ['application/shockwave-flash'],
-                    'block-all-mixed-content' => true,
                     'upgrade-insecure-requests' => true,
                 ],
             ],
@@ -141,7 +133,6 @@ class DirectiveSetTest extends TestCase
             [
                 'default-src example.org \'self\'; '.
                 'base-uri base-uri.example.org \'self\'; '.
-                'block-all-mixed-content; '.
                 'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
@@ -151,7 +142,6 @@ class DirectiveSetTest extends TestCase
                 'img-src img.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
-                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
                 'upgrade-insecure-requests; '.
@@ -176,8 +166,6 @@ class DirectiveSetTest extends TestCase
                     'child-src' => ['child-src.example.org', "'self'"],
                     'form-action' => ['form-action.example.org', "'self'"],
                     'frame-ancestors' => ['frame-ancestors.example.org', "'self'"],
-                    'plugin-types' => ['application/shockwave-flash'],
-                    'block-all-mixed-content' => true,
                     'upgrade-insecure-requests' => true,
                 ],
             ],
@@ -185,7 +173,6 @@ class DirectiveSetTest extends TestCase
             [
                 'default-src example.org \'self\'; '.
                 'base-uri base-uri.example.org \'self\'; '.
-                'block-all-mixed-content; '.
                 'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
@@ -196,7 +183,6 @@ class DirectiveSetTest extends TestCase
                 'manifest-src media.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
-                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
                 'upgrade-insecure-requests; '.
@@ -222,8 +208,6 @@ class DirectiveSetTest extends TestCase
                     'child-src' => ['child-src.example.org', "'self'"],
                     'form-action' => ['form-action.example.org', "'self'"],
                     'frame-ancestors' => ['frame-ancestors.example.org', "'self'"],
-                    'plugin-types' => ['application/shockwave-flash'],
-                    'block-all-mixed-content' => true,
                     'upgrade-insecure-requests' => true,
                 ],
             ],
@@ -231,7 +215,6 @@ class DirectiveSetTest extends TestCase
             [
                 'default-src example.org \'self\'; '.
                 'base-uri base-uri.example.org \'self\'; '.
-                'block-all-mixed-content; '.
                 'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
@@ -241,7 +224,6 @@ class DirectiveSetTest extends TestCase
                 'img-src img.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
-                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
                 'upgrade-insecure-requests; '.
@@ -266,8 +248,6 @@ class DirectiveSetTest extends TestCase
                     'child-src' => ['child-src.example.org', "'self'"],
                     'form-action' => ['form-action.example.org', "'self'"],
                     'frame-ancestors' => ['frame-ancestors.example.org', "'self'"],
-                    'plugin-types' => ['application/shockwave-flash'],
-                    'block-all-mixed-content' => true,
                     'upgrade-insecure-requests' => true,
                 ],
             ],
@@ -284,7 +264,6 @@ class DirectiveSetTest extends TestCase
                 'img-src img.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
-                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
                 'report-uri http://report-uri; '.
@@ -308,8 +287,6 @@ class DirectiveSetTest extends TestCase
                     'child-src' => ['child-src.example.org', "'self'"],
                     'form-action' => ['form-action.example.org', "'self'"],
                     'frame-ancestors' => ['frame-ancestors.example.org', "'self'"],
-                    'plugin-types' => ['application/shockwave-flash'],
-                    'block-all-mixed-content' => false,
                     'upgrade-insecure-requests' => false,
                 ],
             ],
@@ -326,7 +303,6 @@ class DirectiveSetTest extends TestCase
                 'img-src img.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
-                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
                 'report-uri http://report-uri; '.
@@ -348,19 +324,16 @@ class DirectiveSetTest extends TestCase
                     'child-src' => ['child-src.example.org', "'self'"],
                     'form-action' => ['form-action.example.org', "'self'"],
                     'frame-ancestors' => ['frame-ancestors.example.org', "'self'"],
-                    'plugin-types' => ['application/shockwave-flash'],
                 ],
             ],
 
             [
                 'default-src \'none\'; '.
                 'base-uri \'none\'; '.
-                'form-action \'none\'; '.
-                'plugin-types \'none\'',
+                'form-action \'none\'',
                 self::UA_CHROME,
                 [
                     'default-src' => ['none'],
-                    'plugin-types' => ['none'],
                     'base-uri' => ['none'],
                     'form-action' => ['none'],
                 ],
@@ -700,10 +673,10 @@ class DirectiveSetTest extends TestCase
             'Firefox, worker-src identical to child-src' => ["default-src 'self'; child-src 'none'", self::UA_FIREFOX_RECENT, $workerSrcSameAsChildSrc],
             'Chrome, child-src' => ["default-src 'self'; child-src 'none'", self::UA_CHROME, $childSrc],
             'Chrome, worker-src identical to child-src' => ["default-src 'self'; child-src 'none'", self::UA_CHROME, $workerSrcSameAsChildSrc],
-            'Firefox, unsupported directives are sent too' => ["default-src 'self'; block-all-mixed-content; plugin-types application/pdf", self::UA_FIREFOX_RECENT, [
+            'Firefox, unsupported directives are sent too' => ["default-src 'self'; require-trusted-types-for 'script'; fenced-frame-src 'none'", self::UA_FIREFOX_RECENT, [
                 'default-src' => ["'self'"],
-                'block-all-mixed-content' => true,
-                'plugin-types' => ['application/pdf'],
+                'require-trusted-types-for' => ['script'],
+                'fenced-frame-src' => ["'none'"],
             ]],
         ];
     }
@@ -738,128 +711,41 @@ class DirectiveSetTest extends TestCase
     }
 
     /**
-     * @group legacy
+     * These directives left the Content Security Policy specification: deprecated in 3.10, removed in 4.0.
      *
-     * @dataProvider provideDeprecatedDirectives
+     * @dataProvider provideRemovedDirectives
+     *
+     * @param string|true $value
      */
-    public function testSettingADeprecatedDirectiveIsDeprecated(string $name, string $value, string $reason): void
+    public function testRemovedDirectivesAreRejected(string $name, $value): void
     {
         $directiveSet = new DirectiveSet(new PolicyManager());
 
-        $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name, $value): void {
-            $directiveSet->setDirective($name, $value);
-        });
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown CSP directive name: '.$name);
 
-        $this->assertSame([
-            \sprintf('Since nelmio/security-bundle 3.10.0: The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, $reason),
-        ], $deprecations);
-        // The directive is still sent until its removal
-        $this->assertSame($name.' '.$value, $directiveSet->buildHeaderValue(new Request()));
+        $directiveSet->setDirective($name, $value);
     }
 
     /**
-     * @group legacy
+     * @return array<string, array{string, string|true}>
      */
-    public function testSettingBlockAllMixedContentIsDeprecated(): void
-    {
-        $directiveSet = new DirectiveSet(new PolicyManager());
-
-        $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
-            $directiveSet->setDirective('block-all-mixed-content', true);
-        });
-
-        $this->assertSame([
-            'Since nelmio/security-bundle 3.10.0: The "block-all-mixed-content" CSP directive is deprecated and will be removed in 4.0: it is obsolete and browsers block or upgrade mixed content on their own, use "upgrade-insecure-requests".',
-        ], $deprecations);
-        // The directive is still sent until its removal
-        $this->assertSame('block-all-mixed-content', $directiveSet->buildHeaderValue(new Request()));
-    }
-
-    /**
-     * @return array<string, array{string, string, string}>
-     */
-    public static function provideDeprecatedDirectives(): array
+    public static function provideRemovedDirectives(): array
     {
         return [
-            'plugin-types' => ['plugin-types', 'application/pdf', 'it was removed from the Content Security Policy specification and browsers ignore it, use "object-src" to restrict plugins'],
-            'prefetch-src' => ['prefetch-src', "'self'", 'it was removed from the Content Security Policy specification before browsers implemented it'],
+            'plugin-types' => ['plugin-types', 'application/pdf'],
+            'prefetch-src' => ['prefetch-src', "'self'"],
+            'block-all-mixed-content' => ['block-all-mixed-content', true],
         ];
     }
 
-    /**
-     * @group legacy
-     */
-    public function testSetDirectivesReportsTheDeprecatedDirectives(): void
+    public function testRemovedDirectivesAreNotListed(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $names = DirectiveSet::getNames();
 
-        $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
-            $directiveSet->setDirectives(['default-src' => "'self'", 'plugin-types' => 'application/pdf']);
-        });
-
-        $this->assertCount(1, $deprecations);
-        $this->assertStringContainsString('The "plugin-types" CSP directive is deprecated', $deprecations[0]);
-    }
-
-    public function testNoDeprecationWhenADeprecatedDirectiveIsLeftEmptyOrRead(): void
-    {
-        $directiveSet = new DirectiveSet(new PolicyManager());
-
-        $this->assertSame([], $this->collectDeprecations(static function () use ($directiveSet): void {
-            $directiveSet->setDirective('plugin-types', '');
-            $directiveSet->setDirective('prefetch-src', '');
-            $directiveSet->setDirective('block-all-mixed-content', '');
-            $directiveSet->setDirective('upgrade-insecure-requests', true);
-            $directiveSet->getDirective('plugin-types');
-            $directiveSet->setDirective('object-src', "'none'");
-        }));
-    }
-
-    /**
-     * The configuration reports the deprecated options once, when the container is built:
-     * the directive set made from it must not report them again at each request.
-     */
-    public function testNoDeprecationFromConfig(): void
-    {
-        $directiveSet = null;
-
-        $deprecations = $this->collectDeprecations(static function () use (&$directiveSet): void {
-            $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
-                'level1_fallback' => false,
-                'plugin-types' => ['application/pdf'],
-                'prefetch-src' => ['self'],
-                'block-all-mixed-content' => true,
-            ]], 'enforce');
-        });
-
-        $this->assertSame([], $deprecations);
-        $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
-        $this->assertSame("block-all-mixed-content; plugin-types application/pdf; prefetch-src 'self'", $directiveSet->buildHeaderValue(new Request()));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function collectDeprecations(callable $callback): array
-    {
-        $deprecations = [];
-        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
-            if (\E_USER_DEPRECATED === $type) {
-                $deprecations[] = $message;
-
-                return true;
-            }
-
-            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
-        });
-
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
+        $this->assertArrayNotHasKey('plugin-types', $names);
+        $this->assertArrayNotHasKey('prefetch-src', $names);
+        $this->assertArrayNotHasKey('block-all-mixed-content', $names);
     }
 
     private function createPolicyManager(): PolicyManager

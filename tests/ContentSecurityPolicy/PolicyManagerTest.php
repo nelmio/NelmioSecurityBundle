@@ -37,8 +37,6 @@ class PolicyManagerTest extends TestCase
         'frame-ancestors' => "'none'",
         'manifest-src' => "'self' manifest.example.org",
         'worker-src' => 'worker.example.org',
-        'plugin-types' => 'application/pdf',
-        'block-all-mixed-content' => true,
         'upgrade-insecure-requests' => true,
         'report-uri' => '/csp/report',
         'report-to' => 'csp-endpoint',
@@ -46,7 +44,7 @@ class PolicyManagerTest extends TestCase
 
     private const FULL_POLICY = "default-src 'self'; script-src 'self' script.example.org; child-src child.example.org; base-uri 'none'; "
         ."form-action 'self'; frame-ancestors 'none'; manifest-src 'self' manifest.example.org; worker-src worker.example.org; "
-        .'plugin-types application/pdf; block-all-mixed-content; upgrade-insecure-requests; report-uri /csp/report; report-to csp-endpoint';
+        .'upgrade-insecure-requests; report-uri /csp/report; report-to csp-endpoint';
 
     /**
      * Browsers ignore the directives they do not support: all of them get the whole policy.
@@ -55,14 +53,7 @@ class PolicyManagerTest extends TestCase
      */
     public function testEveryClientGetsTheWholePolicy(?string $userAgent): void
     {
-        // The deprecated directives are kept for the tests of the adaptive policy only
-        $directives = self::DIRECTIVES;
-        unset($directives['plugin-types'], $directives['block-all-mixed-content']);
-
-        $this->assertSame(
-            str_replace(['plugin-types application/pdf; ', 'block-all-mixed-content; '], '', self::FULL_POLICY),
-            $this->buildPolicy(new PolicyManager(), $userAgent, $directives)
-        );
+        $this->assertSame(self::FULL_POLICY, $this->buildPolicy(new PolicyManager(), $userAgent));
     }
 
     public static function provideUserAgents(): array

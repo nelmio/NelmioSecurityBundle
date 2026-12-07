@@ -102,7 +102,7 @@ class ConfigurationTest extends TestCase
         $this->assertIsArray($config['csp']['report']['script-src']);
         $this->assertSame(['self'], $config['csp']['report']['script-src']);
         $this->assertTrue($config['csp']['report']['upgrade-insecure-requests']);
-        $this->assertFalse($config['csp']['report']['block-all-mixed-content']);
+        $this->assertArrayNotHasKey('block-all-mixed-content', $config['csp']['report']);
     }
 
     public function testCspWithLevel3Directives(): void
@@ -298,42 +298,47 @@ class ConfigurationTest extends TestCase
     }
 
     /**
-     * @group legacy
+     * These directives left the Content Security Policy specification: deprecated in 3.10, removed in 4.0.
      *
-     * @dataProvider provideDeprecatedDirectiveConfig
+     * @dataProvider provideRemovedDirectiveConfig
      */
-    public function testObsoleteDirectivesAreDeprecated(string $expectedMessage, string $config): void
+    public function testObsoleteDirectivesAreRejected(string $expectedMessage, string $config): void
     {
-        $deprecations = $this->collectDeprecations(function () use ($config): void {
-            $this->processYamlConfiguration($config);
-        });
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($expectedMessage);
 
-        $this->assertSame([$expectedMessage], $deprecations);
+        $this->processYamlConfiguration($config);
     }
 
     /**
      * @return array<string, array{string, string}>
      */
-    public static function provideDeprecatedDirectiveConfig(): array
+    public static function provideRemovedDirectiveConfig(): array
     {
         return [
             'plugin-types in enforce' => [
-                'Since nelmio/security-bundle 3.10.0: The "nelmio_security.csp.enforce.plugin-types" option is deprecated and will be removed in 4.0: it was removed from the Content Security Policy specification and browsers ignore it, use "object-src" to restrict plugins.',
+                'Unrecognized option "plugin-types" under "nelmio_security.csp.enforce"',
                 "csp:\n".
                 "  enforce:\n".
                 "    plugin-types: ['application/pdf']\n",
             ],
             'prefetch-src in report' => [
-                'Since nelmio/security-bundle 3.10.0: The "nelmio_security.csp.report.prefetch-src" option is deprecated and will be removed in 4.0: it was removed from the Content Security Policy specification before browsers implemented it.',
+                'Unrecognized option "prefetch-src" under "nelmio_security.csp.report"',
                 "csp:\n".
                 "  report:\n".
                 "    prefetch-src: ['self']\n",
             ],
             'block-all-mixed-content in enforce' => [
-                'Since nelmio/security-bundle 3.10.0: The "nelmio_security.csp.enforce.block-all-mixed-content" option is deprecated and will be removed in 4.0: it is obsolete and browsers block or upgrade mixed content on their own, use "upgrade-insecure-requests".',
+                'Unrecognized option "block-all-mixed-content" under "nelmio_security.csp.enforce"',
                 "csp:\n".
                 "  enforce:\n".
                 "    block-all-mixed-content: true\n",
+            ],
+            'block-all-mixed-content disabled' => [
+                'Unrecognized option "block-all-mixed-content" under "nelmio_security.csp.report"',
+                "csp:\n".
+                "  report:\n".
+                "    block-all-mixed-content: false\n",
             ],
         ];
     }
