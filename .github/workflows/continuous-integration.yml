@@ -21,39 +21,21 @@ jobs:
 
     strategy:
       matrix:
-        # PHP 7.4 and 8.0 are still supported, but their dev dependencies (e.g. Twig)
-        # can no longer be installed: Composer blocks the versions with a security
-        # advisory, and the remaining ones require PHP 8.1. Their syntax is checked
-        # by the Lint workflow instead.
         php-version:
-          - 8.1
-          - 8.2
-          - 8.3
           - 8.4
           - 8.5
           - 8.6
         # Only maintained Symfony versions: once a version stops getting security
         # fixes, Composer blocks all of its releases.
         symfony-version:
-          - 5.4.*
-          - 6.4.*
           - 7.4.*
           - 8.*
         dependencies:
           - highest
         include:
-          - php-version: 8.1
+          - php-version: 8.4
             dependencies: lowest
-            symfony-version: 5.4.*
-        exclude:
-          - php-version: 8.1
             symfony-version: 7.4.*
-          - php-version: 8.1
-            symfony-version: 8.*
-          - php-version: 8.2
-            symfony-version: 8.*
-          - php-version: 8.3
-            symfony-version: 8.*
 
     steps:
       - name: Checkout

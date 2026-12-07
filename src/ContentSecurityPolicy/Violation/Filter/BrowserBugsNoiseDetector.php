@@ -65,8 +65,8 @@ final class BrowserBugsNoiseDetector implements NoiseDetectorInterface
         if (
             ($sourceFile = $report->getSourceFile()) !== null
             && (
-                0 === strpos($sourceFile, 'safari-extension://')
-                || 0 === strpos($sourceFile, 'chrome-extension://')
+                str_starts_with($sourceFile, 'safari-extension://')
+                || str_starts_with($sourceFile, 'chrome-extension://')
                 || 'chrome-extension' === $sourceFile
                 || 'moz-extension' === $sourceFile
             )

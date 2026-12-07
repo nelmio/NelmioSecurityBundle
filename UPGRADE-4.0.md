@@ -1,5 +1,10 @@
 # Upgrade from 3.x to 4.0
 
+## Requirements
+
+* PHP 8.4 or newer is required.
+* Symfony 7.4 or 8.x is required: support for Symfony 5.4 and 6.4 has been dropped.
+
 ## Content Security Policy
 
 * The `browser_adaptive` option of `csp.enforce` and `csp.report` has been removed. Remove it from your
