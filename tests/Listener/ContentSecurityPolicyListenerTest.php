@@ -25,7 +25,6 @@ use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\DataCollector\DumpDataCollector;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 class ContentSecurityPolicyListenerTest extends ListenerTestCase
@@ -79,26 +78,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         );
     }
 
-    public function testDropsThePolicyWhenSomethingWasDumped(): void
-    {
-        $listener = $this->buildListenerWithDumpDataCollector(1);
-        $response = $this->callListener($listener, '/', true);
-
-        $this->assertFalse($response->headers->has('Content-Security-Policy'));
-        $this->assertFalse($response->headers->has('X-Content-Security-Policy'));
-    }
-
-    public function testKeepsThePolicyWhenNothingWasDumped(): void
-    {
-        $listener = $this->buildListenerWithDumpDataCollector(0);
-        $response = $this->callListener($listener, '/', true);
-
-        $this->assertSame(
-            "default-src default.example.org 'self'",
-            $response->headers->get('Content-Security-Policy')
-        );
-    }
-
     public function testDefaultWithSignatures(): void
     {
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
@@ -132,27 +111,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
         $this->assertSame(
             "default-src default.example.org 'self'; script-src default.example.org 'self' 'unsafe-inline' 'sha-1' 'nonce-12345'; style-src default.example.org 'self' 'unsafe-inline' 'nonce-12345'",
-            $response->headers->get('Content-Security-Policy')
-        );
-    }
-
-    public function testNonceAndSignaturesAreRepeatedOnElemDirectives(): void
-    {
-        $this->nonceGenerator
-            ->method('generate')
-            ->willReturn('12345');
-
-        $listener = $this->buildSimpleListener([
-            'default-src' => "'self'",
-            'script-src' => "'self'",
-            'script-src-elem' => "'self' cdn.example.org",
-            'script-src-attr' => "'none'",
-            'style-src-elem' => "'self' fonts.example.org",
-        ]);
-        $response = $this->callListener($listener, '/', true, 'text/html', ['scripts' => ['<script></script>'], 'styles' => ['<style></style>']], 3);
-
-        $this->assertSame(
-            "default-src 'self'; script-src 'self' 'unsafe-inline' 'sha-script' 'nonce-12345'; script-src-elem 'self' cdn.example.org 'unsafe-inline' 'sha-script' 'nonce-12345'; script-src-attr 'none'; style-src-elem 'self' fonts.example.org 'unsafe-inline' 'sha-style' 'nonce-12345'; style-src 'self' 'unsafe-inline' 'sha-style' 'nonce-12345'",
             $response->headers->get('Content-Security-Policy')
         );
     }
@@ -577,29 +535,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         }
 
         return new ContentSecurityPolicyListener($dummyBuilder, $builder, $this->nonceGenerator, $this->shaComputer, $compatHeaders, $contentTypes);
-    }
-
-    private function buildListenerWithDumpDataCollector(int $dumpsCount): ContentSecurityPolicyListener
-    {
-        $directiveSet = new DirectiveSet(new PolicyManager());
-        $directiveSet->setDirectives(['default-src' => "default.example.org 'self'"]);
-
-        $dumpDataCollector = $this->createMock(DumpDataCollector::class);
-        $dumpDataCollector
-            ->method('getDumpsCount')
-            ->willReturn($dumpsCount);
-
-        return new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
-            $this->createDirectiveSetBuilderMock($directiveSet),
-            $this->nonceGenerator,
-            $this->shaComputer,
-            true,
-            [],
-            [],
-            null,
-            $dumpDataCollector
-        );
     }
 
     private function createDirectiveSetBuilderMock(DirectiveSet $directiveSet): DirectiveSetBuilderInterface

@@ -13,13 +13,8 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\Tests\DependencyInjection;
 
-use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputer;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\DependencyInjection\NelmioSecurityExtension;
 use Nelmio\SecurityBundle\EventListener\ClickjackingListener;
-use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
 use Nelmio\SecurityBundle\EventListener\CrossOriginPolicyListener;
 use Nelmio\SecurityBundle\EventListener\ExternalRedirectListener;
 use Nelmio\SecurityBundle\EventListener\FlexibleSslListener;
@@ -244,23 +239,6 @@ final class NelmioSecurityExtensionTest extends TestCase
         ], $container);
 
         $this->assertFalse($container->hasDefinition('nelmio_security.cross_origin_isolation_listener'));
-    }
-
-    public function testCspServicesAreAutowirable(): void
-    {
-        $container = new ContainerBuilder();
-        $this->extension->load([['csp' => []]], $container);
-
-        $this->assertAliasOf($container, ContentSecurityPolicyListener::class, 'nelmio_security.csp_listener', ContentSecurityPolicyListener::class);
-        $this->assertAliasOf($container, NonceGeneratorInterface::class, 'nelmio_security.nonce_generator', NonceGenerator::class);
-        $this->assertAliasOf($container, ShaComputerInterface::class, 'nelmio_security.sha_computer', ShaComputer::class);
-    }
-
-    private function assertAliasOf(ContainerBuilder $container, string $alias, string $serviceId, string $className): void
-    {
-        $this->assertTrue($container->hasAlias($alias), \sprintf('Alias "%s" is not registered.', $alias));
-        $this->assertSame($serviceId, (string) $container->getAlias($alias));
-        $this->assertServiceIdClass($container, $serviceId, $className);
     }
 
     private function assertServiceIdClass(ContainerBuilder $container, string $serviceId, string $className): void

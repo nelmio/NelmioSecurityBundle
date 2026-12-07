@@ -117,6 +117,8 @@ should read on the next sections for detailed recommendations:
             content_types: []
             enforce:
                 level1_fallback: false
+                browser_adaptive:
+                    enabled: false
                 report-uri: '%router.request_context.base_url%/my-csp-report'
                 default-src:
                     - 'none'
@@ -191,20 +193,16 @@ Content Security Policy
 
 Using CSP you can set a policy which modern browsers understand and will honor.
 The policy contains many different directives; ``default-src``, ``script-src``,
-``script-src-elem``, ``script-src-attr``, ``object-src``, ``style-src``,
-``style-src-elem``, ``style-src-attr``, ``img-src``, ``media-src``, ``frame-src``,
+``object-src``, ``style-src``, ``img-src``, ``media-src``, ``frame-src``,
 ``font-src``, ``connect-src``, ``base-uri``, ``child-src``, ``form-action``,
 ``frame-ancestors``, ``plugin-types``, ``block-all-mixed-content``,
-``upgrade-insecure-requests``, ``report-uri``, ``report-to``, ``manifest-src``,
-``worker-src``, ``prefetch-src``, ``sandbox``, ``require-trusted-types-for``,
-``trusted-types``, ``fenced-frame-src``, ``webrtc``.
+``upgrade-insecure-requests``, ``report-uri``, ``manifest-src``.
 
 You can provide an array of directives per content type, except for ``block-all-mixed-content``
-and ``upgrade-insecure-requests`` that only accept boolean values, and ``sandbox``
-that accepts either a boolean or a list of tokens. Empty content
+and ``upgrade-insecure-requests`` that only accept boolean values. Empty content
 types will inherit from ``default-src``, specified content types will never inherit
-from ``default-src``. Please see the `Content Security Policy 1.0`_,
-`Content Security Policy 2.0`_ and `Content Security Policy 3.0`_ specifications for details.
+from ``default-src``. Please see the `Content Security Policy 1.0`_ and
+`Content Security Policy 2.0`_ specifications for details.
 
 Each directive should be a domain, URI or keyword. The keyword ``'self'`` will
 allow content from the same origin as the page. If you need to allow inline
@@ -244,6 +242,10 @@ options are no longer used.
             enforce:
                 # see full description below
                 level1_fallback: true
+                # only send directives supported by the browser, defaults to false
+                # this is a port of https://github.com/twitter/secureheaders/blob/83a564a235c8be1a8a3901373dbc769da32f6ed7/lib/secure_headers/headers/policy_management.rb#L97
+                browser_adaptive:
+                    enabled: false
                 report-uri: '%router.request_context.base_url%/my-csp-report'
                 default-src: [ 'self' ]
                 frame-src: [ 'https://www.youtube.com' ]
@@ -259,6 +261,10 @@ options are no longer used.
             report:
                 # see full description below
                 level1_fallback: true
+                # only send directives supported by the browser, defaults to false
+                # this is a port of https://github.com/twitter/secureheaders/blob/83a564a235c8be1a8a3901373dbc769da32f6ed7/lib/secure_headers/headers/policy_management.rb#L97
+                browser_adaptive:
+                    enabled: true
                 report-uri: '%router.request_context.base_url%/my-csp-report'
                 script-src:
                     - 'self'
@@ -305,184 +311,8 @@ to the default logger, to enable add the following to your ``routes.yaml``:
         csp:
             compat_headers: false
 
-Changing the policy for some requests
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-The policy is built once from the configuration and shared by every request. To change it for some of
-them, for instance to allow WebAssembly on a single page, decorate the
-``nelmio_security.directive_set_builder.enforce`` service (``nelmio_security.directive_set_builder.report``
-for the report-only policy):
-
-.. code-block:: php
-
-    namespace App\Security;
-
-    use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
-    use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
-    use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
-    use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
-    use Symfony\Component\HttpFoundation\RequestStack;
-
-    #[AsDecorator('nelmio_security.directive_set_builder.enforce')]
-    final class OcrDirectiveSetBuilder implements DirectiveSetBuilderInterface
-    {
-        public function __construct(
-            #[AutowireDecorated]
-            private DirectiveSetBuilderInterface $inner,
-            private RequestStack $requestStack,
-        ) {
-        }
-
-        public function buildDirectiveSet(): DirectiveSet
-        {
-            $directiveSet = $this->inner->buildDirectiveSet();
-
-            if ('app_ocr' !== $this->requestStack->getMainRequest()?->attributes->get('_route')) {
-                return $directiveSet;
-            }
-
-            // Change a copy: the configured policy is shared by all the requests the process handles
-            $directiveSet = clone $directiveSet;
-            $directiveSet->setDirective('script-src', "'self' 'wasm-unsafe-eval'");
-            $directiveSet->setDirective('worker-src', "'self'");
-
-            return $directiveSet;
-        }
-    }
-
-Values are written as in the header: sources separated by spaces, keywords in single quotes. Nonces
-and hashes are still added to the changed policy.
-
-Turning the policy off
-~~~~~~~~~~~~~~~~~~~~~~
-
-The ``enabled`` option is read when the container is built, so an environment variable cannot toggle it.
-When it is ``false``, the ``cspscript`` and ``cspstyle`` tags and the ``csp_nonce()`` function do not
-exist either, and the templates using them no longer compile.
-
-To stop sending the policy while keeping your templates, for instance in development, set
-``request_matcher`` to a service that decides per request:
-
-.. code-block:: php
-
-    namespace App\Security;
-
-    use Symfony\Component\DependencyInjection\Attribute\Autowire;
-    use Symfony\Component\HttpFoundation\Request;
-    use Symfony\Component\HttpFoundation\RequestMatcherInterface;
-
-    final class CspRequestMatcher implements RequestMatcherInterface
-    {
-        public function __construct(
-            #[Autowire(env: 'bool:APP_CSP_ENABLED')]
-            private bool $enabled,
-        ) {
-        }
-
-        public function matches(Request $request): bool
-        {
-            return $this->enabled;
-        }
-    }
-
-.. code-block:: yaml
-
-    # config/packages/nelmio_security.yaml
-    nelmio_security:
-        csp:
-            request_matcher: App\Security\CspRequestMatcher
-
-With ``APP_CSP_ENABLED=0``, no policy is sent and the templates still render. The request matcher
-replaces the ``hosts`` and ``content_types`` options.
-
-CSP Level 3 directives
-~~~~~~~~~~~~~~~~~~~~~~
-
-`Content Security Policy 3.0`_ splits ``script-src`` and ``style-src`` into more
-granular directives: ``script-src-elem`` / ``style-src-elem`` govern ``<script>``
-and ``<style>`` elements (and external resources), while ``script-src-attr`` /
-``style-src-attr`` govern inline event handlers (``onclick="..."``) and ``style``
-attributes. When a granular directive is set, browsers use it instead of the
-generic one, so the bundle automatically repeats the nonces and hashes it computes
-on ``script-src-elem`` and ``style-src-elem`` (never on ``-attr``, where nonces do
-not apply). A granular directive whose value is identical to the directive it falls
-back to is omitted from the header.
-
-.. code-block:: yaml
-
-    # config/packages/nelmio_security.yaml
-    nelmio_security:
-        csp:
-            enforce:
-                default-src: ['self']
-                script-src: ['self']
-                script-src-elem: ['self', 'https://cdn.example.org']
-                script-src-attr: ['none'] # no inline event handlers
-                style-src-attr: ['unsafe-hashes', "'sha256-...'"] # allow a specific style attribute
-
-The ``sandbox`` directive applies an ``<iframe>``-like sandbox to the page. Set it to
-``true`` to enable all restrictions, or to a list of tokens to relax some of them:
-
-.. code-block:: yaml
-
-    # config/packages/nelmio_security.yaml
-    nelmio_security:
-        csp:
-            enforce:
-                sandbox: ['allow-scripts', 'allow-forms', 'allow-same-origin']
-
-.. note::
-
-    Browsers ignore ``sandbox`` when sent in the ``Content-Security-Policy-Report-Only``
-    header, so it has no effect under ``report``.
-
-`Trusted Types`_ are configured with ``require-trusted-types-for`` and
-``trusted-types``. Values are quoted automatically:
-
-.. code-block:: yaml
-
-    # config/packages/nelmio_security.yaml
-    nelmio_security:
-        csp:
-            enforce:
-                require-trusted-types-for: ['script']
-                trusted-types: ['default', 'my-policy', 'allow-duplicates']
-
-The other Level 3 directives (``fenced-frame-src``, ``webrtc``, ``worker-src``,
-``manifest-src``, ``report-to``) are configured as any source list.
-
-Strict CSP
-~~~~~~~~~~
-
-Combined with the nonce support described below, ``'strict-dynamic'`` lets you
-deploy a `strict CSP`_ that does not depend on host allow lists: scripts carrying
-the nonce are trusted, as well as the scripts they load dynamically, and host
-sources are ignored by browsers supporting Level 3.
-
-.. code-block:: yaml
-
-    # config/packages/nelmio_security.yaml
-    nelmio_security:
-        csp:
-            enforce:
-                level1_fallback: false
-                default-src: ['self']
-                script-src: ['strict-dynamic']
-                object-src: ['none']
-                base-uri: ['none']
-
-.. code-block:: html+twig
-
-    <script nonce="{{ csp_nonce('script') }}" src="{{ asset('app.js') }}"></script>
-
-Using browser adaptive directives (DEPRECATED)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. caution::
-
-    The ``browser_adaptive`` option is deprecated since 3.10 and will be removed in 4.0.
-    Browsers ignore the directives they do not support, so the full policy can be sent to
-    all of them. Remove the option from your configuration, whatever its value.
+Using browser adaptive directives
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The NelmioSecurityBundle can be configured to only send directives that can be
 understood by the browser. This reduces noise provided via the report URI.
@@ -618,68 +448,12 @@ nonce, nonce will not be generated.
         }
     </style>
 
-If you're not using Twig, you can use nonce functionality with the ``ContentSecurityPolicyListener``,
-which is autowirable::
+If you're not using Twig, you can use nonce functionality with the ``ContentSecurityPolicyListener``::
 
-    use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
-
-    class MyService
-    {
-        public function __construct(private ContentSecurityPolicyListener $listener)
-        {
-        }
-
-        public function __invoke(): string
-        {
-            // generates a nonce at first time, returns the same nonce once generated
-            return $this->listener->getNonce('script');
-            // or
-            // return $this->listener->getNonce('style');
-        }
-    }
-
-``NonceGeneratorInterface`` and ``ShaComputerInterface`` are autowirable as well, should you need to
-generate a nonce or a hash outside of the current response.
-
-With Webpack Encore, add the nonce to the tags rendered by ``encore_entry_script_tags()`` and
-``encore_entry_link_tags()`` from a listener on its ``RenderAssetTagEvent``:
-
-.. code-block:: php
-
-    namespace App\EventListener;
-
-    use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
-    use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
-    use Symfony\WebpackEncoreBundle\Event\RenderAssetTagEvent;
-
-    #[AsEventListener]
-    final class EncoreNonceListener
-    {
-        public function __construct(private ContentSecurityPolicyListener $cspListener)
-        {
-        }
-
-        public function __invoke(RenderAssetTagEvent $event): void
-        {
-            if ($event->isScriptTag()) {
-                $event->setAttribute('nonce', $this->cspListener->getNonce('script'));
-            } elseif ($event->isLinkTag()) {
-                $event->setAttribute('nonce', $this->cspListener->getNonce('style'));
-            }
-        }
-    }
-
-All the tags of a response get the same nonce.
-
-The Symfony Debug Toolbar
-~~~~~~~~~~~~~~~~~~~~~~~~~
-
-The output of ``dump()`` is made of inline scripts and styles, which any policy worth setting
-blocks, leaving an unstyled dump with no working toggles. When the ``DebugBundle`` is installed and
-a response carries at least one dump, the bundle therefore sends that response without a policy,
-the same way the web profiler drops its own.
-
-This only ever happens where ``data_collector.dump`` exists, which is your development environment.
+    // generates a nonce at first time, returns the same nonce once generated
+    $listener->getNonce('script');
+    // or
+    $listener->getNonce('style');
 
 Reporting
 ~~~~~~~~~
@@ -694,11 +468,6 @@ Here's an configuration example using ``routes.yaml``:
         path: /my-csp-report
         methods: [POST]
         defaults: { _controller: nelmio_security.csp_reporter_controller::indexAction }
-
-.. note::
-
-    The ``nelmio_security.csp_reporter_controller`` service only exists when ``csp`` is enabled. If you
-    disable it in some environments, import this route only in the others, e.g. under ``when@prod``.
 
 This part of the configuration helps to filter noise collected by this endpoint:
 
@@ -1156,7 +925,7 @@ content type headers. This requires using `a non-standard nosniff header from Mi
             nosniff: true
 
 XSS Protection (DEPRECATED)
----------------------------
+--------------------------
 
 .. caution::
 
@@ -1528,9 +1297,6 @@ and can be used independently or together.
 .. _`HSTS`: http://tools.ietf.org/html/draft-hodges-strict-transport-sec-02
 .. _`Content Security Policy 1.0`: https://www.w3.org/TR/2012/CR-CSP-20121115/
 .. _`Content Security Policy 2.0`: https://www.w3.org/TR/2015/CR-CSP2-20150721/
-.. _`Content Security Policy 3.0`: https://www.w3.org/TR/CSP3/
-.. _`Trusted Types`: https://www.w3.org/TR/trusted-types/
-.. _`strict CSP`: https://web.dev/articles/strict-csp
 .. _`JSON payload`: https://developer.mozilla.org/en-US/docs/Security/CSP/Using_CSP_violation_reports#Sample_violation_report
 .. _`Twitter SecureHeaders library`: https://github.com/twitter/secureheaders
 .. _`not well supported`: https://developer.mozilla.org/en-US/docs/Web/HTTP/X-Frame-Options

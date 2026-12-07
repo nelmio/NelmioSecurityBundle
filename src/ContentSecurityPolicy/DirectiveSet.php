@@ -31,10 +31,6 @@ final class DirectiveSet
     public const TYPE_SRC_LIST = 'source-list';
     /** @internal */
     public const TYPE_REPORTING_GROUP = 'reporting-group';
-    /** @internal */
-    public const TYPE_SANDBOX = 'sandbox';
-    /** @internal */
-    public const TYPE_TOKEN_LIST = 'token-list';
 
     /**
      * @var array<string, string>
@@ -54,53 +50,13 @@ final class DirectiveSet
         'media-src' => self::TYPE_SRC_LIST,
         'object-src' => self::TYPE_SRC_LIST,
         'plugin-types' => self::TYPE_MEDIA_TYPE_LIST,
-        'sandbox' => self::TYPE_SANDBOX,
         'script-src' => self::TYPE_SRC_LIST,
-        'script-src-attr' => self::TYPE_SRC_LIST,
-        'script-src-elem' => self::TYPE_SRC_LIST,
         'style-src' => self::TYPE_SRC_LIST,
-        'style-src-attr' => self::TYPE_SRC_LIST,
-        'style-src-elem' => self::TYPE_SRC_LIST,
         'upgrade-insecure-requests' => self::TYPE_NO_VALUE,
         'report-uri' => self::TYPE_URI_REFERENCE,
         'worker-src' => self::TYPE_SRC_LIST,
         'prefetch-src' => self::TYPE_SRC_LIST,
         'report-to' => self::TYPE_REPORTING_GROUP,
-        'require-trusted-types-for' => self::TYPE_TOKEN_LIST,
-        'trusted-types' => self::TYPE_TOKEN_LIST,
-        'fenced-frame-src' => self::TYPE_SRC_LIST,
-        'webrtc' => self::TYPE_TOKEN_LIST,
-    ];
-
-    /**
-     * Fallback chain of the fetch directives, as defined by CSP Level 3.
-     * A directive whose value is identical to the one it falls back to can be omitted.
-     *
-     * @see https://www.w3.org/TR/CSP3/#directive-fallback-list
-     *
-     * @var array<string, list<string>>
-     */
-    private static array $fallbacks = [
-        'script-src-elem' => ['script-src'],
-        'script-src-attr' => ['script-src'],
-        'style-src-elem' => ['style-src'],
-        'style-src-attr' => ['style-src'],
-        'frame-src' => ['child-src'],
-        'worker-src' => ['child-src', 'script-src'],
-    ];
-
-    /**
-     * Directives receiving the nonces and hashes computed for their parent directive.
-     *
-     * A more specific directive takes precedence over its parent, so the signatures
-     * must be repeated there otherwise inline content would be blocked.
-     * Nonces do not apply to `-attr` directives, they are deliberately excluded.
-     *
-     * @var array<string, string>
-     */
-    private static array $signatureTargets = [
-        'script-src-elem' => 'script-src',
-        'style-src-elem' => 'style-src',
     ];
 
     /**
@@ -146,11 +102,6 @@ final class DirectiveSet
             } else {
                 unset($this->directiveValues[$name]);
             }
-        } elseif (true === $value) {
-            if (self::TYPE_SANDBOX !== self::$directiveNames[$name]) {
-                throw new \InvalidArgumentException(\sprintf('The CSP directive "%s" requires a value.', $name));
-            }
-            $this->directiveValues[$name] = true;
         } elseif ('' !== $value) {
             $this->directiveValues[$name] = $value;
         } else {
@@ -242,12 +193,7 @@ final class DirectiveSet
                 continue;
             }
 
-            $value = $config[$kind][$name];
-            if (self::TYPE_SANDBOX === $type && false === $value) {
-                continue;
-            }
-
-            $directiveSet->setDirective($name, $parser->parseSourceList($value, $name));
+            $directiveSet->setDirective($name, $parser->parseSourceList($config[$kind][$name]));
         }
 
         return $directiveSet;
@@ -280,27 +226,7 @@ final class DirectiveSet
         }
 
         // let's fallback if directives are strictly equals
-        return $value !== $this->getFallbackValue($name);
-    }
-
-    /**
-     * Returns the value of the nearest configured directive in the fallback chain,
-     * ending with default-src.
-     */
-    private function getFallbackValue(string $name): string
-    {
-        $chain = self::$fallbacks[$name] ?? [];
-        $chain[] = 'default-src';
-
-        foreach ($chain as $fallback) {
-            if (isset($this->directiveValues[$fallback])) {
-                $value = $this->directiveValues[$fallback];
-
-                return true === $value ? '' : $value;
-            }
-        }
-
-        return '';
+        return $value !== $this->getDirective('default-src');
     }
 
     /**
@@ -314,19 +240,23 @@ final class DirectiveSet
             return null;
         }
 
-        foreach (self::$signatureTargets as $target => $source) {
-            if (isset($signatures[$source]) && isset($this->directiveValues[$target])) {
-                $signatures[$target] = array_merge($signatures[$target] ?? [], $signatures[$source]);
-            }
-        }
+        $normalizedSignatures = $signatures;
 
-        $normalizedSignatures = [];
-        foreach ($signatures as $directive => $values) {
-            $normalizedSignatures[$directive] = implode(
+        if (isset($signatures['script-src'])) {
+            $normalizedSignatures['script-src'] = implode(
                 ' ',
                 array_map(static function (string $value): string {
                     return \sprintf('\'%s\'', $value);
-                }, array_values(array_unique($values)))
+                }, $signatures['script-src'])
+            );
+        }
+
+        if (isset($signatures['style-src'])) {
+            $normalizedSignatures['style-src'] = implode(
+                ' ',
+                array_map(static function (string $value): string {
+                    return \sprintf('\'%s\'', $value);
+                }, $signatures['style-src'])
             );
         }
 

@@ -177,7 +177,6 @@ final class Configuration implements ConfigurationInterface
 
         $children
             ->arrayNode('browser_adaptive')
-                ->setDeprecated('nelmio/security-bundle', '3.10.0', 'The "%path%.%node%" option is deprecated and will be removed in 4.0: browsers ignore the CSP directives they do not support.')
                 ->canBeEnabled()
                 ->info('Do not send directives that browser do not support')
                 ->addDefaultsIfNotSet()
@@ -193,31 +192,6 @@ final class Configuration implements ConfigurationInterface
                 $children
                     ->booleanNode($name)
                     ->defaultFalse()
-                    ->end();
-            } elseif (DirectiveSet::TYPE_SANDBOX === $type) {
-                // `sandbox: true` applies the sandbox without any allow-* token, a list of tokens relaxes it
-                $children
-                    ->variableNode($name)
-                        ->info('Either a boolean, or a list of sandbox tokens (e.g. allow-scripts, allow-forms)')
-                        ->defaultFalse()
-                        ->validate()
-                            ->ifTrue(static function ($v): bool {
-                                if (\is_bool($v)) {
-                                    return false;
-                                }
-                                if (!\is_array($v)) {
-                                    return true;
-                                }
-                                foreach ($v as $token) {
-                                    if (!\is_string($token)) {
-                                        return true;
-                                    }
-                                }
-
-                                return false;
-                            })
-                            ->thenInvalid('The "sandbox" directive must be a boolean or a list of sandbox tokens, got %s')
-                        ->end()
                     ->end();
             } elseif ('report-uri' === $name) {
                 $children

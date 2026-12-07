@@ -126,14 +126,6 @@ final class PolicyManager
                 'worker-src',
                 'prefetch-src',
                 'report-to',
-                'script-src-attr',
-                'script-src-elem',
-                'style-src-attr',
-                'style-src-elem',
-                'require-trusted-types-for',
-                'trusted-types',
-                'fenced-frame-src',
-                'webrtc',
             ]);
         }
 
