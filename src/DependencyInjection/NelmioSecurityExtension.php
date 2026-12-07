@@ -24,12 +24,16 @@ use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 
+/**
+ * @phpstan-import-type NelmioSecurityConfig from Configuration
+ */
 final class NelmioSecurityExtension extends Extension
 {
     public function load(array $configs, ContainerBuilder $container): void
     {
         $processor = new Processor();
         $configuration = new Configuration();
+        /** @var NelmioSecurityConfig $config validated and normalized by the Configuration tree */
         $config = $processor->processConfiguration($configuration, $configs);
         $loader = new PhpFileLoader($container, new FileLocator(__DIR__.'/../Resources/config'));
 
@@ -109,8 +113,9 @@ final class NelmioSecurityExtension extends Extension
             $loggerDefinition->replaceArgument(0, new Reference($cspConfig['report_logger_service']));
             $loggerDefinition->replaceArgument(1, new Reference($cspConfig['report_endpoint']['log_formatter']));
 
-            if ($cspConfig['report_endpoint']['log_channel']) {
-                $loggerDefinition->addTag('monolog.logger', ['channel' => $cspConfig['report_endpoint']['log_channel']]);
+            $logChannel = $cspConfig['report_endpoint']['log_channel'];
+            if (null !== $logChannel && '' !== $logChannel) {
+                $loggerDefinition->addTag('monolog.logger', ['channel' => $logChannel]);
             }
         }
 
@@ -125,7 +130,7 @@ final class NelmioSecurityExtension extends Extension
             $container->setParameter('nelmio_security.external_redirects.forward_as', $config['external_redirects']['forward_as']);
             $container->setParameter('nelmio_security.external_redirects.abort', $config['external_redirects']['abort']);
 
-            if ($config['external_redirects']['allow_list']) {
+            if ([] !== $config['external_redirects']['allow_list']) {
                 $allowList = array_map(static function (string $el): string {
                     $host = parse_url($el, \PHP_URL_HOST);
                     if (\is_string($host)) {
@@ -172,7 +177,7 @@ final class NelmioSecurityExtension extends Extension
 
         if ($this->isConfigEnabled($container, $config['permissions_policy'])) {
             $loader->load('permissions_policy.php');
-            $container->setParameter('nelmio_security.permissions_policy.policies', $config['permissions_policy']['policies']);
+            $container->setParameter('nelmio_security.permissions_policy.policies', $config['permissions_policy']['policies'] ?? []);
         }
 
         if ($this->isConfigEnabled($container, $config['cross_origin_isolation'])) {
