@@ -304,7 +304,7 @@ final class Report
      */
     private static function isReportingApiPayload(Request $request, array $json): bool
     {
-        if (0 === strpos((string) $request->headers->get('Content-Type'), self::REPORTING_API_CONTENT_TYPE)) {
+        if (str_starts_with((string) $request->headers->get('Content-Type'), self::REPORTING_API_CONTENT_TYPE)) {
             return true;
         }
 
