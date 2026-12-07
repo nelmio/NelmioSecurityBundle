@@ -229,15 +229,24 @@ class DirectiveSetTest extends TestCase
 
             [
                 'default-src example.org \'self\'; '.
+                'base-uri base-uri.example.org \'self\'; '.
+                'block-all-mixed-content; '.
+                'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
+                'form-action form-action.example.org \'self\'; '.
+                'frame-ancestors frame-ancestors.example.org \'self\'; '.
                 'frame-src frame.example.org \'self\'; '.
                 'img-src img.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
+                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
-                'report-uri http://report-uri',
+                'upgrade-insecure-requests; '.
+                'report-uri http://report-uri; '.
+                'worker-src worker.example.com \'self\'; '.
+                'report-to csp-endpoint',
                 self::UA_SAFARI,
                 [
                     'default-src' => ['example.org', "'self'"],
