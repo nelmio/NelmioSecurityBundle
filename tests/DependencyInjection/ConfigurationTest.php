@@ -89,16 +89,15 @@ class ConfigurationTest extends TestCase
             "  report:\n".
             "    script-src:\n".
             "      - 'self'\n".
-            "    upgrade-insecure-requests: false\n".
-            "    block-all-mixed-content: true\n"
+            "    upgrade-insecure-requests: true\n"
         );
 
         $this->assertIsArray($config['csp']);
         $this->assertIsArray($config['csp']['report']);
         $this->assertIsArray($config['csp']['report']['script-src']);
         $this->assertSame(['self'], $config['csp']['report']['script-src']);
-        $this->assertFalse($config['csp']['report']['upgrade-insecure-requests']);
-        $this->assertTrue($config['csp']['report']['block-all-mixed-content']);
+        $this->assertTrue($config['csp']['report']['upgrade-insecure-requests']);
+        $this->assertFalse($config['csp']['report']['block-all-mixed-content']);
     }
 
     public function testCspWithLevel3Directives(): void
@@ -343,6 +342,12 @@ class ConfigurationTest extends TestCase
                 "csp:\n".
                 "  report:\n".
                 "    prefetch-src: ['self']\n",
+            ],
+            'block-all-mixed-content in enforce' => [
+                'Since nelmio/security-bundle 3.10.0: The "nelmio_security.csp.enforce.block-all-mixed-content" option is deprecated and will be removed in 4.0: it is obsolete and browsers block or upgrade mixed content on their own, use "upgrade-insecure-requests".',
+                "csp:\n".
+                "  enforce:\n".
+                "    block-all-mixed-content: true\n",
             ],
         ];
     }

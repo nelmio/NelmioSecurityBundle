@@ -26,11 +26,11 @@ final class ContentSecurityPolicyTest extends WebTestCase
         $this->assertResponseIsSuccessful();
         self::assertResponseHeaderSame(
             'content-security-policy',
-            "default-src 'self'; block-all-mixed-content; frame-src https://www.youtube.com; img-src 'self' facebook.com flickr.com; script-src 'self' 'unsafe-inline'; report-uri /nelmio/csp/report"
+            "default-src 'self'; frame-src https://www.youtube.com; img-src 'self' facebook.com flickr.com; script-src 'self' 'unsafe-inline'; report-uri /nelmio/csp/report"
         );
         self::assertResponseHeaderSame(
             'x-content-security-policy',
-            "default-src 'self'; block-all-mixed-content; frame-src https://www.youtube.com; img-src 'self' facebook.com flickr.com; script-src 'self' 'unsafe-inline'; report-uri /nelmio/csp/report"
+            "default-src 'self'; frame-src https://www.youtube.com; img-src 'self' facebook.com flickr.com; script-src 'self' 'unsafe-inline'; report-uri /nelmio/csp/report"
         );
         self::assertResponseHeaderSame(
             'content-security-policy-report-only',

@@ -72,7 +72,6 @@ nelmio_security:
         - 'self'
         - facebook.com
         - flickr.com
-      block-all-mixed-content: true # defaults to false, blocks HTTP content over HTTPS transport
       # upgrade-insecure-requests: true # defaults to false, upgrades HTTP requests to HTTPS transport
     report:
       # see full description below

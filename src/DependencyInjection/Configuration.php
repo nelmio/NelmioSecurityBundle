@@ -199,10 +199,12 @@ final class Configuration implements ConfigurationInterface
 
         foreach (DirectiveSet::getNames() as $name => $type) {
             if (DirectiveSet::TYPE_NO_VALUE === $type) {
-                $children
-                    ->booleanNode($name)
-                    ->defaultFalse()
-                    ->end();
+                $directiveNode = $children->booleanNode($name);
+                $directiveNode->defaultFalse();
+
+                if (isset($deprecatedDirectives[$name])) {
+                    $directiveNode->setDeprecated('nelmio/security-bundle', '3.10.0', \sprintf('The "%%path%%.%%node%%" option is deprecated and will be removed in 4.0: %s.', $deprecatedDirectives[$name]));
+                }
             } elseif (DirectiveSet::TYPE_SANDBOX === $type) {
                 // `sandbox: true` applies the sandbox without any allow-* token, a list of tokens relaxes it
                 $children

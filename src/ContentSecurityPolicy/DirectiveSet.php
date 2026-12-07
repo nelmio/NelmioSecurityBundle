@@ -81,6 +81,7 @@ final class DirectiveSet
     private static array $deprecatedDirectives = [
         'plugin-types' => 'it was removed from the Content Security Policy specification and browsers ignore it, use "object-src" to restrict plugins',
         'prefetch-src' => 'it was removed from the Content Security Policy specification before browsers implemented it',
+        'block-all-mixed-content' => 'it is obsolete and browsers block or upgrade mixed content on their own, use "upgrade-insecure-requests"',
     ];
 
     /**
@@ -152,7 +153,10 @@ final class DirectiveSet
     {
         $this->checkDirectiveName($name);
 
-        if (isset(self::$deprecatedDirectives[$name]) && '' !== $value) {
+        // A directive without value is only sent when set to true, the others when not empty
+        $isSent = self::TYPE_NO_VALUE === self::$directiveNames[$name] ? true === $value : '' !== $value;
+
+        if (isset(self::$deprecatedDirectives[$name]) && $isSent) {
             trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, self::$deprecatedDirectives[$name]);
         }
 
