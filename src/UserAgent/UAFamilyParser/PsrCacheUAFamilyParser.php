@@ -15,6 +15,9 @@ namespace Nelmio\SecurityBundle\UserAgent\UAFamilyParser;
 
 use Psr\Cache\CacheItemPoolInterface;
 
+/**
+ * @deprecated since nelmio/security-bundle 3.10.0, to be removed in 4.0, with the "browser_adaptive" option it serves.
+ */
 final class PsrCacheUAFamilyParser implements UAFamilyParserInterface
 {
     private CacheItemPoolInterface $cache;
@@ -24,6 +27,8 @@ final class PsrCacheUAFamilyParser implements UAFamilyParserInterface
 
     public function __construct(CacheItemPoolInterface $cache, UAFamilyParserInterface $parser, int $lifetime = 0, string $prefix = 'nelmio-ua-parser-')
     {
+        trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" class is deprecated and will be removed in 4.0, with the "browser_adaptive" option it serves.', self::class);
+
         $this->parser = $parser;
         $this->cache = $cache;
         $this->lifetime = $lifetime;

@@ -19,6 +19,9 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use UAParser\Parser;
 
+/**
+ * @group legacy
+ */
 final class PsrCacheUAFamilyParserTest extends TestCase
 {
     public function testGetUaFamily(): void

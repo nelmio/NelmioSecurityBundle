@@ -55,6 +55,8 @@ class PolicyManagerTest extends TestCase
      * Directives that current browsers enforce must reach them when the policy adapts to the browser.
      *
      * @dataProvider provideBrowsersGettingTheWholePolicy
+     *
+     * @group legacy
      */
     public function testBrowserGetsTheWholePolicy(?string $userAgent): void
     {
@@ -74,6 +76,9 @@ class PolicyManagerTest extends TestCase
         ];
     }
 
+    /**
+     * @group legacy
+     */
     public function testFirefoxOnlyLosesObsoleteDirectives(): void
     {
         $expected = str_replace(['plugin-types application/pdf; ', 'block-all-mixed-content; '], '', self::FULL_POLICY);
