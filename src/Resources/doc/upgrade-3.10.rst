@@ -1,0 +1,85 @@
+Upgrading from 3.9 to 3.10
+==========================
+
+3.10 is the last minor version of 3.x. It keeps the requirements of 3.9 and breaks no code: update the
+package, check the changes in behavior below, then fix the deprecations it reports: 4.0 removes what they
+announce.
+
+.. code-block:: terminal
+
+    $ composer require nelmio/security-bundle:^3.10
+
+Changes in behavior
+-------------------
+
+* Scripts and styles get two distinct nonces: ``csp_nonce('script')`` is only accepted on scripts, and
+  ``csp_nonce('style')`` only on styles. They used to share a single value. A ``<style>`` or ``<link>``
+  element carrying the script nonce is now blocked, and so is a style injected by a library that was given
+  the script nonce for both: give each element, and each library, the nonce of its kind. See
+  :doc:`/csp-inline-scripts`.
+* When the DebugBundle is installed, a response carrying the output of ``dump()`` is sent without a
+  Content Security Policy, so that the dump can be displayed. This only happens in your development
+  environment.
+* The report endpoint drops the violations triggered by Chrome extensions: they no longer show up in
+  your logs.
+
+New features
+------------
+
+* The Content Security Policy Level 3 directives: ``script-src-elem``, ``script-src-attr``,
+  ``style-src-elem``, ``style-src-attr``, ``sandbox``, ``require-trusted-types-for``, ``trusted-types``,
+  ``fenced-frame-src`` and ``webrtc``. The nonces and hashes are added to ``script-src-elem`` and
+  ``style-src-elem`` as well, and the ``'trusted-types-eval'`` keyword is quoted automatically. See
+  :doc:`/content-security-policy`.
+* The ``reporting_endpoints`` option sends the ``Reporting-Endpoints`` header, whose endpoints the
+  ``report-to`` directive and the ``report_to`` option of ``cross_origin_isolation`` name. The report
+  endpoint accepts the batches of reports of the Reporting API. See :doc:`/csp-reporting`.
+* The ``nelmio:security:check`` command reviews the configuration against a baseline of security headers.
+  See :doc:`/security-check`.
+* ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` can be
+  autowired: the service definition that passed ``@nelmio_security.csp_listener`` to your services is no
+  longer needed.
+
+Deprecations
+------------
+
+Each of these deprecations is removed in 4.0. Fix them while you are on 3.10, where the old and the new
+way both work: the deprecations are listed in the profiler, in the logs, and by the PHPUnit bridge.
+
+Content Security Policy
+~~~~~~~~~~~~~~~~~~~~~~~
+
+* The ``browser_adaptive`` option of ``csp.enforce`` and ``csp.report`` is deprecated. Remove it from your
+  configuration, whatever its value: browsers ignore the directives they do not support, so every browser
+  can get the whole policy.
+* The user agent parsers, which only served ``browser_adaptive``, are deprecated: the classes of the
+  ``Nelmio\SecurityBundle\UserAgent`` namespace (``UserAgentParser``, ``UserAgentParserInterface``,
+  ``UAFamilyParser``, ``UAFamilyParserInterface`` and ``PsrCacheUAFamilyParser``), the
+  ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the argument of the
+  ``PolicyManager`` constructor. Remove the parser you declared for ``browser_adaptive.parser``.
+* The ``plugin-types`` and ``prefetch-src`` directives are deprecated: they left the specification.
+  Remove them, and restrict plugins with ``object-src``.
+* The ``block-all-mixed-content`` directive is deprecated: browsers now block or upgrade mixed content on
+  their own. Remove it, or use ``upgrade-insecure-requests``.
+* The ``'unsafe-allow-redirects'`` keyword is deprecated, and will not be quoted anymore in 4.0: it
+  belonged to the ``navigate-to`` directive, which left the specification. Remove it from your source
+  lists.
+
+Deprecations of earlier versions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+These were deprecated before 3.10, and are removed in 4.0 as well:
+
+* The ``xss_protection`` option (deprecated since 3.4), and the ``XssProtectionListener`` class. Remove the
+  option: browsers ignore the ``X-XSS-Protection`` header. Use a :doc:`Content Security Policy
+  </content-security-policy>` that does not allow ``'unsafe-inline'`` scripts.
+* Passing a ``DirectiveSet`` to the constructor of ``ContentSecurityPolicyListener`` (deprecated since
+  3.5): pass a ``DirectiveSetBuilderInterface``. The ``getReport()`` and ``getEnforcement()`` methods of
+  the listener are deprecated as well: decorate the ``nelmio_security.directive_set_builder.enforce`` or
+  ``nelmio_security.directive_set_builder.report`` service to change the policy, see
+  :doc:`/content-security-policy`.
+
+Leaving ``signed_cookie.hash_algo`` out triggers a deprecation (since 3.4) that announces a new default
+value in 4.0. This change does not happen: 4.0 keeps ``sha256``, and leaving the option out no longer
+triggers anything there. To silence the deprecation on 3.10, set ``hash_algo: sha256``: the cookies signed
+so far stay valid.
