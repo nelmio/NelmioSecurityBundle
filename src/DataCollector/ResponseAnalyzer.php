@@ -24,7 +24,7 @@ namespace Nelmio\SecurityBundle\DataCollector;
  * @phpstan-type CookieFlags array{name: string, secure: bool, http_only: bool, same_site: string|null, cleared: bool}
  * @phpstan-type GradedHeader array{name: string, state: 'present'|'missing'|'https_only', value: string|null, note: string|null, description: string, option: string}
  * @phpstan-type Warning array{level: 'error'|'warning'|'info', header: string, message: string}
- * @phpstan-type Analysis array{grade: string|null, capped: bool, headers: list<GradedHeader>, upcoming: list<GradedHeader>, warnings: list<Warning>}
+ * @phpstan-type Analysis array{grade: string|null, headers: list<GradedHeader>, upcoming: list<GradedHeader>, warnings: list<Warning>}
  *
  * @internal
  */
@@ -35,27 +35,27 @@ final class ResponseAnalyzer
      */
     public const GRADED_HEADERS = [
         'Strict-Transport-Security' => [
-            'Makes browsers use HTTPS for the site, even when a link or the user asks for http://. Protects against SSL stripping and eavesdropping.',
+            'Forces HTTPS. Protects against SSL stripping.',
             'forced_ssl.hsts_max_age',
         ],
         'Content-Security-Policy' => [
-            'Tells the browser where the scripts, styles, frames and other resources of the page may come from. Protects against cross-site scripting (XSS) and other content injections.',
+            'Restricts where scripts, styles and frames come from. Protects against XSS.',
             'csp.enforce',
         ],
         'X-Frame-Options' => [
-            'Tells the browser whether other sites may display the page in a frame. Protects against clickjacking. The frame-ancestors directive of the policy does the same in current browsers.',
+            'Forbids framing by other sites. Protects against clickjacking.',
             'clickjacking',
         ],
         'X-Content-Type-Options' => [
-            'With nosniff, browsers do not guess the type of a response. Protects against files run as scripts or stylesheets when their content type says otherwise.',
+            'Stops browsers from guessing the content type.',
             'content_type.nosniff',
         ],
         'Referrer-Policy' => [
-            'Controls how much of the URL the Referer header sends to other sites. Protects against URLs, and the tokens they hold, leaking to other sites.',
+            'Limits the URL sent to other sites in the Referer header.',
             'referrer_policy',
         ],
         'Permissions-Policy' => [
-            'Controls which browser features, such as the camera, the microphone or the location, the page and its frames may use.',
+            'Restricts browser features: camera, microphone, location…',
             'permissions_policy',
         ],
     ];
@@ -65,15 +65,15 @@ final class ResponseAnalyzer
      */
     public const UPCOMING_HEADERS = [
         'Cross-Origin-Opener-Policy' => [
-            'Puts the page in its own browsing context group. Protects against other windows reaching it: tabnabbing and cross-site leaks.',
+            'Isolates the window from other sites.',
             'cross_origin_isolation',
         ],
         'Cross-Origin-Embedder-Policy' => [
-            'Only lets the page load the cross-origin resources that allow it. With Cross-Origin-Opener-Policy, isolates the page from other origins.',
+            'Only loads cross-origin resources that allow it.',
             'cross_origin_isolation',
         ],
         'Cross-Origin-Resource-Policy' => [
-            'Tells which sites may load this resource. Protects against cross-site leaks and Spectre-type attacks.',
+            'Limits which sites may load the resource.',
             'cross_origin_isolation',
         ],
     ];
@@ -114,7 +114,7 @@ final class ResponseAnalyzer
 
             if (null === $value && 'Strict-Transport-Security' === $name && !$secure && $hstsOverHttps) {
                 $state = 'https_only';
-                $note = 'Browsers ignore it over HTTP: the bundle only sends it over HTTPS.';
+                $note = 'Only sent over HTTPS.';
             }
 
             if (null === $value && 'X-Frame-Options' === $name) {
@@ -122,7 +122,7 @@ final class ResponseAnalyzer
                 if (null !== $frameAncestors) {
                     $state = 'present';
                     $value = 'frame-ancestors '.implode(' ', $frameAncestors);
-                    $note = 'Covered by the frame-ancestors directive of the Content-Security-Policy header.';
+                    $note = 'Covered by CSP frame-ancestors.';
                 }
             }
 
@@ -136,7 +136,7 @@ final class ResponseAnalyzer
         }
 
         if (!$secure) {
-            $warnings[] = self::warning('info', 'HTTPS', 'This request came over HTTP: browsers ignore Strict-Transport-Security there, and send the cookies without the Secure attribute. Check the production site over HTTPS.');
+            $warnings[] = self::warning('info', 'HTTPS', 'Request over HTTP: browsers ignore HSTS here.');
         }
 
         foreach ([
@@ -158,14 +158,12 @@ final class ResponseAnalyzer
         $serious = array_filter($warnings, static fn (array $warning): bool => 'info' !== $warning['level']);
 
         $grade = self::GRADES[$missing];
-        $capped = 0 === $missing && [] !== $serious;
         if (0 === $missing && [] === $serious) {
             $grade = 'A+';
         }
 
         return [
             'grade' => $redirect ? null : $grade,
-            'capped' => !$redirect && $capped,
             'headers' => $graded,
             'upcoming' => $upcoming,
             'warnings' => self::sort($warnings),
@@ -208,40 +206,40 @@ final class ResponseAnalyzer
 
         if ([] === $policies) {
             if ($reportOnly) {
-                yield self::warning('warning', $header, 'The policy is only sent as Content-Security-Policy-Report-Only: browsers report the violations, and block nothing.');
+                yield self::warning('warning', $header, 'Report-only: nothing is blocked.');
             }
 
             return;
         }
 
         if (self::every($policies, static fn (array $policy): bool => null === self::effective($policy, ['script-src-elem', 'script-src', 'default-src']))) {
-            yield self::warning('warning', $header, 'The policy does not restrict scripts: it has neither script-src nor default-src.');
+            yield self::warning('warning', $header, 'No script-src nor default-src: scripts are not restricted.');
         } else {
             if (self::every($policies, static fn (array $policy): bool => self::allowsInline($policy, ['script-src-elem', 'script-src', 'default-src']))) {
-                yield self::warning('warning', $header, 'script-src allows \'unsafe-inline\' without a nonce or a hash: any injected inline script runs.');
+                yield self::warning('warning', $header, 'script-src allows \'unsafe-inline\' without nonce or hash.');
             } elseif (self::every($policies, static fn (array $policy): bool => self::has(self::effective($policy, ['script-src-elem', 'script-src', 'default-src']), "'unsafe-inline'"))) {
-                yield self::warning('info', $header, 'script-src allows \'unsafe-inline\' next to nonces or hashes: browsers supporting them ignore it, only CSP Level 1 browsers use it.');
+                yield self::warning('info', $header, 'script-src: \'unsafe-inline\' is ignored next to nonces or hashes.');
             }
 
             if (self::every($policies, static fn (array $policy): bool => self::has(self::effective($policy, ['script-src', 'default-src']), "'unsafe-eval'"))) {
-                yield self::warning('warning', $header, 'script-src allows \'unsafe-eval\': strings can run as code through eval(), new Function() or setTimeout().');
+                yield self::warning('warning', $header, 'script-src allows \'unsafe-eval\'.');
             }
 
             if (self::every($policies, static fn (array $policy): bool => [] !== array_intersect(array_map('strtolower', self::effective($policy, ['script-src-elem', 'script-src', 'default-src']) ?? []), self::WILDCARD_SOURCES))) {
-                yield self::warning('warning', $header, \sprintf('script-src allows scripts from any host (one of %s).', implode(', ', self::WILDCARD_SOURCES)));
+                yield self::warning('warning', $header, \sprintf('script-src allows any host (%s).', implode(', ', self::WILDCARD_SOURCES)));
             }
         }
 
         if (self::every($policies, static fn (array $policy): bool => null !== self::effective($policy, ['style-src-elem', 'style-src', 'default-src']) && self::allowsInline($policy, ['style-src-elem', 'style-src', 'default-src']))) {
-            yield self::warning('info', $header, 'style-src allows \'unsafe-inline\' without a nonce or a hash: injected styles apply, and can leak the content of the page through CSS selectors.');
+            yield self::warning('info', $header, 'style-src allows \'unsafe-inline\'.');
         }
 
         if (self::every($policies, static fn (array $policy): bool => !self::has(self::effective($policy, ['object-src', 'default-src']), "'none'"))) {
-            yield self::warning('info', $header, 'object-src is not \'none\': plugins such as <object> and <embed> can load content.');
+            yield self::warning('info', $header, 'object-src is not \'none\'.');
         }
 
         if (self::every($policies, static fn (array $policy): bool => !isset($policy['base-uri']))) {
-            yield self::warning('info', $header, 'base-uri is not set, and default-src does not cover it: an injected <base> tag can change where the relative URLs of scripts point.');
+            yield self::warning('info', $header, 'base-uri is not set.');
         }
     }
 
@@ -263,22 +261,22 @@ final class ResponseAnalyzer
 
         $maxAge = isset($directives['max-age']) && ctype_digit($directives['max-age']) ? (int) $directives['max-age'] : null;
         if (null === $maxAge) {
-            yield self::warning('error', $header, 'The header has no valid max-age: browsers ignore it.');
+            yield self::warning('error', $header, 'No valid max-age: browsers ignore the header.');
 
             return;
         }
 
         if ($maxAge < self::ONE_YEAR) {
-            yield self::warning('warning', $header, \sprintf('max-age is %d seconds, less than one year (31536000).', $maxAge));
+            yield self::warning('warning', $header, \sprintf('max-age under one year (%d).', $maxAge));
         }
 
         $subdomains = isset($directives['includesubdomains']);
         if (!$subdomains) {
-            yield self::warning('info', $header, 'includeSubDomains is not set: the subdomains can still be reached over HTTP.');
+            yield self::warning('info', $header, 'No includeSubDomains.');
         }
 
         if (isset($directives['preload']) && (!$subdomains || $maxAge < self::ONE_YEAR)) {
-            yield self::warning('warning', $header, 'preload is set, but the preload list also requires includeSubDomains and a max-age of at least one year.');
+            yield self::warning('warning', $header, 'preload requires includeSubDomains and one year.');
         }
     }
 
@@ -293,9 +291,9 @@ final class ResponseAnalyzer
 
         $normalized = strtoupper(trim($value));
         if (0 === strpos($normalized, 'ALLOW-FROM')) {
-            yield self::warning('warning', 'X-Frame-Options', 'ALLOW-FROM is obsolete: browsers ignore it, and let any site frame the page. Use the frame-ancestors directive of the policy.');
+            yield self::warning('warning', 'X-Frame-Options', 'ALLOW-FROM is ignored: use CSP frame-ancestors.');
         } elseif (!\in_array($normalized, ['DENY', 'SAMEORIGIN'], true)) {
-            yield self::warning('warning', 'X-Frame-Options', \sprintf('"%s" is not a valid value: browsers expect DENY or SAMEORIGIN.', $value));
+            yield self::warning('warning', 'X-Frame-Options', \sprintf('Invalid "%s": use DENY or SAMEORIGIN.', $value));
         }
     }
 
@@ -305,7 +303,7 @@ final class ResponseAnalyzer
     private function checkContentTypeOptions(?string $value): \Generator
     {
         if (null !== $value && 'nosniff' !== strtolower(trim($value))) {
-            yield self::warning('warning', 'X-Content-Type-Options', \sprintf('"%s" is not a valid value: the only one is nosniff.', $value));
+            yield self::warning('warning', 'X-Content-Type-Options', \sprintf('Invalid "%s": use nosniff.', $value));
         }
     }
 
@@ -323,7 +321,7 @@ final class ResponseAnalyzer
         $last = $policies[\count($policies) - 1] ?? '';
 
         if (\in_array($last, ['unsafe-url', 'no-referrer-when-downgrade'], true)) {
-            yield self::warning('warning', 'Referrer-Policy', \sprintf('%s sends the full URL, query string included, to other sites.', $last));
+            yield self::warning('warning', 'Referrer-Policy', \sprintf('%s sends the full URL to other sites.', $last));
         }
     }
 
@@ -333,7 +331,7 @@ final class ResponseAnalyzer
     private function checkPermissionsPolicy(?string $value): \Generator
     {
         if (null !== $value && '' === trim($value)) {
-            yield self::warning('info', 'Permissions-Policy', 'The header is empty: it restricts no feature.');
+            yield self::warning('info', 'Permissions-Policy', 'Empty: restricts nothing.');
         }
     }
 
@@ -346,24 +344,24 @@ final class ResponseAnalyzer
     {
         $xssProtection = self::first($values, 'X-XSS-Protection');
         if (null !== $xssProtection && '0' !== trim($xssProtection)) {
-            yield self::warning('warning', 'X-XSS-Protection', 'The XSS auditor of old browsers can be abused to leak data or disable scripts of the page: send 0, or no header.');
+            yield self::warning('warning', 'X-XSS-Protection', 'Send 0 or nothing: the old XSS auditor can be abused.');
         }
 
         $allowOrigin = self::first($values, 'Access-Control-Allow-Origin');
         if ('*' === (null === $allowOrigin ? null : trim($allowOrigin))) {
-            yield self::warning('warning', 'Access-Control-Allow-Origin', 'Any site can read this response from the browser of the user.');
+            yield self::warning('warning', 'Access-Control-Allow-Origin', 'Any site can read the response.');
         }
 
         $poweredBy = self::first($values, 'X-Powered-By');
         if (null !== $poweredBy) {
-            yield self::warning('warning', 'X-Powered-By', \sprintf('The header reveals the software of the server (%s).', $poweredBy));
+            yield self::warning('warning', 'X-Powered-By', \sprintf('Reveals the software (%s).', $poweredBy));
         } elseif ($exposePhp) {
-            yield self::warning('warning', 'X-Powered-By', 'PHP adds an X-Powered-By header with its version: set expose_php to Off in php.ini.');
+            yield self::warning('warning', 'X-Powered-By', 'Added by PHP: set expose_php = Off.');
         }
 
         $server = self::first($values, 'Server');
         if (null !== $server && 1 === preg_match('/\d/', $server)) {
-            yield self::warning('info', 'Server', \sprintf('The header reveals the version of the server (%s).', $server));
+            yield self::warning('info', 'Server', \sprintf('Reveals the version (%s).', $server));
         }
     }
 
@@ -385,15 +383,15 @@ final class ResponseAnalyzer
             if (!$cookie['secure']) {
                 yield self::warning('none' === $sameSite ? 'error' : 'warning', $header, 'none' === $sameSite
                     ? 'SameSite=None without Secure: browsers reject the cookie.'
-                    : 'The cookie has no Secure attribute: it is also sent over HTTP, where the network can read it.');
+                    : 'No Secure flag.');
             }
 
             if (!$cookie['http_only']) {
-                yield self::warning('info', $header, 'The cookie has no HttpOnly attribute: scripts can read it, injected ones included.');
+                yield self::warning('info', $header, 'No HttpOnly flag.');
             }
 
             if (null === $sameSite) {
-                yield self::warning('info', $header, 'The cookie has no SameSite attribute: browsers that do not default to Lax send it with cross-site requests.');
+                yield self::warning('info', $header, 'No SameSite attribute.');
             }
         }
     }

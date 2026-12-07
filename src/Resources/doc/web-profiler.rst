@@ -42,27 +42,16 @@ The policy is shown as the bundle sent it: the web debug toolbar then adds its o
 The headers grade
 -----------------
 
-The grade is indicative. It helps to spot a missing header or a weak value while you work on a page; it
-does not certify the security of the application, and it is not the grade an external scanner gives the
-deployed site:
-
-* it reads the response as the application sent it, in the environment of the request. The web server, a
-  proxy or a CDN can add, change or remove headers, and production often has another configuration;
-* its rules are close to those of `securityheaders.com`_, not the same;
-* it reviews headers and cookie attributes only, not what the application does with them.
+The grade is indicative: it only sees the headers the application sends. The web server or a CDN
+(Caddy, FrankenPHP, nginx, Cloudflare...) may add others, and production often has another configuration:
+check the deployed site on services like `securityheaders.com`_.
 
 Six headers count: ``Strict-Transport-Security``, ``Content-Security-Policy``, ``X-Frame-Options``,
-``X-Content-Type-Options``, ``Referrer-Policy`` and ``Permissions-Policy``. Each missing header lowers the
-grade by one letter, from A to F. A response with all of them gets A+, or A when one of the weaknesses is a
-warning or an error, such as ``'unsafe-inline'`` without a nonce or a short ``max-age``. Two cases count as
-sent: ``Strict-Transport-Security`` over HTTP when the bundle sends it over HTTPS, since browsers ignore it
-over HTTP, and ``X-Frame-Options`` when the ``frame-ancestors`` directive of the policy replaces it.
-Redirects are not graded.
-
-The ``Cross-Origin-Opener-Policy``, ``Cross-Origin-Embedder-Policy`` and ``Cross-Origin-Resource-Policy``
-headers are listed apart, and do not count yet.
-
-Check the deployed site with an external scanner, or the developer tools of the browser.
+``X-Content-Type-Options``, ``Referrer-Policy`` and ``Permissions-Policy``. Each one not sent costs a
+letter, from A to F. With all of them, the grade is A+, or A when a warning remains. Over HTTP,
+``Strict-Transport-Security`` counts when the bundle sends it over HTTPS; ``X-Frame-Options`` counts when
+the policy has ``frame-ancestors``. Redirects are not graded, and the ``Cross-Origin-*`` headers are listed
+without counting.
 
 .. _`Symfony profiler`: https://symfony.com/doc/current/profiler.html
 .. _`securityheaders.com`: https://securityheaders.com/

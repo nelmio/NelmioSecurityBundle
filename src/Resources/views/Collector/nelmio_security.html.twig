@@ -60,8 +60,8 @@
             outline: 1px dashed currentColor;
         }
         #collector-content .nelmio-security-pill-missing {
-            background: var(--badge-danger-background, #fee2e2);
-            color: var(--badge-danger-color, #b91c1c);
+            background: var(--badge-warning-background, #fef3c7);
+            color: var(--badge-warning-color, #a16207);
         }
         #collector-content .nelmio-security-known {
             font-weight: bold;
@@ -98,9 +98,7 @@
                 <span class="sf-toolbar-status sf-toolbar-status-{{ grade_color }}">{{ grade }}</span>
                 {% set missing_headers = analysis.headers|filter(header => header.state == 'missing') %}
                 {% if missing_headers is not empty %}
-                    <span>missing: {{ missing_headers|map(header => header.name)|join(', ') }}</span>
-                {% elseif analysis.capped %}
-                    <span>capped at A by the warnings</span>
+                    <span>not sent: {{ missing_headers|map(header => header.name)|join(', ') }}</span>
                 {% endif %}
             {% endif %}
         </div>
@@ -272,10 +270,8 @@
 
             <div class="tab-content">
                 <p class="text-muted">
-                    The grade is indicative. It applies rules close to those of <a href="https://securityheaders.com/" rel="noopener noreferrer">securityheaders.com</a>
-                    to the response as the application sent it, in the environment of this request: the web server, a proxy or a CDN can add, change or remove headers,
-                    and production often runs with another configuration. It reviews headers only, not the application.
-                    Check the deployed site with securityheaders.com or the developer tools of the browser.
+                    Indicative grade, from the headers the application sends: the web server or a CDN (Caddy, nginx, Cloudflare…) may add others.
+                    Check the deployed site on services like <a href="https://securityheaders.com/" rel="noopener noreferrer">securityheaders.com</a>.
                 </p>
 
                 {% if grade is null %}
@@ -286,23 +282,19 @@
 
                 <div class="nelmio-security-pills">
                     {% for header in analysis.headers %}
-                        <span class="nelmio-security-pill nelmio-security-pill-{{ header.state }}" title="{{ header.state == 'https_only' ? header.note : header.state }}">{{ header.name }}</span>
+                        <span class="nelmio-security-pill nelmio-security-pill-{{ header.state }}" title="{{ header.state == 'https_only' ? header.note : (header.state == 'missing' ? 'Not sent by the application' : 'Sent by the application') }}">{{ header.name }}</span>
                     {% endfor %}
                 </div>
 
-                {% if analysis.capped %}
-                    <p><strong>Grade capped at A:</strong> every header is sent, with the weaknesses listed under Warnings.</p>
-                {% endif %}
-
                 {% set missing_headers = analysis.headers|filter(header => header.state == 'missing') %}
                 {% if missing_headers is not empty %}
-                    <h3>Missing headers</h3>
+                    <h3>Not sent by the application</h3>
                     <table>
                         <thead>
                             <tr>
                                 <th scope="col">Header</th>
-                                <th scope="col">What it does</th>
-                                <th scope="col">With this bundle</th>
+                                <th scope="col">Purpose</th>
+                                <th scope="col">Bundle</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -313,7 +305,7 @@
                                     <td>{{ header.description }}</td>
                                     <td>
                                         {% if bundle_state and bundle_state.state == 'not_sent' %}
-                                            Configured, not sent for this response.{% if bundle_state.hint %} {{ bundle_state.hint }}{% endif %}
+                                            {{ bundle_state.hint|default('Configured, not sent here.') }}
                                         {% else %}
                                             Configure <code>nelmio_security.{{ header.option }}</code>.
                                         {% endif %}
@@ -327,7 +319,7 @@
                 <h3>Warnings</h3>
                 {% if analysis.warnings is empty %}
                     <div class="empty">
-                        <p>No weakness found in the headers of the response.</p>
+                        <p>None.</p>
                     </div>
                 {% else %}
                     <table>
@@ -357,7 +349,7 @@
                 {% endif %}
 
                 <h3>Upcoming headers</h3>
-                <p class="text-muted">Not graded yet. Together, they isolate the page from other origins.</p>
+                <p class="text-muted">Not graded.</p>
                 <table>
                     <tbody>
                         {% for header in analysis.upcoming %}
@@ -379,7 +371,7 @@
                     </tbody>
                 </table>
 
-                <h3>Raw headers</h3>
+                <h3>Sent by the application</h3>
                 {% set descriptions = {} %}
                 {% for header in analysis.headers|merge(analysis.upcoming) %}
                     {% set descriptions = descriptions|merge({(header.name|lower): header}) %}
@@ -398,7 +390,6 @@
                                 <th class="{{ known ? 'nelmio-security-known' }}">{{ header.name }}</th>
                                 <td>
                                     <code class="nelmio-security-header-value">{{ header.value }}</code>
-                                    {% if known %}<span class="text-muted text-small">{{ known.description }}</span>{% endif %}
                                 </td>
                             </tr>
                         {% endfor %}
@@ -466,10 +457,7 @@
                         {% endfor %}
                     {% endfor %}
 
-                    <p class="text-muted">
-                        Nonces and hashes are shown in green, keywords weakening the policy in red.
-                        This is the policy as the bundle sent it: the web debug toolbar may then add its own nonces.
-                    </p>
+                    <p class="text-muted">Green: nonces and hashes. Red: weakening keywords. The debug toolbar may add its own nonces.</p>
                 {% endif %}
 
                 {% set restrictions = collector.cspRestrictions %}
@@ -539,13 +527,12 @@
 
             <div class="tab-content">
                 <p class="text-muted">
-                    The checks of the <code>nelmio:security:check</code> command, run on the configuration of the environment
-                    this request ran in. Production often differs: run <code>bin/console nelmio:security:check --env=prod</code> for it.
+                    <code>nelmio:security:check</code> for this environment. For production: <code>bin/console nelmio:security:check --env=prod</code>.
                 </p>
 
                 {% if collector.findings is empty %}
                     <div class="empty">
-                        <p>The configuration meets the baseline.</p>
+                        <p>No finding.</p>
                     </div>
                 {% else %}
                     <table>

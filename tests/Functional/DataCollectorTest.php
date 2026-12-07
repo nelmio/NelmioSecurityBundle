@@ -67,7 +67,8 @@ final class DataCollectorTest extends WebTestCase
         $content = (string) $client->getResponse()->getContent();
         $this->assertStringContainsString('<h2>Nelmio Security</h2>', $content);
         $this->assertStringContainsString('Headers grade (indicative)', $content);
-        $this->assertStringContainsString('The grade is indicative.', $content);
+        $this->assertStringContainsString('Indicative grade, from the headers the application sends', $content);
+        $this->assertStringContainsString('<h3>Not sent by the application</h3>', $content);
         $this->assertStringContainsString('<th>Strict-Transport-Security</th>', $content);
         $this->assertStringContainsString('frame-src', $content);
         $this->assertStringContainsString('nelmio-security-source-unsafe">&#039;unsafe-inline&#039;</span>', $content);

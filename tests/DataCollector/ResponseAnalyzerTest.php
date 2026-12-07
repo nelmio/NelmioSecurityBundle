@@ -36,7 +36,6 @@ final class ResponseAnalyzerTest extends TestCase
         $analysis = $this->analyze(self::STRONG);
 
         $this->assertSame('A+', $analysis['grade']);
-        $this->assertFalse($analysis['capped']);
         $this->assertSame([], $analysis['warnings']);
         $this->assertSame(
             ['Strict-Transport-Security', 'Content-Security-Policy', 'X-Frame-Options', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy'],
@@ -80,7 +79,6 @@ final class ResponseAnalyzerTest extends TestCase
         $analysis = $this->analyze(['Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-eval'; object-src 'none'; base-uri 'none'"] + self::STRONG);
 
         $this->assertSame('A', $analysis['grade']);
-        $this->assertTrue($analysis['capped']);
     }
 
     public function testInformationDoesNotCapTheGrade(): void
@@ -88,7 +86,7 @@ final class ResponseAnalyzerTest extends TestCase
         $analysis = $this->analyze(['Strict-Transport-Security' => 'max-age=31536000'] + self::STRONG);
 
         $this->assertSame('A+', $analysis['grade']);
-        $this->assertSame([['level' => 'info', 'header' => 'Strict-Transport-Security', 'message' => 'includeSubDomains is not set: the subdomains can still be reached over HTTP.']], $analysis['warnings']);
+        $this->assertSame([['level' => 'info', 'header' => 'Strict-Transport-Security', 'message' => 'No includeSubDomains.']], $analysis['warnings']);
     }
 
     public function testRedirectsAreNotGraded(): void
@@ -96,7 +94,6 @@ final class ResponseAnalyzerTest extends TestCase
         $analysis = $this->analyze([], [], true, true);
 
         $this->assertNull($analysis['grade']);
-        $this->assertFalse($analysis['capped']);
     }
 
     public function testHstsCountsOverHttpWhenTheBundleSendsItOverHttps(): void
@@ -169,15 +166,15 @@ final class ResponseAnalyzerTest extends TestCase
         yield 'strict' => [['Content-Security-Policy' => $strict], []];
         yield 'unsafe-inline without nonce' => [
             ['Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"],
-            [['warning', "script-src allows 'unsafe-inline' without a nonce or a hash"]],
+            [['warning', "script-src allows 'unsafe-inline' without nonce or hash"]],
         ];
         yield 'unsafe-inline next to a hash' => [
             ['Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-inline' 'sha256-abc='; object-src 'none'; base-uri 'none'"],
-            [['info', "script-src allows 'unsafe-inline' next to nonces or hashes"]],
+            [['info', "script-src: 'unsafe-inline' is ignored next to nonces or hashes"]],
         ];
         yield 'unsafe-inline next to strict-dynamic' => [
             ['Content-Security-Policy' => "script-src 'strict-dynamic' 'unsafe-inline'; object-src 'none'; base-uri 'none'"],
-            [['info', "script-src allows 'unsafe-inline' next to nonces or hashes"]],
+            [['info', "script-src: 'unsafe-inline' is ignored next to nonces or hashes"]],
         ];
         yield 'script-src-elem takes precedence' => [
             ['Content-Security-Policy' => "default-src 'self'; script-src 'unsafe-inline'; script-src-elem 'self'; object-src 'none'; base-uri 'none'"],
@@ -189,11 +186,11 @@ final class ResponseAnalyzerTest extends TestCase
         ];
         yield 'wildcard' => [
             ['Content-Security-Policy' => "default-src 'self'; script-src https:; object-src 'none'; base-uri 'none'"],
-            [['warning', 'script-src allows scripts from any host']],
+            [['warning', 'script-src allows any host']],
         ];
         yield 'no script restriction' => [
             ['Content-Security-Policy' => "img-src 'self'; object-src 'none'; base-uri 'none'"],
-            [['warning', 'The policy does not restrict scripts']],
+            [['warning', 'No script-src nor default-src']],
         ];
         yield 'inline styles' => [
             ['Content-Security-Policy' => "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"],
@@ -234,7 +231,7 @@ final class ResponseAnalyzerTest extends TestCase
 
         $this->assertSame('missing', $analysis['headers'][1]['state']);
         $this->assertContains(
-            ['level' => 'warning', 'header' => 'Content-Security-Policy', 'message' => 'The policy is only sent as Content-Security-Policy-Report-Only: browsers report the violations, and block nothing.'],
+            ['level' => 'warning', 'header' => 'Content-Security-Policy', 'message' => 'Report-only: nothing is blocked.'],
             $analysis['warnings']
         );
     }
@@ -287,9 +284,9 @@ final class ResponseAnalyzerTest extends TestCase
 
         $this->assertSame([
             ['level' => 'error', 'header' => 'Set-Cookie: cross_site', 'message' => 'SameSite=None without Secure: browsers reject the cookie.'],
-            ['level' => 'warning', 'header' => 'Set-Cookie: plain', 'message' => 'The cookie has no Secure attribute: it is also sent over HTTP, where the network can read it.'],
-            ['level' => 'info', 'header' => 'Set-Cookie: plain', 'message' => 'The cookie has no HttpOnly attribute: scripts can read it, injected ones included.'],
-            ['level' => 'info', 'header' => 'Set-Cookie: plain', 'message' => 'The cookie has no SameSite attribute: browsers that do not default to Lax send it with cross-site requests.'],
+            ['level' => 'warning', 'header' => 'Set-Cookie: plain', 'message' => 'No Secure flag.'],
+            ['level' => 'info', 'header' => 'Set-Cookie: plain', 'message' => 'No HttpOnly flag.'],
+            ['level' => 'info', 'header' => 'Set-Cookie: plain', 'message' => 'No SameSite attribute.'],
         ], $warnings);
     }
 
