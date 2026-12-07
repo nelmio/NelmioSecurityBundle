@@ -700,6 +700,13 @@ later, you can specify ``*`` as a cookie name to have all cookies signed automat
         signed_cookie:
             names: ['*'] # Beware: Login won't work if all cookies are signed.
 
+.. caution::
+
+    Do not sign the session cookie: users can no longer log in once it is signed. This is what
+    happens with ``*``, which includes it, and when you list its name explicitly (``PHPSESSID``
+    by default, or the value of the ``framework.session.name`` option). If your application
+    relies on the session, list the cookies to sign by name and leave the session cookie out.
+
 Additional, optional configuration settings:
 
 .. code-block:: yaml
