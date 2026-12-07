@@ -174,6 +174,82 @@ class ConfigurationTest extends TestCase
     /**
      * @group legacy
      */
+    /**
+     * @dataProvider provideValidDirectiveValues
+     *
+     * @param list<string> $values
+     */
+    public function testCspAcceptsValidDirectiveValues(string $directive, array $values): void
+    {
+        $config = $this->processYaml(['csp' => ['enforce' => [$directive => $values], 'report' => [$directive => $values]]]);
+
+        $csp = $config['csp'];
+        self::assertIsArray($csp);
+        foreach (['enforce', 'report'] as $kind) {
+            self::assertIsArray($csp[$kind]);
+            $this->assertSame($values, $csp[$kind][$directive]);
+        }
+    }
+
+    /**
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function provideValidDirectiveValues(): array
+    {
+        return [
+            'sandbox tokens' => ['sandbox', ['allow-scripts', 'allow-forms', 'allow-top-navigation-by-user-activation']],
+            'sandbox without token' => ['sandbox', []],
+            'require-trusted-types-for' => ['require-trusted-types-for', ['script']],
+            'require-trusted-types-for, quoted' => ['require-trusted-types-for', ["'script'"]],
+            'webrtc allow' => ['webrtc', ['allow']],
+            'webrtc block, quoted' => ['webrtc', ["'block'"]],
+            'webrtc left empty' => ['webrtc', []],
+            'trusted-types policy names' => ['trusted-types', ['default', 'my-policy', 'dompurify#2', 'a.b/c@d=e%f_g']],
+            'trusted-types keywords' => ['trusted-types', ['default', 'allow-duplicates']],
+            'trusted-types quoted keywords' => ['trusted-types', ["'none'"]],
+            'trusted-types wildcard' => ['trusted-types', ['*', "'allow-duplicates'"]],
+            'trusted-types none' => ['trusted-types', ['none']],
+        ];
+    }
+
+    /**
+     * Browsers silently ignore an invalid value, or the whole directive.
+     *
+     * @dataProvider provideInvalidDirectiveValues
+     *
+     * @param list<mixed> $values
+     */
+    public function testCspRejectsInvalidDirectiveValues(string $expectedMessage, string $kind, string $directive, array $values): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $this->processYaml(['csp' => [$kind => [$directive => $values]]]);
+    }
+
+    /**
+     * @return array<string, array{string, string, string, list<mixed>}>
+     */
+    public static function provideInvalidDirectiveValues(): array
+    {
+        return [
+            'sandbox token without the allow- prefix' => ['Invalid configuration for path "nelmio_security.csp.enforce.sandbox": Invalid sandbox token "scripts"', 'enforce', 'sandbox', ['allow-forms', 'scripts']],
+            'quoted sandbox token' => ['Invalid sandbox token "\'allow-scripts\'"', 'enforce', 'sandbox', ["'allow-scripts'"]],
+            'sandbox tokens in one string' => ['Invalid sandbox token "allow-scripts allow-forms"', 'report', 'sandbox', ['allow-scripts allow-forms']],
+            'sandbox token in uppercase' => ['Invalid sandbox token "ALLOW-SCRIPTS"', 'enforce', 'sandbox', ['ALLOW-SCRIPTS']],
+            'sandbox token with a trailing line feed' => ['Invalid sandbox token', 'enforce', 'sandbox', ["allow-scripts\n"]],
+            'require-trusted-types-for with an unknown value' => ['Invalid configuration for path "nelmio_security.csp.enforce.require-trusted-types-for": Invalid value "style" for the "require-trusted-types-for" directive: its only valid value is "script".', 'enforce', 'require-trusted-types-for', ['style']],
+            'require-trusted-types-for with an extra value' => ['Invalid value "script style" for the "require-trusted-types-for" directive', 'report', 'require-trusted-types-for', ['script', 'style']],
+            'webrtc with an unknown value' => ['Invalid configuration for path "nelmio_security.csp.report.webrtc": Invalid value "deny" for the "webrtc" directive: it takes a single value, either "allow" or "block".', 'report', 'webrtc', ['deny']],
+            'webrtc with two values' => ['Invalid value "allow block" for the "webrtc" directive', 'enforce', 'webrtc', ['allow', 'block']],
+            'trusted-types policy name with a space' => ['Invalid value "my policy" for the "trusted-types" directive: a policy name only holds letters, digits and "-#=_/@.%", the other valid values are "*", "none" and "allow-duplicates".', 'enforce', 'trusted-types', ['default', 'my policy']],
+            'trusted-types with a source keyword' => ['Invalid value "\'self\'" for the "trusted-types" directive', 'enforce', 'trusted-types', ["'self'"]],
+            'trusted-types with a quoted policy name' => ['Invalid value "\'default\'" for the "trusted-types" directive', 'report', 'trusted-types', ["'default'"]],
+            'trusted-types with a separator' => ['Invalid value "default;" for the "trusted-types" directive', 'enforce', 'trusted-types', ['default;']],
+            'trusted-types with a value that is not a string' => ['The values of the "trusted-types" directive must be strings, got integer.', 'enforce', 'trusted-types', [12]],
+        ];
+    }
+
     public function testBrowserAdaptiveArray(): void
     {
         $config = $this->processYamlConfiguration(

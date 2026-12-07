@@ -227,6 +227,30 @@ final class Configuration implements ConfigurationInterface
                             })
                             ->thenInvalid('The "sandbox" directive must be a boolean or a list of sandbox tokens, got %s')
                         ->end()
+                        ->validate()
+                            ->always(static function ($v) {
+                                foreach (\is_array($v) ? $v : [] as $token) {
+                                    // New tokens appear over time: only their form is checked
+                                    if (\is_string($token) && 1 !== preg_match('/^allow-[a-z]+(-[a-z]+)*$/D', $token)) {
+                                        throw new \InvalidArgumentException(\sprintf('Invalid sandbox token "%s": a token is unquoted and starts with "allow-", e.g. "allow-scripts".', $token));
+                                    }
+                                }
+
+                                return $v;
+                            })
+                        ->end()
+                    ->end();
+            } elseif (DirectiveSet::TYPE_TOKEN_LIST === $type) {
+                $children
+                    ->arrayNode($name)
+                        ->scalarPrototype()->end()
+                        ->validate()
+                            ->always(static function (array $values) use ($name): array {
+                                self::assertValidTokenList($name, $values);
+
+                                return $values;
+                            })
+                        ->end()
                     ->end();
             } elseif ('report-uri' === $name) {
                 $children
@@ -251,6 +275,57 @@ final class Configuration implements ConfigurationInterface
         }
 
         return $children->end();
+    }
+
+    /**
+     * Checks the values of the directives that take a closed list of keywords:
+     * browsers do not report an invalid value, they ignore it or the whole directive.
+     *
+     * @param array<mixed> $values
+     */
+    private static function assertValidTokenList(string $directive, array $values): void
+    {
+        if ([] === $values) {
+            return;
+        }
+
+        // The keywords are quoted automatically: they are accepted with or without quotes
+        $tokens = [];
+        foreach ($values as $value) {
+            if (!\is_string($value)) {
+                throw new \InvalidArgumentException(\sprintf('The values of the "%s" directive must be strings, got %s.', $directive, \gettype($value)));
+            }
+
+            $tokens[] = 1 === preg_match("/^'(.*)'$/D", $value, $matches) ? $matches[1] : $value;
+        }
+
+        switch ($directive) {
+            case 'require-trusted-types-for':
+                if (['script'] !== array_values(array_unique($tokens))) {
+                    throw new \InvalidArgumentException(\sprintf('Invalid value "%s" for the "require-trusted-types-for" directive: its only valid value is "script".', implode(' ', $values)));
+                }
+
+                return;
+            case 'webrtc':
+                if (1 !== \count($tokens) || !\in_array($tokens[0], ['allow', 'block'], true)) {
+                    throw new \InvalidArgumentException(\sprintf('Invalid value "%s" for the "webrtc" directive: it takes a single value, either "allow" or "block".', implode(' ', $values)));
+                }
+
+                return;
+            case 'trusted-types':
+                foreach ($values as $value) {
+                    // Policy names are never quoted, only the two keywords are
+                    if (\in_array($value, ['*', 'none', "'none'", 'allow-duplicates', "'allow-duplicates'"], true)) {
+                        continue;
+                    }
+
+                    if (1 !== preg_match('/^[A-Za-z0-9\-#=_\/@.%]+$/D', $value)) {
+                        throw new \InvalidArgumentException(\sprintf('Invalid value "%s" for the "trusted-types" directive: a policy name only holds letters, digits and "-#=_/@.%%", the other valid values are "*", "none" and "allow-duplicates".', $value));
+                    }
+                }
+
+                return;
+        }
     }
 
     private function addReferrerPolicyNode(): ArrayNodeDefinition

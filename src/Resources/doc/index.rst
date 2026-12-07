@@ -452,6 +452,15 @@ The other Level 3 directives (``fenced-frame-src``, ``webrtc``, ``worker-src``,
 ``manifest-src``) are configured as any source list. ``report-to`` takes the name of
 a single reporting endpoint, see `Reporting`_.
 
+Browsers do not report an invalid value: they ignore it, or the whole directive. So
+the configuration refuses the values these directives do not accept:
+
+* ``sandbox``: unquoted tokens starting with ``allow-``, such as ``allow-scripts``;
+* ``require-trusted-types-for``: ``script`` only;
+* ``trusted-types``: policy names made of letters, digits and ``-#=_/@.%``, ``*``,
+  ``none`` and ``allow-duplicates``;
+* ``webrtc``: a single value, ``allow`` or ``block``.
+
 Strict CSP
 ~~~~~~~~~~
 
