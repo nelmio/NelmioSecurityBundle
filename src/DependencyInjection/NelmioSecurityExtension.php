@@ -68,7 +68,7 @@ final class NelmioSecurityExtension extends Extension
             ]);
 
             $cspListenerDefinition = $container->getDefinition('nelmio_security.csp_listener');
-            $cspListenerDefinition->setArguments([new Reference('nelmio_security.directive_set_builder.report'), new Reference('nelmio_security.directive_set_builder.enforce'), new Reference('nelmio_security.nonce_generator'), new Reference('nelmio_security.sha_computer'), (bool) $cspConfig['compat_headers'], $cspConfig['hosts'], $cspConfig['content_types'], null, new Reference('data_collector.dump', ContainerInterface::NULL_ON_INVALID_REFERENCE)]);
+            $cspListenerDefinition->setArguments([new Reference('nelmio_security.directive_set_builder.report'), new Reference('nelmio_security.directive_set_builder.enforce'), new Reference('nelmio_security.nonce_generator'), new Reference('nelmio_security.sha_computer'), (bool) $cspConfig['compat_headers'], $cspConfig['hosts'], $cspConfig['content_types'], null, new Reference('data_collector.dump', ContainerInterface::NULL_ON_INVALID_REFERENCE), $cspConfig['nonce']['request_headers']['script'], $cspConfig['nonce']['request_headers']['style']]);
 
             $container->setParameter('nelmio_security.csp.hash_algorithm', $cspConfig['hash']['algorithm']);
 

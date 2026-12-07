@@ -32,6 +32,12 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 class ContentSecurityPolicyListenerTest extends ListenerTestCase
 {
     /**
+     * Nonces of 128 bits, as a page sends them back in the request headers.
+     */
+    private const SCRIPT_NONCE = 'MDEyMzQ1Njc4OWFiY2RlZg==';
+    private const STYLE_NONCE = 'ZmVkY2JhOTg3NjU0MzIxMA==';
+
+    /**
      * @var Stub&HttpKernelInterface
      */
     private $kernel;
@@ -780,6 +786,268 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
         $header = $response->headers->get('Content-Security-Policy');
         $this->assertSame('script-src https://example.test', $header);
+    }
+
+    public function testTheNoncesSentInTheRequestHeadersAreReused(): void
+    {
+        $nonceGenerator = $this->createMock(NonceGeneratorInterface::class);
+        $nonceGenerator->expects($this->never())->method('generate');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders('X-CSP-Script-Nonce', 'X-CSP-Style-Nonce', $nonceGenerator);
+        $request = $this->createRequestWithNonces(self::SCRIPT_NONCE, self::STYLE_NONCE);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $this->assertSame(self::SCRIPT_NONCE, $listener->getNonce('script'));
+        $this->assertSame(self::STYLE_NONCE, $listener->getNonce('style'));
+
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame(
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'nonce-".self::SCRIPT_NONCE."'; style-src 'self' 'unsafe-inline' 'nonce-".self::STYLE_NONCE."'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    public function testEachUsageOnlyReusesTheNonceOfItsOwnHeader(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('generated');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders('X-CSP-Script-Nonce', null);
+        $request = $this->createRequestWithNonces(self::SCRIPT_NONCE, self::STYLE_NONCE);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $this->assertSame(self::SCRIPT_NONCE, $listener->getNonce('script'));
+        $this->assertSame('generated', $listener->getNonce('style'));
+    }
+
+    public function testScriptsAndStylesKeepDistinctNoncesWhenTheRequestSendsNone(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders('X-CSP-Script-Nonce', 'X-CSP-Style-Nonce');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        $this->assertSame('first', $listener->getNonce('script'));
+        $this->assertSame('second', $listener->getNonce('style'));
+    }
+
+    /**
+     * @dataProvider provideNoncesThatAreNotReused
+     */
+    public function testANonceThatIsNotABase64NonceOfAtLeast128BitsIsNotReused(string $headerValue): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('generated-script', 'generated-style');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders('X-CSP-Script-Nonce', 'X-CSP-Style-Nonce');
+        $request = $this->createRequestWithNonces($headerValue, $headerValue);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $this->assertSame('generated-script', $listener->getNonce('script'));
+        $this->assertSame('generated-style', $listener->getNonce('style'));
+
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame(
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'nonce-generated-script'; style-src 'self' 'unsafe-inline' 'nonce-generated-style'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideNoncesThatAreNotReused(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'shorter than 128 bits' => ['MDEyMzQ1Njc4OWFiY2Q='];
+        yield 'longer than 128 characters' => [str_repeat('A', 129)];
+        yield 'a quote closing the nonce source' => ["MDEyMzQ1Njc4OWFiY2RlZg==' 'unsafe-inline"];
+        yield 'a semicolon starting a directive' => ['MDEyMzQ1Njc4OWFiY2RlZg==;script-src:*'];
+        yield 'a space' => ['MDEyMzQ1Njc4 OWFiY2RlZg=='];
+        yield 'a trailing new line' => ["MDEyMzQ1Njc4OWFiY2RlZg==\n"];
+        yield 'markup' => ['"><script>alert(1)</script>'];
+        yield 'three padding characters' => ['MDEyMzQ1Njc4OWFiY2RlZg==='];
+        yield 'padding in the middle' => ['MDEyMzQ1Njc4=OWFiY2RlZg=='];
+    }
+
+    public function testTheRequestHeadersAreIgnoredWhenTheyAreNotConfigured(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('generated-script', 'generated-style');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders(null, null);
+        $request = $this->createRequestWithNonces(self::SCRIPT_NONCE, self::STYLE_NONCE);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $this->assertSame('generated-script', $listener->getNonce('script'));
+        $this->assertSame('generated-style', $listener->getNonce('style'));
+    }
+
+    public function testTheRequestHeadersOfASubRequestAreIgnored(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('generated-script', 'generated-style');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders('X-CSP-Script-Nonce', 'X-CSP-Style-Nonce');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        $subRequest = $this->createRequestWithNonces(self::SCRIPT_NONCE, self::STYLE_NONCE, '/fragment');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $subRequest, false));
+
+        $this->assertSame('generated-script', $listener->getNonce('script'));
+        $this->assertSame('generated-style', $listener->getNonce('style'));
+    }
+
+    public function testTheNoncesOfRequestHeadersAreNotReusedByTheNextRequest(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('generated-script', 'generated-style');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders('X-CSP-Script-Nonce', 'X-CSP-Style-Nonce');
+        $request = $this->createRequestWithNonces(self::SCRIPT_NONCE, self::STYLE_NONCE);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+        $this->assertSame(self::SCRIPT_NONCE, $listener->getNonce('script'));
+        $this->assertSame(self::STYLE_NONCE, $listener->getNonce('style'));
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $this->createHtmlResponse()));
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/next'), true));
+
+        $this->assertSame('generated-script', $listener->getNonce('script'));
+        $this->assertSame('generated-style', $listener->getNonce('style'));
+    }
+
+    public function testResetForgetsTheNoncesOfTheRequestHeaders(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('generated-script', 'generated-style');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders('X-CSP-Script-Nonce', 'X-CSP-Style-Nonce');
+        $request = $this->createRequestWithNonces(self::SCRIPT_NONCE, self::STYLE_NONCE);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $listener->reset();
+
+        // a template rendered outside of a request, by a worker for instance, gets new nonces
+        $this->assertSame('generated-script', $listener->getNonce('script'));
+        $this->assertSame('generated-style', $listener->getNonce('style'));
+    }
+
+    /**
+     * @param list<'script'|'style'> $usages
+     * @param list<string>           $expectedVary
+     *
+     * @dataProvider provideUsagesAndVary
+     */
+    public function testAResponseVariesOnTheHeadersOfTheNoncesItUses(array $usages, array $expectedVary): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('generated-script', 'generated-style');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders('X-CSP-Script-Nonce', 'X-CSP-Style-Nonce');
+        $request = Request::create('/');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+        foreach ($usages as $usage) {
+            $listener->getNonce($usage);
+        }
+
+        $response = $this->createHtmlResponse();
+        $response->setVary('Accept-Encoding');
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame($expectedVary, $response->getVary());
+    }
+
+    /**
+     * @return iterable<string, array{list<'script'|'style'>, list<string>}>
+     */
+    public static function provideUsagesAndVary(): iterable
+    {
+        yield 'no nonce' => [[], ['Accept-Encoding']];
+        yield 'the script nonce' => [['script'], ['Accept-Encoding', 'X-CSP-Script-Nonce']];
+        yield 'the style nonce' => [['style'], ['Accept-Encoding', 'X-CSP-Style-Nonce']];
+        yield 'both nonces' => [['script', 'style'], ['Accept-Encoding', 'X-CSP-Script-Nonce', 'X-CSP-Style-Nonce']];
+    }
+
+    public function testAResponseDoesNotVaryWhenNoRequestHeaderIsConfigured(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('generated-script', 'generated-style');
+
+        $listener = $this->buildListenerWithNonceRequestHeaders(null, null);
+        $response = $this->callListener($listener, '/', true, 'text/html', [], 1);
+
+        $this->assertSame([], $response->getVary());
+    }
+
+    /**
+     * @dataProvider provideSameHeaderNames
+     */
+    public function testScriptsAndStylesCannotShareARequestHeader(string $scriptHeader, string $styleHeader): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Scripts and styles need two distinct nonce request headers.');
+
+        $this->buildListenerWithNonceRequestHeaders($scriptHeader, $styleHeader);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideSameHeaderNames(): iterable
+    {
+        yield 'same case' => ['X-CSP-Nonce', 'X-CSP-Nonce'];
+        yield 'different case' => ['X-CSP-Nonce', 'x-csp-nonce'];
+    }
+
+    private function buildListenerWithNonceRequestHeaders(?string $scriptHeader, ?string $styleHeader, ?NonceGeneratorInterface $nonceGenerator = null): ContentSecurityPolicyListener
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet->setDirectives(['default-src' => "'self'"]);
+
+        return new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock($directiveSet),
+            $nonceGenerator ?? $this->nonceGenerator,
+            $this->shaComputer,
+            false,
+            [],
+            [],
+            null,
+            null,
+            $scriptHeader,
+            $styleHeader
+        );
+    }
+
+    private function createRequestWithNonces(string $scriptNonce, string $styleNonce, string $path = '/'): Request
+    {
+        $request = Request::create($path);
+        $request->headers->set('X-CSP-Script-Nonce', $scriptNonce);
+        $request->headers->set('X-CSP-Style-Nonce', $styleNonce);
+
+        return $request;
+    }
+
+    private function createHtmlResponse(): Response
+    {
+        $response = new Response();
+        $response->headers->set('Content-Type', 'text/html');
+
+        return $response;
     }
 
     /**

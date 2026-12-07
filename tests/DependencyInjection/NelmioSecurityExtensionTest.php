@@ -112,6 +112,39 @@ final class NelmioSecurityExtensionTest extends TestCase
         );
     }
 
+    public function testTheCspListenerGetsTheNonceRequestHeaders(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                    'nonce' => ['request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']],
+                ],
+            ],
+        ], $container);
+
+        $definition = $container->getDefinition('nelmio_security.csp_listener');
+        $this->assertSame('X-CSP-Script-Nonce', $definition->getArgument(9));
+        $this->assertSame('X-CSP-Style-Nonce', $definition->getArgument(10));
+    }
+
+    public function testTheCspListenerReadsNoNonceFromTheRequestByDefault(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        $definition = $container->getDefinition('nelmio_security.csp_listener');
+        $this->assertNull($definition->getArgument(9));
+        $this->assertNull($definition->getArgument(10));
+    }
+
     public function testTheUserAgentParserServicesAreDeprecated(): void
     {
         $container = new ContainerBuilder();
