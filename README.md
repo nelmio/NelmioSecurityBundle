@@ -5,6 +5,9 @@ security headers, signed cookies, HTTPS enforcement and protection against unsaf
 
 ## Installation
 
+The bundle requires PHP 8.4 or newer and Symfony 7.4 or 8.x. Its Twig integration requires Twig 3.21 or
+newer.
+
 Require the `nelmio/security-bundle` package with Composer:
 
 ```bash
