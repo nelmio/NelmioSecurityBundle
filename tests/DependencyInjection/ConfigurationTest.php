@@ -171,6 +171,9 @@ class ConfigurationTest extends TestCase
         );
     }
 
+    /**
+     * @group legacy
+     */
     public function testBrowserAdaptiveArray(): void
     {
         $config = $this->processYamlConfiguration(
