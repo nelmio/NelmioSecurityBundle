@@ -100,6 +100,23 @@ final class NelmioSecurityExtensionTest extends TestCase
         }
     }
 
+    public function testTheCspListenerIsResetBetweenRequests(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        $this->assertSame(
+            [['method' => 'reset']],
+            $container->getDefinition('nelmio_security.csp_listener')->getTag('kernel.reset')
+        );
+    }
+
     public function testLoadClickJacking(): void
     {
         $container = new ContainerBuilder();

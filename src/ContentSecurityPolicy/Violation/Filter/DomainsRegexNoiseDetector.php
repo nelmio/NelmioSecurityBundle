@@ -20,35 +20,42 @@ final class DomainsRegexNoiseDetector implements NoiseDetectorInterface
 {
     public function match(Report $report, Request $request): bool
     {
+        // matched against the host only: the rest of the URI is chosen by whoever caused the violation
         static $patterns = [
-            '/^https?:\/\/.*\.pinterest\.com/',
-            '/^https?:\/\/.*\.prestadb\.net/',
-            '/^https?:\/\/.+\.akamaihd\.net/',
-            '/^https?:\/\/.+\.cmptch\.com/',
-            '/^https?:\/\/.+\.dnsqa\.me/',
-            '/^https?:\/\/.+\.grammarly\.io/',
-            '/^https?:\/\/.+\.hwcdn\.net/',
-            '/^https?:\/\/.+\.tlscdn\.com/',
-            '/^https?:\/\/.+\.visadd\.com/',
-            '/^https?:\/\/.*.youdao\.com/',
-            '/^https?:\/\/\*\.capgemini\.com/',
-            '/^https?:\/\/.*.dnsqa2016.com/',
-            '/^https?:\/\/.*.jollywallet.com/',
-            '/^https?:\/\/.*\.dnsqa365\./',
-            '/^https?:\/\/.*\.dnsqa\./',
-            '/^https?:\/\/\d+\.media\.tumblr\.com/',
-            '/^https?:\/\/www\.alldebrid\.fr/',
-            '/^https?:\/\/.*\.blogspot\.com/',
-            '/^https?:\/\/bit\.ly/',
-            '/^https?:\/\/browser\.gwdang\.com/',
+            '/\.pinterest\.com$/',
+            '/\.prestadb\.net$/',
+            '/\.akamaihd\.net$/',
+            '/\.cmptch\.com$/',
+            '/\.dnsqa\.me$/',
+            '/\.grammarly\.io$/',
+            '/\.hwcdn\.net$/',
+            '/\.tlscdn\.com$/',
+            '/\.visadd\.com$/',
+            '/\.youdao\.com$/',
+            '/^\*\.capgemini\.com$/',
+            '/\.dnsqa2016\.com$/',
+            '/\.jollywallet\.com$/',
+            '/\.dnsqa365\.[a-z0-9-]+$/',
+            '/\.dnsqa\.[a-z0-9-]+$/',
+            '/^\d+\.media\.tumblr\.com$/',
+            '/^www\.alldebrid\.fr$/',
+            '/\.blogspot\.com$/',
+            '/^bit\.ly$/',
+            '/^browser\.gwdang\.com$/',
         ];
 
         if (null === $uri = $report->getUri()) {
             return false;
         }
 
+        $parts = parse_url($uri);
+
+        if (!\is_array($parts) || !isset($parts['scheme'], $parts['host']) || !\in_array($parts['scheme'], ['http', 'https'], true)) {
+            return false;
+        }
+
         foreach ($patterns as $pattern) {
-            if (1 === preg_match($pattern, $uri)) {
+            if (1 === preg_match($pattern, $parts['host'])) {
                 return true;
             }
         }
