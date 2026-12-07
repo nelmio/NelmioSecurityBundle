@@ -28,6 +28,7 @@ class DirectiveSetTest extends TestCase
     private const UA_FIREFOX = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.11; rv:45.0) Gecko/20100101 Firefox/45.0';
     private const UA_OPERA = 'User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_4) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/46.0.2490.86 Safari/537.36 OPR/33.0.1990.115';
     private const UA_IE = 'Mozilla/5.0 (Windows NT 6.3; Trident/7.0; rv:11.0) like Gecko';
+    private const UA_FIREFOX_RECENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:150.0) Gecko/20100101 Firefox/150.0';
 
     /**
      * @dataProvider provideVariousConfig
@@ -598,6 +599,51 @@ class DirectiveSetTest extends TestCase
                     'script-src' => ['nonce-abc'],
                 ],
             ],
+        ];
+    }
+
+    /**
+     * With browser_adaptive enabled, Firefox gets child-src, which it supports since version 45,
+     * and still not the directives it does not support.
+     *
+     * @dataProvider provideChildSrcConfig
+     *
+     * @param array<string, list<string>|true> $directives
+     */
+    public function testFirefoxGetsChildSrc(string $expected, string $userAgent, array $directives): void
+    {
+        $directiveSet = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => ['level1_fallback' => false] + $directives], 'enforce');
+
+        $request = new Request();
+        $request->headers->set('user-agent', $userAgent);
+
+        $this->assertSame($expected, $directiveSet->buildHeaderValue($request));
+    }
+
+    /**
+     * @return array<string, array{string, string, array<string, list<string>|true>}>
+     */
+    public static function provideChildSrcConfig(): array
+    {
+        $childSrc = [
+            'default-src' => ["'self'"],
+            'child-src' => ["'none'"],
+        ];
+        // worker-src is left out of the header because it is identical to child-src, its fallback
+        $workerSrcSameAsChildSrc = $childSrc + [
+            'worker-src' => ["'none'"],
+        ];
+
+        return [
+            'Firefox, child-src' => ["default-src 'self'; child-src 'none'", self::UA_FIREFOX_RECENT, $childSrc],
+            'Firefox, worker-src identical to child-src' => ["default-src 'self'; child-src 'none'", self::UA_FIREFOX_RECENT, $workerSrcSameAsChildSrc],
+            'Chrome, child-src' => ["default-src 'self'; child-src 'none'", self::UA_CHROME, $childSrc],
+            'Chrome, worker-src identical to child-src' => ["default-src 'self'; child-src 'none'", self::UA_CHROME, $workerSrcSameAsChildSrc],
+            'Firefox, unsupported directives are still left out' => ["default-src 'self'", self::UA_FIREFOX_RECENT, [
+                'default-src' => ["'self'"],
+                'block-all-mixed-content' => true,
+                'plugin-types' => ['application/pdf'],
+            ]],
         ];
     }
 
