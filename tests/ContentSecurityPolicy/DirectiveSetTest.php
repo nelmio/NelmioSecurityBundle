@@ -96,6 +96,7 @@ class DirectiveSetTest extends TestCase
             [
                 'default-src example.org \'self\'; '.
                 'base-uri base-uri.example.org \'self\'; '.
+                'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
                 'form-action form-action.example.org \'self\'; '.
