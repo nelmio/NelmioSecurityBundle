@@ -13,61 +13,20 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\ContentSecurityPolicy;
 
-use Nelmio\SecurityBundle\UserAgent\UserAgentParserInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 final class PolicyManager
 {
-    private ?UserAgentParserInterface $uaParser;
-
-    public function __construct(?UserAgentParserInterface $uaParser = null)
-    {
-        $this->uaParser = $uaParser;
-    }
-
     /**
-     * Returns the list of supported directives for the current Request.
+     * Returns the list of supported directives.
+     *
+     * Every browser gets the whole list: browsers ignore the directives they do not support.
      *
      * @return list<string>
      */
     public function getAvailableDirective(Request $request): array
     {
-        if (null === $this->uaParser) {
-            return $this->getChromeDirectives();
-        }
-
-        $userAgent = $request->headers->get('user-agent');
-
-        // Leaving a directive out weakens the policy, while browsers ignore the directives they do not know:
-        // when in doubt, send everything.
-        if (null === $userAgent) {
-            return $this->getChromeDirectives();
-        }
-
-        if (UserAgentParserInterface::BROWSER_FIREFOX === $this->uaParser->getBrowser($userAgent)) {
-            return $this->getFirefoxDirectives();
-        }
-
-        return $this->getChromeDirectives();
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function getChromeDirectives(): array
-    {
         return [...$this->getLevel3(), ...$this->getDraftDirectives()];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function getFirefoxDirectives(): array
-    {
-        return array_values(array_diff([...$this->getLevel3(), ...$this->getDraftDirectives()], [
-            'block-all-mixed-content',
-            'plugin-types',
-        ]));
     }
 
     /**

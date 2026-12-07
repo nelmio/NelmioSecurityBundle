@@ -191,20 +191,8 @@ final class NelmioSecurityExtension extends Extension
     }
 
     /**
-     * @phpstan-param array{
-     *  enforce?: array{
-     *      browser_adaptive: array{
-     *          enabled: bool,
-     *          parser: string
-     *      }
-     *  },
-     *  report?: array{
-     *      browser_adaptive: array{
-     *          enabled: bool,
-     *          parser: string
-     *      }
-     *  }
-     * } $config
+     * @param array<string, mixed> $config
+     *
      * @phpstan-param 'enforce'|'report' $type
      */
     private function createDirectiveSetBuilder(ContainerBuilder $container, array $config, string $type): Definition
@@ -213,20 +201,7 @@ final class NelmioSecurityExtension extends Extension
 
         $builderDefinition->setFactory([ConfigurationDirectiveSetBuilder::class, 'create']);
 
-        $pmDefinition = $container->getDefinition('nelmio_security.policy_manager');
-
-        if (isset($config[$type]) && $config[$type]['browser_adaptive']['enabled']) {
-            $service = $config[$type]['browser_adaptive']['parser'];
-
-            $container->setParameter('nelmio_browser_adaptive_parser', $service);
-
-            $uaParser = $container->getDefinition('nelmio_security.ua_parser');
-            $uaParser->setArguments([new Reference('nelmio_security.ua_parser.ua_php')]);
-
-            $pmDefinition->setArguments([new Reference('nelmio_security.ua_parser')]);
-        }
-
-        $builderDefinition->setArguments([$pmDefinition, $config, $type]);
+        $builderDefinition->setArguments([$container->getDefinition('nelmio_security.policy_manager'), $config, $type]);
 
         return $builderDefinition;
     }

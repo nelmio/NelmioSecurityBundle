@@ -15,11 +15,8 @@ namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
-use Nelmio\SecurityBundle\UserAgent\UAFamilyParser\UAFamilyParser;
-use Nelmio\SecurityBundle\UserAgent\UserAgentParser;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
-use UAParser\Parser;
 
 class DirectiveSetTest extends TestCase
 {
@@ -98,6 +95,7 @@ class DirectiveSetTest extends TestCase
             [
                 'default-src example.org \'self\'; '.
                 'base-uri base-uri.example.org \'self\'; '.
+                'block-all-mixed-content; '.
                 'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
@@ -108,6 +106,7 @@ class DirectiveSetTest extends TestCase
                 'manifest-src manifest.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
+                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
                 'upgrade-insecure-requests; '.
@@ -464,8 +463,7 @@ class DirectiveSetTest extends TestCase
     }
 
     /**
-     * With browser_adaptive enabled, Safari gets the CSP Level 2 and 3 directives it supports,
-     * as Chrome and Firefox do.
+     * Safari gets the CSP Level 2 and 3 directives, as Chrome and Firefox do.
      *
      * @see https://github.com/nelmio/NelmioSecurityBundle/issues/395
      *
@@ -667,8 +665,7 @@ class DirectiveSetTest extends TestCase
     }
 
     /**
-     * With browser_adaptive enabled, Firefox gets child-src, which it supports since version 45,
-     * and still not the directives it does not support.
+     * Firefox gets child-src, and the directives it does not support, which it ignores.
      *
      * @dataProvider provideChildSrcConfig
      *
@@ -703,7 +700,7 @@ class DirectiveSetTest extends TestCase
             'Firefox, worker-src identical to child-src' => ["default-src 'self'; child-src 'none'", self::UA_FIREFOX_RECENT, $workerSrcSameAsChildSrc],
             'Chrome, child-src' => ["default-src 'self'; child-src 'none'", self::UA_CHROME, $childSrc],
             'Chrome, worker-src identical to child-src' => ["default-src 'self'; child-src 'none'", self::UA_CHROME, $workerSrcSameAsChildSrc],
-            'Firefox, unsupported directives are still left out' => ["default-src 'self'", self::UA_FIREFOX_RECENT, [
+            'Firefox, unsupported directives are sent too' => ["default-src 'self'; block-all-mixed-content; plugin-types application/pdf", self::UA_FIREFOX_RECENT, [
                 'default-src' => ["'self'"],
                 'block-all-mixed-content' => true,
                 'plugin-types' => ['application/pdf'],
@@ -742,6 +739,6 @@ class DirectiveSetTest extends TestCase
 
     private function createPolicyManager(): PolicyManager
     {
-        return new PolicyManager(new UserAgentParser(new UAFamilyParser(Parser::create())));
+        return new PolicyManager();
     }
 }

@@ -175,19 +175,6 @@ final class Configuration implements ConfigurationInterface
                 ->defaultValue(true)
             ->end();
 
-        $children
-            ->arrayNode('browser_adaptive')
-                ->setDeprecated('nelmio/security-bundle', '3.10.0', 'The "%path%.%node%" option is deprecated and will be removed in 4.0: browsers ignore the CSP directives they do not support.')
-                ->canBeEnabled()
-                ->info('Do not send directives that browser do not support')
-                ->addDefaultsIfNotSet()
-                ->children()
-                    ->scalarNode('parser')
-                        ->defaultValue('nelmio_security.ua_parser.ua_php')
-                    ->end()
-                ->end()
-            ->end();
-
         foreach (DirectiveSet::getNames() as $name => $type) {
             if (DirectiveSet::TYPE_NO_VALUE === $type) {
                 $children

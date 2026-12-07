@@ -29,8 +29,6 @@ use Nelmio\SecurityBundle\Controller\ContentSecurityPolicyController;
 use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
 use Nelmio\SecurityBundle\Twig\CSPRuntime;
 use Nelmio\SecurityBundle\Twig\NelmioCSPTwigExtension;
-use Nelmio\SecurityBundle\UserAgent\UAFamilyParser\UAFamilyParser;
-use Nelmio\SecurityBundle\UserAgent\UserAgentParser;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ReferenceConfigurator;
 use UAParser\Parser;
@@ -40,13 +38,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->set('nelmio_security.nonce_generator.number_of_bytes', 16);
 
     $containerConfigurator->services()
-        ->set('nelmio_security.ua_parser', UserAgentParser::class)
-
-        ->set('nelmio_security.ua_parser.ua_php', UAFamilyParser::class)
-            ->args([
-                new ReferenceConfigurator('nelmio_security.ua_parser.ua_php.provider'),
-            ])
-
         ->set('nelmio_security.ua_parser.ua_php.provider', Parser::class)
             ->factory([Parser::class, 'create'])
 

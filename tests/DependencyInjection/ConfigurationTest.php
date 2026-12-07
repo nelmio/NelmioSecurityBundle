@@ -172,45 +172,16 @@ class ConfigurationTest extends TestCase
     }
 
     /**
-     * @group legacy
-     */
-    public function testBrowserAdaptiveArray(): void
-    {
-        $config = $this->processYamlConfiguration(
-            "csp:\n".
-            "  report:\n".
-            "    script-src:\n".
-            "      - 'self'\n".
-            "    browser_adaptive:\n".
-            "      enabled: true\n".
-            "      parser: service_name\n"
-        );
-
-        $this->assertIsArray($config['csp']);
-        $this->assertIsArray($config['csp']['report']);
-        $this->assertSame(['self'], $config['csp']['report']['script-src']);
-        $this->assertIsArray($config['csp']['report']['script-src']);
-        $this->assertIsArray($config['csp']['report']['browser_adaptive']);
-        $this->assertTrue($config['csp']['report']['browser_adaptive']['enabled']);
-        $this->assertSame('service_name', $config['csp']['report']['browser_adaptive']['parser']);
-    }
-
-    /**
-     * The option is deprecated whatever its value: it will be rejected once removed in 4.0.
-     *
-     * @group legacy
+     * The option was deprecated in 3.10 and removed in 4.0: browsers ignore the directives they do not support.
      *
      * @dataProvider provideBrowserAdaptiveConfig
      */
-    public function testBrowserAdaptiveIsDeprecated(string $expectedPath, string $config): void
+    public function testBrowserAdaptiveIsRejected(string $expectedMessage, string $config): void
     {
-        $deprecations = $this->collectDeprecations(function () use ($config): void {
-            $this->processYamlConfiguration($config);
-        });
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($expectedMessage);
 
-        $this->assertSame([
-            \sprintf('Since nelmio/security-bundle 3.10.0: The "%s" option is deprecated and will be removed in 4.0: browsers ignore the CSP directives they do not support.', $expectedPath),
-        ], $deprecations);
+        $this->processYamlConfiguration($config);
     }
 
     /**
@@ -220,18 +191,28 @@ class ConfigurationTest extends TestCase
     {
         return [
             'enabled in enforce' => [
-                'nelmio_security.csp.enforce.browser_adaptive',
+                'Unrecognized option "browser_adaptive" under "nelmio_security.csp.enforce"',
                 "csp:\n".
                 "  enforce:\n".
                 "    browser_adaptive:\n".
                 "      enabled: true\n",
             ],
             'disabled in report' => [
-                'nelmio_security.csp.report.browser_adaptive',
+                'Unrecognized option "browser_adaptive" under "nelmio_security.csp.report"',
                 "csp:\n".
                 "  report:\n".
                 "    browser_adaptive:\n".
                 "      enabled: false\n",
+            ],
+            'with a parser' => [
+                'Unrecognized option "browser_adaptive" under "nelmio_security.csp.report"',
+                "csp:\n".
+                "  report:\n".
+                "    script-src:\n".
+                "      - 'self'\n".
+                "    browser_adaptive:\n".
+                "      enabled: true\n".
+                "      parser: service_name\n",
             ],
         ];
     }
