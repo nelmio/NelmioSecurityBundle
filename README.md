@@ -89,46 +89,6 @@ static::assertThat($client->getResponse(), new ResponseHasCrossOriginResourcePol
 
 Changes are described in the [GitHub releases][releases], one entry per tag.
 
-### From 2.11 to 2.12
-
-The following names were deprecated in 2.12 and removed in 3.0:
-
-| Before | After |
-|--------|-------|
-| `external_redirects.whitelist` option | `external_redirects.allow_list` |
-| `forced_ssl.whitelist` option | `forced_ssl.allow_list` |
-| `Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Event` class | `Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\ReportEvent` |
-| `Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Events::VIOLATION_REPORT` event name | `ReportEvent::class` |
-
-```yaml
-nelmio_security:
-    external_redirects:
-        allow_list: # was "whitelist"
-            - twitter.com
-    forced_ssl:
-        allow_list: # was "whitelist"
-            - ^/unsecure/
-```
-
-```php
-use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\ReportEvent;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-
-final class ViolationReportListener implements EventSubscriberInterface
-{
-    public function onViolationReport(ReportEvent $event): void
-    {
-        // ...
-    }
-
-    public static function getSubscribedEvents(): array
-    {
-        // was [Events::VIOLATION_REPORT => 'onViolationReport']
-        return [ReportEvent::class => 'onViolationReport'];
-    }
-}
-```
-
 ## License
 
 Released under the MIT License, see [LICENSE](LICENSE).
