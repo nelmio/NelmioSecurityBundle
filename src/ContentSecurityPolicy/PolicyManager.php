@@ -38,22 +38,17 @@ final class PolicyManager
 
         $userAgent = $request->headers->get('user-agent');
 
+        // Leaving a directive out weakens the policy, while browsers ignore the directives they do not know:
+        // when in doubt, send everything.
         if (null === $userAgent) {
-            return [];
+            return $this->getChromeDirectives();
         }
 
-        switch ($this->uaParser->getBrowser($userAgent)) {
-            case UserAgentParserInterface::BROWSER_CHROME:
-            case UserAgentParserInterface::BROWSER_OPERA:
-            case UserAgentParserInterface::BROWSER_OTHER:
-                return $this->getChromeDirectives();
-            case UserAgentParserInterface::BROWSER_FIREFOX:
-                return $this->getFirefoxDirectives();
-            case UserAgentParserInterface::BROWSER_SAFARI:
-                return $this->getLevel1();
-            default:
-                return [];
+        if (UserAgentParserInterface::BROWSER_FIREFOX === $this->uaParser->getBrowser($userAgent)) {
+            return $this->getFirefoxDirectives();
         }
+
+        return $this->getChromeDirectives();
     }
 
     /**
@@ -69,11 +64,10 @@ final class PolicyManager
      */
     private function getFirefoxDirectives(): array
     {
-        return array_diff([...$this->getLevel3(), ...$this->getDraftDirectives()], [
+        return array_values(array_diff([...$this->getLevel3(), ...$this->getDraftDirectives()], [
             'block-all-mixed-content',
-            'child-src',
             'plugin-types',
-        ]);
+        ]));
     }
 
     /**
