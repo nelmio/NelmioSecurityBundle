@@ -22,6 +22,9 @@ Changes in behavior
   environment.
 * The report endpoint drops the violations triggered by Chrome extensions: they no longer show up in
   your logs.
+* Leaving ``signed_cookie.hash_algo`` out no longer triggers a deprecation. The deprecation, added in
+  3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays the
+  default, and the cookies signed so far stay valid.
 
 New features
 ------------
@@ -78,8 +81,3 @@ These were deprecated before 3.10, and are removed in 4.0 as well:
   the listener are deprecated as well: decorate the ``nelmio_security.directive_set_builder.enforce`` or
   ``nelmio_security.directive_set_builder.report`` service to change the policy, see
   :doc:`/content-security-policy`.
-
-Leaving ``signed_cookie.hash_algo`` out triggers a deprecation (since 3.4) that announces a new default
-value in 4.0. This change does not happen: 4.0 keeps ``sha256``, and leaving the option out no longer
-triggers anything there. To silence the deprecation on 3.10, set ``hash_algo: sha256``: the cookies signed
-so far stay valid.
