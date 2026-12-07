@@ -60,6 +60,18 @@ final class DirectiveSet
     ];
 
     /**
+     * The directives a browser falls back to, before default-src, when a fetch directive is not set.
+     *
+     * @see https://www.w3.org/TR/CSP3/#directive-fallback-list
+     *
+     * @var array<string, list<string>>
+     */
+    private static array $fallbacks = [
+        'frame-src' => ['child-src'],
+        'worker-src' => ['child-src', 'script-src'],
+    ];
+
+    /**
      * @var array<string, string|true>
      */
     private array $directiveValues = [];
@@ -223,6 +235,13 @@ final class DirectiveSet
         // Only source-list can be fallbacked by default
         if (self::TYPE_SRC_LIST !== self::$directiveNames[$name]) {
             return true;
+        }
+
+        // Left out, the directive would follow the first of these that is set, not default-src
+        foreach (self::$fallbacks[$name] ?? [] as $fallback) {
+            if (isset($this->directiveValues[$fallback])) {
+                return true;
+            }
         }
 
         // let's fallback if directives are strictly equals
