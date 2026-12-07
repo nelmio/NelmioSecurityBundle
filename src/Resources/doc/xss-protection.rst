@@ -3,7 +3,9 @@ XSS Protection (DEPRECATED)
 
 .. caution::
 
-    This feature is non-standard and deprecated. It is recommended to use CSP instead : https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-XSS-Protection
+    This feature is deprecated since version 3.4 and will be removed in 4.0. The header is non-standard
+    and no longer supported by current browsers: use the :doc:`Content Security Policy </content-security-policy>` without
+    ``'unsafe-inline'`` instead.
 
 What it protected against
 -------------------------
@@ -20,8 +22,7 @@ about it. To protect against cross-site scripting, use a :doc:`Content Security 
 Configuration
 -------------
 
-Enables or disables Microsoft XSS Protection on compatible browsers.
-This requires using `a non-standard X-XSS-Protection header from Microsoft`_.
+Enables or disables the XSS filter of old browsers, by sending the non-standard `X-XSS-Protection`_ header.
 
 .. code-block:: yaml
 
@@ -32,4 +33,4 @@ This requires using `a non-standard X-XSS-Protection header from Microsoft`_.
             mode_block: true
             report_uri: '%router.request_context.base_url%/nelmio/xss/report'
 
-.. _`a non-standard X-XSS-Protection header from Microsoft`: http://blogs.msdn.com/b/ieinternals/archive/2011/01/31/controlling-the-internet-explorer-xss-filter-with-the-x-xss-protection-http-header.aspx
+.. _`X-XSS-Protection`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-XSS-Protection

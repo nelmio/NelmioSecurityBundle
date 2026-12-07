@@ -372,6 +372,66 @@ class DirectiveSetTest extends TestCase
                     'report-uri' => ['/csp/report1', '/csp/report2'],
                 ],
             ],
+            // frame-src falls back to child-src before default-src: left out, frames would follow child-src
+            'frame-src equal to default-src is kept when child-src is set' => [
+                'default-src \'self\'; '.
+                'child-src frames.example.org; '.
+                'frame-src \'self\'',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'child-src' => ['frames.example.org'],
+                    'frame-src' => ["'self'"],
+                ],
+            ],
+            // worker-src falls back to child-src, then to script-src, before default-src
+            'worker-src equal to default-src is kept when child-src is set' => [
+                'default-src \'self\'; '.
+                'child-src frames.example.org; '.
+                'worker-src \'self\'',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'child-src' => ['frames.example.org'],
+                    'worker-src' => ["'self'"],
+                ],
+            ],
+            'worker-src equal to default-src is kept when script-src is set' => [
+                'default-src \'self\'; '.
+                'script-src \'self\' scripts.example.org; '.
+                'worker-src \'self\'',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'script-src' => ["'self'", 'scripts.example.org'],
+                    'worker-src' => ["'self'"],
+                ],
+            ],
+            'frame-src and worker-src equal to default-src are left out when nothing is set in between' => [
+                'default-src \'self\'; '.
+                'img-src img.example.org',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'frame-src' => ["'self'"],
+                    'img-src' => ['img.example.org'],
+                    'worker-src' => ["'self'"],
+                ],
+            ],
+            'the other directives equal to default-src are left out whatever child-src and script-src are' => [
+                'default-src \'self\'; '.
+                'child-src frames.example.org; '.
+                'script-src \'self\' scripts.example.org',
+                self::UA_CHROME,
+                [
+                    'default-src' => ["'self'"],
+                    'child-src' => ['frames.example.org'],
+                    'connect-src' => ["'self'"],
+                    'img-src' => ["'self'"],
+                    'script-src' => ["'self'", 'scripts.example.org'],
+                    'style-src' => ["'self'"],
+                ],
+            ],
         ];
     }
 

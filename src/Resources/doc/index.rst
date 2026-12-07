@@ -86,9 +86,9 @@ should read the page of each feature for detailed recommendations:
 
     # config/packages/nelmio_security.yaml
     nelmio_security:
-        # signs/verifies all cookies
+        # signs/verifies the cookies listed by name, never the session cookie
         signed_cookie:
-            names: ['*'] # Beware: Login won't work if all cookies are signed.
+            names: ['my_cookie']
         # prevents framing of the entire site
         clickjacking:
             paths:

@@ -26,8 +26,9 @@ Option                           Protects against
 Configuration
 -------------
 
-By default, this option forces your entire site to use SSL, always. It redirect
-all users reaching the site with a http:// URL to a https:// URL with a 302 response.
+By default, this option forces your entire site to use SSL, always. It redirects
+all safe requests (``GET``, ``HEAD``, etc.) reaching the site with a ``http://`` URL to the
+``https://`` URL with a 302 response. Other requests, such as ``POST``, are not redirected.
 
 The base configuration for this is the following:
 
@@ -69,7 +70,7 @@ hostnames as regular expressions:
         forced_ssl:
             enabled: true
             hosts:
-                - ^\.example\.org$
+                - '\.example\.org$'
 
 To change the way the redirect is done to a permanent redirect for example, you can set:
 
@@ -90,9 +91,9 @@ be accessed using SSL. If a user enters a ``http://`` URL, the browser will conv
 it to ``https://`` automatically, and will do so before making any request, which
 prevents man-in-the-middle attacks.
 
-The browser will cache the value for as long as the specified ``hsts_max_age``
-(in seconds), and if you turn on the ``hsts_subdomains`` option, the behavior
-will be applied to all subdomains as well.
+The header is sent once ``hsts_max_age`` is set. The browser will cache the value
+for as long as the specified ``hsts_max_age`` (in seconds), and if you turn on the
+``hsts_subdomains`` option, the behavior will be applied to all subdomains as well.
 
 .. code-block:: yaml
 
@@ -103,8 +104,8 @@ will be applied to all subdomains as well.
             hsts_subdomains: true
 
 You can also tell the browser to add your site to the list of known HSTS sites,
-by enabling ``hsts_preload``. Once your site has appeared in the Chrome and
-Firefox preload lists, then new users who come to your site will already be
+by enabling ``hsts_preload``. Once your site has appeared in the preload list
+shipped with browsers, new users who come to your site will already be
 redirected to HTTPS URLs.
 
 .. code-block:: yaml
@@ -117,11 +118,10 @@ redirected to HTTPS URLs.
 
 .. note::
 
-    A value of at least 1 year is currently `required by Chrome`_ and
-    `also required by Firefox`_. ``hsts_subdomains`` must also be enabled for
-    preloading to work.
+    The `HSTS Preload List`_ requires a value of at least 1 year, and
+    ``hsts_subdomains`` must also be enabled for preloading to work.
 
-You can speed up the inclusion process by submitting your site to the `HSTS Preload List`_.
+Your site is only added to the list once you have submitted it to the `HSTS Preload List`_.
 
 A small word of caution: While HSTS is great for security, it means that if the
 browser can not establish your SSL certificate is valid, it will not allow the
@@ -132,8 +132,6 @@ certificate in due time.
 
     Check `Can I use HSTS?`_ for the full information about its support in browsers.
 
-.. _`HTTP Strict Transport Security (HSTS)`: http://tools.ietf.org/html/draft-hodges-strict-transport-sec-02
-.. _`required by Chrome`: https://hstspreload.org/
-.. _`also required by Firefox`: https://blog.mozilla.org/security/2012/11/01/preloading-hsts/
+.. _`HTTP Strict Transport Security (HSTS)`: https://datatracker.ietf.org/doc/html/rfc6797
 .. _`HSTS Preload List`: https://hstspreload.org/
-.. _`Can I use HSTS?`: http://caniuse.com/#feat=stricttransportsecurity
+.. _`Can I use HSTS?`: https://caniuse.com/stricttransportsecurity

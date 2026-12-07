@@ -30,6 +30,11 @@ Here's an configuration example using ``routes.yaml``:
         methods: [POST]
         defaults: { _controller: nelmio_security.csp_reporter_controller::indexAction }
 
+.. note::
+
+    The ``nelmio_security.csp_reporter_controller`` service only exists when ``csp`` is enabled. If you
+    disable it in some environments, import this route only in the others, e.g. under ``when@prod``.
+
 This part of the configuration helps to filter noise collected by this endpoint:
 
 .. code-block:: yaml
