@@ -58,10 +58,6 @@ nelmio_security:
     enforce:
       # see full description below
       level1_fallback: true
-      # only send directives supported by the browser, defaults to false
-      # this is a port of https://github.com/twitter/secureheaders/blob/83a564a235c8be1a8a3901373dbc769da32f6ed7/lib/secure_headers/headers/policy_management.rb#L97
-      browser_adaptive:
-        enabled: false
       report-uri: '%router.request_context.base_url%/nelmio/csp/report'
       default-src: [ 'self' ]
       frame-src: [ 'https://www.youtube.com' ]
@@ -77,10 +73,6 @@ nelmio_security:
     report:
       # see full description below
       level1_fallback: true
-      # only send directives supported by the browser, defaults to false
-      # this is a port of https://github.com/twitter/secureheaders/blob/83a564a235c8be1a8a3901373dbc769da32f6ed7/lib/secure_headers/headers/policy_management.rb#L97
-      browser_adaptive:
-        enabled: true
       report-uri: '%router.request_context.base_url%/nelmio/csp/report'
       script-src:
         - 'self'

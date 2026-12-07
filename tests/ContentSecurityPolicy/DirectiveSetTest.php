@@ -36,6 +36,8 @@ class DirectiveSetTest extends TestCase
      * @dataProvider provideVariousConfig
      *
      * @param array<string, list<string>|true> $directives
+     *
+     * @group legacy
      */
     public function testFromConfig(string $expected, string $ua, array $directives): void
     {
@@ -470,6 +472,8 @@ class DirectiveSetTest extends TestCase
      * @see https://github.com/nelmio/NelmioSecurityBundle/issues/395
      *
      * @dataProvider provideModernBrowsers
+     *
+     * @group legacy
      */
     public function testModernBrowsersGetTheLevel2And3Directives(string $userAgent): void
     {
@@ -673,6 +677,8 @@ class DirectiveSetTest extends TestCase
      * @dataProvider provideChildSrcConfig
      *
      * @param array<string, list<string>|true> $directives
+     *
+     * @group legacy
      */
     public function testFirefoxGetsChildSrc(string $expected, string $userAgent, array $directives): void
     {
