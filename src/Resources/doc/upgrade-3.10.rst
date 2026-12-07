@@ -96,6 +96,10 @@ Content Security Policy
   from your configuration, whatever its value: until 4.0 the header is sent, and current browsers ignore
   it. The ``$compatHeaders`` argument of the ``ContentSecurityPolicyListener`` constructor is removed in
   4.0 as well: if you build the listener yourself, the arguments that follow it move up one position.
+* The ``$tag`` argument of the ``Nelmio\SecurityBundle\Twig\Node\CSPNode`` constructor, its third one, is
+  removed in 4.0, which requires Twig 3.21: Twig sets the tag of a node itself since version 3.12, and the
+  bundle already ignores the argument with these versions. If you build this node yourself, the arguments
+  that follow it move up one position. Nothing reports this one at runtime.
 
 Permissions Policy
 ~~~~~~~~~~~~~~~~~~
