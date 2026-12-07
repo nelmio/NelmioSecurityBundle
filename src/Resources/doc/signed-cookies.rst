@@ -1,0 +1,80 @@
+Signed Cookies
+==============
+
+What it protects against
+------------------------
+
+Cookies are stored by the browser, so the user can change their value. A signed cookie carries a
+signature, computed from its value with a secret that only your server knows. When the value has been
+changed, the signature no longer matches, and the bundle removes the cookie from the request before your
+application reads it.
+
+Sign the cookies whose value your application trusts without checking it otherwise, for instance a
+preference that changes what a page shows or does.
+
+Signing does not hide anything: the cookies are not encrypted, and their content stays visible to the
+user. Do not store secrets in them.
+
+Configuration
+-------------
+
+Ideally you should explicitly specify which cookies to sign. The reason for this
+is simple. Cookies are sent with each request. Signatures are often longer than
+the cookie values themselves, so signing everything would just needlessly slow
+down your app and increase bandwidth usage for your users.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        signed_cookie:
+            names: [test1, test2]
+
+However, for simplicity reasons, and to start with a high security and optimize
+later, you can specify ``*`` as a cookie name to have all cookies signed automatically.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        signed_cookie:
+            names: ['*'] # Beware: Login won't work if all cookies are signed.
+
+.. caution::
+
+    Do not sign the session cookie: users can no longer log in once it is signed. This is what
+    happens with ``*``, which includes it, and when you list its name explicitly (``PHPSESSID``
+    by default, or the value of the ``framework.session.name`` option). If your application
+    relies on the session, list the cookies to sign by name and leave the session cookie out.
+
+Additional, optional configuration settings:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        signed_cookie:
+            secret: this_is_very_secret # defaults to global %secret% parameter
+            hash_algo: sha512 # defaults to sha256, see ``hash_algos()`` for available algorithms
+
+Upgrading the Hash Algorithm
+----------------------------
+
+With advancements in computational power and security research, upgrading to more secure hashing algorithms is
+essential for maintaining application security. However, simply changing the `hash_algo` value could break existing
+cookies. To facilitate a smooth transition, this bundle offers a `legacy_hash_algo` option. If your application
+currently uses `sha-256` and you wish to upgrade to the more secure `sha3-256` algorithm, set `legacy_hash_algo`
+to `sha256` and `hash_algo` to `sha3-256`.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        signed_cookie:
+            hash_algo: sha3-256
+            legacy_hash_algo: sha256
+
+.. caution::
+
+    The `legacy_hash_algo` option can expose your application to downgrade attacks and should only be used temporarily
+    for backward compatibility.

@@ -1,0 +1,161 @@
+Permissions Policy
+==================
+
+What it protects against
+------------------------
+
+A page, and every frame it embeds, can ask the browser for powerful features: the camera, the
+microphone, the location of the user, payments, the devices plugged into the computer. An injected
+script, or a third-party frame such as an ad, a widget or an embedded video, can use the features your
+page is allowed to use, to spy on the user or to show a prompt that seems to come from your site.
+
+The ``Permissions-Policy`` header turns off the features you do not use, for your pages and for the
+frames they embed: they can no longer be requested at all, whoever asks. A feature disabled with ``[]``
+stays disabled even if a frame is embedded with an ``allow`` attribute.
+
+The directives below cover the riskiest features:
+
+* Recording the user, or capturing their screen: ``camera``, ``microphone``, ``display_capture``,
+  ``speaker_selection``, ``captured_surface_control``.
+* Tracking where the user is: ``geolocation``.
+* Sensor data used to fingerprint the user, or to infer what they do or type: ``accelerometer``,
+  ``gyroscope``, ``magnetometer``, ``ambient_light_sensor``, ``compute_pressure``, ``xr_spatial_tracking``.
+* Access to the devices connected to the computer of the user: ``usb``, ``serial``, ``hid``,
+  ``bluetooth``, ``midi``.
+* Payment requests and credential prompts shown by a frame on behalf of your site: ``payment``,
+  ``publickey_credentials_create``, ``publickey_credentials_get``, ``identity_credentials_get``,
+  ``otp_credentials``.
+* Cross-site tracking and advertising: ``browsing_topics``, ``interest_cohort``,
+  ``attribution_reporting``, ``storage_access``.
+* Fake browser interfaces, drawn in full screen or in windows the page places, used for phishing:
+  ``fullscreen``, ``window_management``, ``picture_in_picture``.
+* Knowing when the user is away from their computer: ``idle_detection``.
+* Fingerprinting the user from the fonts installed on their computer: ``local_fonts``.
+
+The other features carry fewer risks. Disable those you do not use as well: what is disabled cannot be
+abused.
+
+Configuration
+-------------
+
+The ``Permissions-Policy`` header allows you to control which web platform features
+can be used in the browser. This helps prevent malicious third-party content from
+accessing sensitive APIs like camera, microphone, or geolocation.
+
+Basic configuration:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        permissions_policy:
+            enabled: true
+            policies:
+                fullscreen: default           # Use the default allowlist of the fullscreen directive
+                camera: []                    # Disable camera for all origins
+                microphone: ['self']          # Allow microphone for same origin only
+                geolocation: ['*']            # Allow geolocation for all origins
+                payment: ['self', 'https://payments.example.com']
+
+The above configuration would generate the following header:
+
+.. code-block:: text
+
+    Permissions-Policy: fullscreen=(self), camera=(), microphone=(self), geolocation=(*), payment=(self "https://payments.example.com")
+
+Supported directive values:
+
+* ``~`` or ``null`` to disable the directive entirely (default)
+* ``default`` to use the default allowlist of the directive, as defined in the `permissions policy`_ specification
+* ``[]`` or empty array - Disallows the feature for all origins
+* ``['self']`` - Allows the feature for the same origin as the document
+* ``['*']`` - Allows the feature for all origins
+* ``['src']`` - Allows the feature for the same origin as the src attribute (iframe context)
+* ``['https://example.com']`` - Allows the feature for specific origins (URLs must be quoted)
+
+Common permissions policies:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        permissions_policy:
+            enabled: true
+            policies:
+                # Media permissions
+                camera: []
+                microphone: []
+
+                # Location and sensors
+                geolocation: []
+                accelerometer: []
+                gyroscope: []
+                magnetometer: []
+
+                # Privacy features
+                interest_cohort: []           # Disable FLoC tracking
+
+                # Payment and authentication
+                payment: ['self']
+                publickey_credentials_get: ['self']
+
+                # Display and interaction
+                fullscreen: ['self']
+                picture_in_picture: ['self']
+                autoplay: []
+
+Available directive names (automatically converted from ``snake_case`` to ``kebab-case``):
+
+=============================  ======================
+Directive                      Default allowlist
+=============================  ======================
+accelerometer                  self
+ambient_light_sensor           self
+attribution_reporting          \*
+autoplay                       self
+bluetooth                      self
+browsing_topics                \*
+camera                         self
+captured_surface_control       self
+compute_pressure               self
+cross_origin_isolated          self
+deferred_fetch                 self
+deferred_fetch_minimal         \*
+display_capture                self
+encrypted_media                self
+fullscreen                     self
+gamepad                        self
+geolocation                    self
+gyroscope                      self
+hid                            self
+identity_credentials_get       self
+idle_detection                 self
+interest_cohort                none
+language_detector              self
+local_fonts                    self
+magnetometer                   self
+microphone                     self
+midi                           self
+otp_credentials                self
+payment                        self
+picture_in_picture             \*
+publickey_credentials_create   self
+publickey_credentials_get      self
+screen_wake_lock               self
+serial                         self
+speaker_selection              self
+storage_access                 \*
+summarizer                     self
+translator                     self
+usb                            self
+web_share                      self
+window_management              self
+xr_spatial_tracking            self
+=============================  ======================
+
+.. caution::
+
+    Some directive names are experimental and may not be supported by all browsers.
+    Using unsupported directives will generate console warnings in browsers like Chrome.
+
+.. _`permissions policy`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy

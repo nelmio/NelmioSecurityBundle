@@ -1,0 +1,116 @@
+External Redirects Detection
+============================
+
+What it protects against
+------------------------
+
+An open redirect is a URL of your site that redirects to a target taken from the request, such as a
+``?redirect=`` or ``?next=`` parameter, without checking it. An attacker sends a link pointing to your
+domain, which the victim and their spam filter trust, and the victim lands on the attacker's site: a
+phishing page that looks like yours, or a download. Open redirects also defeat the allow lists of other
+services that trust your domain, for instance the redirect URIs registered with an OAuth provider, and
+can then leak the tokens sent to these URIs.
+
+The bundle compares the host of each redirect response with the host of the request and with the hosts
+you allow. Depending on the configuration, a redirect to another host is:
+
+==============  ===================================================================================
+Option          Effect
+==============  ===================================================================================
+``log``         Logged at the warning level; the redirect still happens, so this only detects
+``abort``       Replaced by a 403 response
+``override``    Replaced by a redirect to a route or a URL of your own
+``allow_list``  Allowed when its host, or one of its parent domains, is listed
+==============  ===================================================================================
+
+Configuration
+-------------
+
+This feature helps you detect and prevent redirects to external sites. This can
+easily happen by accident if you carelessly take query parameters as redirection target.
+
+You can log those (it's logged at warning level) by turning on logging:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        external_redirects:
+            log: true
+
+You can abort the redirects (they are replaced by a 403 response):
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        external_redirects:
+            abort: true
+
+Or you can override them, replacing the redirect's ``Location`` header by a
+route name or another URL:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        external_redirects:
+            # redirect to the 'home' route
+            override: home
+            # use this to redirect to another URL
+            # override: /foo
+
+If you want to display the URL that was blocked on the overriding page you can
+specify the ``forward_as`` parameter, which defines which query parameter will
+receive the URL. For example using the config below, doing a redirect to
+``http://example.org/`` will be overridden to ``/external-redirect?redirUrl=http://example.org/``.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        external_redirects:
+            # redirect and forward the overridden URL
+            override: /external-redirect
+            forward_as: redirUrl
+
+Since it's quite common to have to redirect outside the website for legit
+reasons, typically OAuth logins and such, you can allow a few domain names. All
+their subdomains will be allowed as well, so you can allow your own website's
+subdomains if needed.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        external_redirects:
+            abort: true
+            allow_list:
+                - twitter.com
+                - facebook.com
+
+If you have a controller that can redirect to another host, you can also use ``ExternalRedirectResponse`` to allow the
+redirect without having to configure the hosts globally. Any hosts passed to ``ExternalRedirectResponse`` are in
+addition to those already configured globally.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        external_redirects:
+            abort: true
+            allow_list:
+                - bar.com
+
+.. code-block:: php
+
+    use Nelmio\SecurityBundle\ExternalRedirect\ExternalRedirectResponse;
+
+    // Will be allowed even though "foo.com" is not allowed globally through the config.
+    return new ExternalRedirectResponse('https://foo.com', ['foo.com', 'auth-provider.test']);
+
+    // Will not be allowed.
+    return new ExternalRedirectResponse('https://not-allowed.com', ['foo.com', 'auth-provider.test']);
+
+    // Will be allowed because "bar.com" is allowed globally through the config.
+    return new ExternalRedirectResponse('https://bar.com', ['foo.com', 'auth-provider.test']);

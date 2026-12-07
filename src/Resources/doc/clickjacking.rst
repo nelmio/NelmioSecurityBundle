@@ -1,0 +1,110 @@
+Clickjacking Protection
+=======================
+
+What it protects against
+------------------------
+
+In a clickjacking attack, also called UI redressing, another site loads one of your pages in a frame,
+makes the frame transparent or hides most of it, and places it over its own content. The user thinks they
+click on the attacker's page, but they click on a button of your page, where they are logged in: they
+confirm a purchase, change a setting, delete their account, or grant a permission.
+
+The ``X-Frame-Options`` header tells the browser whether your page may be displayed in a frame:
+
+==============  ===================================================================================
+Value           Effect
+==============  ===================================================================================
+``DENY``        No site can display the page in a frame, yours included
+``SAMEORIGIN``  Only pages of the same origin can display it in a frame; other sites cannot
+``ALLOW-FROM``  Current browsers ignore it: any site can display the page in a frame
+``ALLOW``       No header is sent: any site can display the page in a frame, and nothing protects it
+==============  ===================================================================================
+
+The ``frame-ancestors`` directive of the :doc:`Content Security Policy </content-security-policy>` gives the
+same protection, and lets you list the sites allowed to display your pages in a frame.
+
+Configuration
+-------------
+
+Most websites do not use frames and do not need to be frame-able. This is a
+common attack vector for which all browsers have a solution. An extra header sent by
+your site will tell the browser that it can not be displayed in a frame.
+Browsers react by showing a short explanation instead of the content, or a blank page.
+
+The valid values for the ``X-Frame-Options`` header are ``DENY`` (prevent framing
+from all pages) and ``SAMEORIGIN`` (prevent framing from all pages not on the
+same domain). Additionally this bundle supports the ``ALLOW`` option which
+skips the creation of the header for the matched URLs, if you want to allow a
+few URLs and then DENY everything else.
+
+One more option is ``ALLOW-FROM uri``, where ``uri`` can be any origin URL, from
+``example.org`` to ``https://example.org:123/sub/path``. It is `obsolete`_ and ignored
+by current browsers: to specify exactly which domains can embed your site, use the
+``frame-ancestors`` directive of the :doc:`Content Security Policy </content-security-policy>` instead.
+
+Default configuration (deny everything):
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        clickjacking:
+            paths:
+                '^/.*': DENY
+            content_types: []
+            hosts: []
+
+Allow list configuration (deny all but a few URLs):
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        clickjacking:
+            paths:
+                '^/iframes/': ALLOW
+                '^/business/': 'ALLOW-FROM https://biz.example.org'
+                '^/local/': SAMEORIGIN
+                '^/.*': DENY
+            content_types: []
+            hosts: []
+
+Apply to certain hosts, given as regular expressions:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        clickjacking:
+            paths:
+                '^/iframes/': ALLOW
+                '^/.*': DENY
+            content_types: []
+            hosts:
+                - '^foo\.com$'
+                - '\.example\.org$'
+
+You can also of course only deny a few critical URLs, while leaving the rest alone:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        clickjacking:
+            paths:
+                '^/message/write': DENY
+            content_types: []
+            hosts: []
+
+An optional ``content_types`` key lets you restrict the ``X-Frame-Options`` header
+only on some HTTP response given their content type.
+
+The header is not added to redirect responses, and an ``X-Frame-Options`` header already
+set on the response is left untouched.
+
+.. note::
+
+    The ``paths`` patterns are matched against the path of the request, without its query string: the query string
+    is chosen by whoever builds the link to your page, and must not decide which rule applies.
+
+.. _`obsolete`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options
