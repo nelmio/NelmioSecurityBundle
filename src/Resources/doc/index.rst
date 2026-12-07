@@ -305,6 +305,96 @@ to the default logger, to enable add the following to your ``routes.yaml``:
         csp:
             compat_headers: false
 
+Changing the policy for some requests
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The policy is built once from the configuration and shared by every request. To change it for some of
+them, for instance to allow WebAssembly on a single page, decorate the
+``nelmio_security.directive_set_builder.enforce`` service (``nelmio_security.directive_set_builder.report``
+for the report-only policy):
+
+.. code-block:: php
+
+    namespace App\Security;
+
+    use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
+    use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
+    use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
+    use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+    use Symfony\Component\HttpFoundation\RequestStack;
+
+    #[AsDecorator('nelmio_security.directive_set_builder.enforce')]
+    final class OcrDirectiveSetBuilder implements DirectiveSetBuilderInterface
+    {
+        public function __construct(
+            #[AutowireDecorated]
+            private DirectiveSetBuilderInterface $inner,
+            private RequestStack $requestStack,
+        ) {
+        }
+
+        public function buildDirectiveSet(): DirectiveSet
+        {
+            $directiveSet = $this->inner->buildDirectiveSet();
+
+            if ('app_ocr' !== $this->requestStack->getMainRequest()?->attributes->get('_route')) {
+                return $directiveSet;
+            }
+
+            // Change a copy: the configured policy is shared by all the requests the process handles
+            $directiveSet = clone $directiveSet;
+            $directiveSet->setDirective('script-src', "'self' 'wasm-unsafe-eval'");
+            $directiveSet->setDirective('worker-src', "'self'");
+
+            return $directiveSet;
+        }
+    }
+
+Values are written as in the header: sources separated by spaces, keywords in single quotes. Nonces
+and hashes are still added to the changed policy.
+
+Turning the policy off
+~~~~~~~~~~~~~~~~~~~~~~
+
+The ``enabled`` option is read when the container is built, so an environment variable cannot toggle it.
+When it is ``false``, the ``cspscript`` and ``cspstyle`` tags and the ``csp_nonce()`` function do not
+exist either, and the templates using them no longer compile.
+
+To stop sending the policy while keeping your templates, for instance in development, set
+``request_matcher`` to a service that decides per request:
+
+.. code-block:: php
+
+    namespace App\Security;
+
+    use Symfony\Component\DependencyInjection\Attribute\Autowire;
+    use Symfony\Component\HttpFoundation\Request;
+    use Symfony\Component\HttpFoundation\RequestMatcherInterface;
+
+    final class CspRequestMatcher implements RequestMatcherInterface
+    {
+        public function __construct(
+            #[Autowire(env: 'bool:APP_CSP_ENABLED')]
+            private bool $enabled,
+        ) {
+        }
+
+        public function matches(Request $request): bool
+        {
+            return $this->enabled;
+        }
+    }
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            request_matcher: App\Security\CspRequestMatcher
+
+With ``APP_CSP_ENABLED=0``, no policy is sent and the templates still render. The request matcher
+replaces the ``hosts`` and ``content_types`` options.
+
 CSP Level 3 directives
 ~~~~~~~~~~~~~~~~~~~~~~
 
@@ -551,6 +641,36 @@ which is autowirable::
 ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are autowirable as well, should you need to
 generate a nonce or a hash outside of the current response.
 
+With Webpack Encore, add the nonce to the tags rendered by ``encore_entry_script_tags()`` and
+``encore_entry_link_tags()`` from a listener on its ``RenderAssetTagEvent``:
+
+.. code-block:: php
+
+    namespace App\EventListener;
+
+    use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
+    use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+    use Symfony\WebpackEncoreBundle\Event\RenderAssetTagEvent;
+
+    #[AsEventListener]
+    final class EncoreNonceListener
+    {
+        public function __construct(private ContentSecurityPolicyListener $cspListener)
+        {
+        }
+
+        public function __invoke(RenderAssetTagEvent $event): void
+        {
+            if ($event->isScriptTag()) {
+                $event->setAttribute('nonce', $this->cspListener->getNonce('script'));
+            } elseif ($event->isLinkTag()) {
+                $event->setAttribute('nonce', $this->cspListener->getNonce('style'));
+            }
+        }
+    }
+
+All the tags of a response get the same nonce.
+
 The Symfony Debug Toolbar
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -574,6 +694,11 @@ Here's an configuration example using ``routes.yaml``:
         path: /my-csp-report
         methods: [POST]
         defaults: { _controller: nelmio_security.csp_reporter_controller::indexAction }
+
+.. note::
+
+    The ``nelmio_security.csp_reporter_controller`` service only exists when ``csp`` is enabled. If you
+    disable it in some environments, import this route only in the others, e.g. under ``when@prod``.
 
 This part of the configuration helps to filter noise collected by this endpoint:
 
@@ -1031,7 +1156,7 @@ content type headers. This requires using `a non-standard nosniff header from Mi
             nosniff: true
 
 XSS Protection (DEPRECATED)
---------------------------
+---------------------------
 
 .. caution::
 
