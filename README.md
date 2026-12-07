@@ -31,6 +31,8 @@ Read [the documentation][docs] for the details and the configuration of each one
 | **Referrer Policy** | Adds the `Referrer-Policy` header to control the `Referer` sent with requests and navigations from your site. |
 | **Permissions Policy** | Adds the `Permissions-Policy` header to control which browser features and APIs (camera, geolocation, etc.) can be used. |
 | **Cross-Origin Isolation** | Adds the `Cross-Origin-Embedder-Policy`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` headers, per URL, with a report-only mode. |
+| **Reporting Endpoints** | Adds the `Reporting-Endpoints` header, which names where browsers send the reports of the Content Security Policy and of cross-origin isolation. |
+| **Web Profiler Panel** | Shows in the Symfony profiler the security headers of each response, its Content Security Policy, the signed cookies and the violation reports. |
 | **XSS Protection** (deprecated) | Sets the legacy `X-XSS-Protection` header for old browsers. |
 
 ## Testing the security headers of your application
@@ -102,8 +104,9 @@ pipeline. [The documentation][docs] lists the checks and the options.
 
 ## Upgrading
 
-[The documentation][docs] has a page for each upgrade, from 3.9 to 3.10 onwards. The changes of
-each tag are described in the [GitHub releases][releases].
+[The documentation][docs] has a page for each upgrade, from 3.9 to 3.10 onwards: see
+[Upgrading from 3.9 to 3.10](src/Resources/doc/upgrade-3.10.rst). The changes of each tag are described
+in the [GitHub releases][releases].
 
 ## License
 

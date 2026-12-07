@@ -41,6 +41,11 @@ Declare a route for it, with the path used in ``report-uri``:
 name of an endpoint declared in the ``Reporting-Endpoints`` header (see `Reporting API`_).
 Declare the endpoints under ``reporting_endpoints`` and the bundle sends that header:
 
+.. versionadded:: 3.10
+
+    The ``reporting_endpoints`` option, and the support of the reports of the Reporting API, were
+    introduced in 3.10.
+
 .. code-block:: yaml
 
     # config/packages/nelmio_security.yaml
@@ -59,8 +64,9 @@ The above configuration sends the following headers:
     Reporting-Endpoints: csp-endpoint="/my-csp-report"
     Content-Security-Policy: default-src 'self'; report-uri /my-csp-report; report-to csp-endpoint
 
-* An endpoint name starts with a lowercase letter and holds lowercase letters, digits,
-  ``_``, ``-``, ``.`` or ``*``. Its URL is an absolute URL or a path.
+* An endpoint name starts with a lowercase letter or ``*``, and holds lowercase letters,
+  digits, ``_``, ``-``, ``.`` or ``*``. Its URL, an absolute URL or a path, is sent as is:
+  the configuration only refuses an empty URL, or one holding spaces or non-ASCII characters.
 * When ``reporting_endpoints`` is set, ``report-to`` must name one of its endpoints,
   as must the ``report_to`` option of ``cross_origin_isolation``: the configuration is
   refused otherwise. Leave ``reporting_endpoints`` out if your application sends the
@@ -76,7 +82,13 @@ single report sent to ``report-uri``, and the batches of reports the Reporting A
 to ``report-to`` endpoints (``application/reports+json``). In a batch, only the
 ``csp-violation`` reports are handled; each one goes through the filters, is dispatched
 as a ``ReportEvent`` and logged, with its fields renamed to the ``report-uri`` ones
-(``blockedURL`` becomes ``blocked-uri``, and so on).
+(``blockedURL`` becomes ``blocked-uri``, and so on). The reports of other types, such as the
+violations of the cross-origin isolation policies sent to the same endpoint, are ignored.
+
+To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
+formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
+one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single
+Reporting API report.
 
 This part of the configuration helps to filter noise collected by this endpoint:
 
