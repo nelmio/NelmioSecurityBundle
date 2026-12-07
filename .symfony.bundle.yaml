@@ -1,9 +1,11 @@
 branches:
     - 3.9.x
     - 3.10.x
+    - 4.0.x
 maintained_branches:
     - 3.9.x
     - 3.10.x
+    - 4.0.x
 current_branch: 3.9.x
 dev_branch: 3.10.x
 dev_branch_alias: 3.10.x
