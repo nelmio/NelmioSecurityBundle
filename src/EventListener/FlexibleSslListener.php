@@ -87,6 +87,12 @@ final class FlexibleSslListener
             ));
         }
 
+        $sessionId = session_id();
+        if (false === $sessionId || '' === $sessionId) {
+            // no session: an empty value would make the browser delete its session cookie
+            return;
+        }
+
         // force session cookie to be secure
         $params = session_get_cookie_params();
         // keep the configured policy: forcing "lax" would weaken a session cookie configured as "strict"
@@ -96,8 +102,8 @@ final class FlexibleSslListener
         }
         $response->headers->setCookie(new Cookie(
             session_name(),
-            session_id(),
-            0,
+            $sessionId,
+            $params['lifetime'] > 0 ? time() + $params['lifetime'] : 0,
             $params['path'],
             $params['domain'],
             true,
