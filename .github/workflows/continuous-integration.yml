@@ -64,7 +64,7 @@ jobs:
       - name: Install PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          coverage: pcov
+          coverage: none
           ini-values: memory_limit=-1, date.timezone=Europe/Paris, session.gc_probability=0
           php-version: ${{ matrix.php-version }}
           tools: flex
@@ -75,9 +75,4 @@ jobs:
             dependency-versions: ${{ matrix.dependencies }}
 
       - name: Run tests
-        run: vendor/bin/phpunit --coverage-clover coverage.xml
-
-      - name: Send coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: coverage.xml
+        run: vendor/bin/phpunit
