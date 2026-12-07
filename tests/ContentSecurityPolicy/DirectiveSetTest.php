@@ -25,6 +25,8 @@ class DirectiveSetTest extends TestCase
 {
     private const UA_CHROME = 'User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_4) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/49.0.2623.112 Safari/537.36';
     private const UA_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_12) AppleWebKit/602.1.18 (KHTML, like Gecko) Version/9.2 Safari/602.1.18';
+    private const UA_SAFARI_MACOS = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15';
+    private const UA_SAFARI_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1';
     private const UA_FIREFOX = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.11; rv:45.0) Gecko/20100101 Firefox/45.0';
     private const UA_OPERA = 'User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_4) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/46.0.2490.86 Safari/537.36 OPR/33.0.1990.115';
     private const UA_IE = 'Mozilla/5.0 (Windows NT 6.3; Trident/7.0; rv:11.0) like Gecko';
@@ -227,15 +229,24 @@ class DirectiveSetTest extends TestCase
 
             [
                 'default-src example.org \'self\'; '.
+                'base-uri base-uri.example.org \'self\'; '.
+                'block-all-mixed-content; '.
+                'child-src child-src.example.org \'self\'; '.
                 'connect-src connect.example.org \'self\'; '.
                 'font-src font.example.org \'self\'; '.
+                'form-action form-action.example.org \'self\'; '.
+                'frame-ancestors frame-ancestors.example.org \'self\'; '.
                 'frame-src frame.example.org \'self\'; '.
                 'img-src img.example.org \'self\'; '.
                 'media-src media.example.org \'self\'; '.
                 'object-src object.example.org \'self\'; '.
+                'plugin-types application/shockwave-flash; '.
                 'script-src script.example.org \'self\'; '.
                 'style-src style.example.org \'self\'; '.
-                'report-uri http://report-uri',
+                'upgrade-insecure-requests; '.
+                'report-uri http://report-uri; '.
+                'worker-src worker.example.com \'self\'; '.
+                'report-to csp-endpoint',
                 self::UA_SAFARI,
                 [
                     'default-src' => ['example.org', "'self'"],
@@ -447,6 +458,58 @@ class DirectiveSetTest extends TestCase
                     'frame-src' => ["'self'"],
                 ],
             ],
+        ];
+    }
+
+    /**
+     * With browser_adaptive enabled, Safari gets the CSP Level 2 and 3 directives it supports,
+     * as Chrome and Firefox do.
+     *
+     * @see https://github.com/nelmio/NelmioSecurityBundle/issues/395
+     *
+     * @dataProvider provideModernBrowsers
+     */
+    public function testModernBrowsersGetTheLevel2And3Directives(string $userAgent): void
+    {
+        $directiveSet = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => [
+            'level1_fallback' => false,
+            'default-src' => ["'self'"],
+            'script-src' => ["'self'"],
+            'script-src-elem' => ["'self'", 'cdn.example.org'],
+            'worker-src' => ["'self'", 'blob:'],
+            'frame-ancestors' => ["'none'"],
+            'base-uri' => ["'self'"],
+            'form-action' => ["'self'"],
+            'upgrade-insecure-requests' => true,
+            'report-to' => 'csp-endpoint',
+        ]], 'enforce');
+
+        $request = new Request();
+        $request->headers->set('user-agent', $userAgent);
+
+        $this->assertSame(
+            "default-src 'self'; ".
+            "base-uri 'self'; ".
+            "form-action 'self'; ".
+            "frame-ancestors 'none'; ".
+            "script-src-elem 'self' cdn.example.org; ".
+            'upgrade-insecure-requests; '.
+            "worker-src 'self' blob:; ".
+            'report-to csp-endpoint',
+            $directiveSet->buildHeaderValue($request)
+        );
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideModernBrowsers(): array
+    {
+        return [
+            'Safari on macOS' => [self::UA_SAFARI_MACOS],
+            'Safari on iOS' => [self::UA_SAFARI_IOS],
+            'Chrome' => [self::UA_CHROME],
+            'Firefox' => [self::UA_FIREFOX],
         ];
     }
 

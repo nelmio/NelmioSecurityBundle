@@ -45,12 +45,13 @@ final class PolicyManager
         switch ($this->uaParser->getBrowser($userAgent)) {
             case UserAgentParserInterface::BROWSER_CHROME:
             case UserAgentParserInterface::BROWSER_OPERA:
+            case UserAgentParserInterface::BROWSER_SAFARI:
             case UserAgentParserInterface::BROWSER_OTHER:
+                // Safari supports CSP Level 2 since version 10 and most of Level 3 since 15.4.
+                // Its version is not known here; older versions ignore the directives they do not know.
                 return $this->getChromeDirectives();
             case UserAgentParserInterface::BROWSER_FIREFOX:
                 return $this->getFirefoxDirectives();
-            case UserAgentParserInterface::BROWSER_SAFARI:
-                return $this->getLevel1();
             default:
                 return [];
         }
