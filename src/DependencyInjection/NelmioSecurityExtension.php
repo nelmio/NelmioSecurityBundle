@@ -179,7 +179,7 @@ final class NelmioSecurityExtension extends Extension
 
         if ($this->isConfigEnabled($container, $config['permissions_policy'])) {
             $loader->load('permissions_policy.php');
-            $container->setParameter('nelmio_security.permissions_policy.policies', $config['permissions_policy']['policies']);
+            $container->setParameter('nelmio_security.permissions_policy.policies', $config['permissions_policy']['policies'] ?? []);
         }
 
         if ($this->isConfigEnabled($container, $config['cross_origin_isolation'])) {

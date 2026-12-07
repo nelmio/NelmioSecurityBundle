@@ -19,6 +19,7 @@ use Nelmio\SecurityBundle\EventListener\CrossOriginPolicyListener;
 use Nelmio\SecurityBundle\EventListener\ExternalRedirectListener;
 use Nelmio\SecurityBundle\EventListener\FlexibleSslListener;
 use Nelmio\SecurityBundle\EventListener\ForcedSslListener;
+use Nelmio\SecurityBundle\EventListener\PermissionsPolicyListener;
 use Nelmio\SecurityBundle\EventListener\SignedCookieListener;
 use Nelmio\SecurityBundle\ExternalRedirect\AllowListBasedTargetValidator;
 use Nelmio\SecurityBundle\Signer;
@@ -256,6 +257,35 @@ final class NelmioSecurityExtensionTest extends TestCase
         ], $container);
 
         $this->assertFalse($container->hasDefinition('nelmio_security.cross_origin_isolation_listener'));
+    }
+
+    public function testPermissionsPolicyEnabledWithoutPolicies(): void
+    {
+        $container = new ContainerBuilder();
+
+        // only warnings matter here: dependencies may trigger deprecations of their own
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$previousHandler): bool {
+            if (\E_WARNING === $type) {
+                throw new \ErrorException($message, 0, $type, $file, $line);
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $this->extension->load([
+                [
+                    'permissions_policy' => [
+                        'enabled' => true,
+                    ],
+                ],
+            ], $container);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.permissions_policy.policies', []);
+        $this->assertServiceIdClass($container, 'nelmio_security.permissions_policy_listener', PermissionsPolicyListener::class);
     }
 
     private function assertServiceIdClass(ContainerBuilder $container, string $serviceId, string $className): void
