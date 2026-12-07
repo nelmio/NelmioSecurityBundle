@@ -53,6 +53,7 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     private ?DumpDataCollector $dumpDataCollector;
     private ?string $scriptNonceRequestHeader;
     private ?string $styleNonceRequestHeader;
+    private bool $sharedNonce;
 
     /**
      * The nonces the page sent back in the request headers, once validated.
@@ -67,6 +68,7 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
      * @param list<string>                              $contentTypes
      * @param string|null                               $scriptNonceRequestHeader   the request header a page sends its script nonce back in, to have it reused
      * @param string|null                               $styleNonceRequestHeader    the request header a page sends its style nonce back in, to have it reused
+     * @param bool                                      $sharedNonce                whether scripts and styles share a single nonce, as before 3.10; 4.0 always gives them distinct nonces
      */
     public function __construct(
         $reportDirectiveSetBuilder,
@@ -79,10 +81,15 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         ?RequestMatcherInterface $requestMatcher = null,
         ?DumpDataCollector $dumpDataCollector = null,
         ?string $scriptNonceRequestHeader = null,
-        ?string $styleNonceRequestHeader = null
+        ?string $styleNonceRequestHeader = null,
+        bool $sharedNonce = true
     ) {
         if (null !== $scriptNonceRequestHeader && null !== $styleNonceRequestHeader && 0 === strcasecmp($scriptNonceRequestHeader, $styleNonceRequestHeader)) {
             throw new \InvalidArgumentException('Scripts and styles need two distinct nonce request headers.');
+        }
+
+        if ($sharedNonce && (null !== $scriptNonceRequestHeader || null !== $styleNonceRequestHeader)) {
+            throw new \InvalidArgumentException('The nonces sent back in request headers need distinct nonces for scripts and styles: the nonce cannot be shared.');
         }
 
         parent::__construct($contentTypes);
@@ -96,6 +103,7 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         $this->dumpDataCollector = $dumpDataCollector;
         $this->scriptNonceRequestHeader = $scriptNonceRequestHeader;
         $this->styleNonceRequestHeader = $styleNonceRequestHeader;
+        $this->sharedNonce = $sharedNonce;
     }
 
     public function onKernelRequest(RequestEvent $e): void
@@ -176,11 +184,15 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     /**
      * Returns the nonce of the given usage for the current response, generating it on first use,
      * unless the page sent it back in the request header of that usage.
-     * Scripts and styles get distinct nonces: a nonce exposed in a style element cannot authorize
-     * a script.
+     * Unless the nonce is shared, scripts and styles get distinct nonces: a nonce exposed in a style
+     * element cannot authorize a script.
      */
     public function getNonce(string $usage): string
     {
+        if ($this->sharedNonce) {
+            return $this->getSharedNonce($usage);
+        }
+
         if ('script' === $usage) {
             return $this->scriptNonce ??= $this->requestScriptNonce ?? $this->nonceGenerator->generate();
         }
@@ -247,6 +259,31 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             KernelEvents::REQUEST => ['onKernelRequest', 512],
             KernelEvents::RESPONSE => 'onKernelResponse',
         ];
+    }
+
+    /**
+     * Scripts and styles share a single nonce, as before 3.10.
+     */
+    private function getSharedNonce(string $usage): string
+    {
+        if ('script' !== $usage && 'style' !== $usage) {
+            throw new \InvalidArgumentException('Invalid usage provided');
+        }
+
+        $nonce = $this->scriptNonce ?? $this->styleNonce ?? $this->nonceGenerator->generate();
+        $ownNonce = 'script' === $usage ? $this->scriptNonce : $this->styleNonce;
+        $otherNonce = 'script' === $usage ? $this->styleNonce : $this->scriptNonce;
+
+        // Sharing the nonce only makes a difference once both usages ask for it
+        if (null === $ownNonce && null !== $otherNonce) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Giving scripts and styles the same CSP nonce is deprecated: they get distinct nonces in 4.0. Put csp_nonce(\'script\') on scripts and csp_nonce(\'style\') on styles only, then set the "nelmio_security.csp.nonce.shared" option to false.');
+        }
+
+        if ('script' === $usage) {
+            return $this->scriptNonce = $nonce;
+        }
+
+        return $this->styleNonce = $nonce;
     }
 
     /**
