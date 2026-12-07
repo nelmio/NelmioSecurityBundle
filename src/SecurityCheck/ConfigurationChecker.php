@@ -60,7 +60,6 @@ final class ConfigurationChecker
         'session_cookie.signed',
         'external_redirects.missing',
         'external_redirects.log_only',
-        'xss_protection.enabled',
     ];
 
     private const ONE_YEAR = 31536000;
@@ -120,7 +119,6 @@ final class ConfigurationChecker
             $this->checkCrossOriginPolicies($config),
             $this->checkSessionCookie($config, $sessionOptions),
             $this->checkExternalRedirects($config),
-            $this->checkXssProtection($config),
         ];
 
         $findings = [];
@@ -251,7 +249,7 @@ final class ConfigurationChecker
         $allowFrom = [];
         foreach ($paths as $pattern => $options) {
             $header = \is_array($options) ? ($options['header'] ?? null) : null;
-            if (\is_string($header) && 0 === strpos($header, 'ALLOW-FROM')) {
+            if (\is_string($header) && str_starts_with($header, 'ALLOW-FROM')) {
                 $allowFrom[] = (string) $pattern;
             }
         }
@@ -602,23 +600,6 @@ final class ConfigurationChecker
     }
 
     /**
-     * @param array<mixed> $config
-     *
-     * @return \Generator<Finding>
-     */
-    private function checkXssProtection(array $config): \Generator
-    {
-        if (self::isTrue(self::getArray($config, 'xss_protection') ?? [], 'enabled')) {
-            yield new Finding(
-                Finding::WARNING,
-                'xss_protection.enabled',
-                'xss_protection sends X-XSS-Protection: 1, which turns on a filter browsers have removed, and that could be abused to leak data across sites.',
-                'Set xss_protection.enabled to false, so that the bundle sends X-XSS-Protection: 0, and rely on the Content Security Policy.'
-            );
-        }
-    }
-
-    /**
      * @param array<mixed> $rules the rules by path pattern, the first match applies
      *
      * @return \Generator<Finding>
@@ -671,7 +652,7 @@ final class ConfigurationChecker
     {
         $directives = [];
         foreach (self::getArray($csp, $kind) ?? [] as $name => $value) {
-            if (!\is_string($name) || \in_array($name, ['level1_fallback', 'browser_adaptive'], true)) {
+            if (!\is_string($name) || 'level1_fallback' === $name) {
                 continue;
             }
 

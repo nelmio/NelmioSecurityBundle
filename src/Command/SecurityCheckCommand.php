@@ -179,7 +179,7 @@ HELP
     {
         return array_values(array_filter($checks, static function (string $check) use ($filters): bool {
             foreach ($filters as $filter) {
-                if ($check === $filter || 0 === strpos($check, $filter.'.')) {
+                if ($check === $filter || str_starts_with($check, $filter.'.')) {
                     return true;
                 }
             }

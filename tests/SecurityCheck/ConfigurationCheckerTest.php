@@ -193,20 +193,6 @@ final class ConfigurationCheckerTest extends TestCase
         );
     }
 
-    /**
-     * The option is deprecated, so it is set on the processed configuration.
-     */
-    public function testXssProtection(): void
-    {
-        $config = (new Processor())->processConfiguration(new Configuration(), [self::baseline()]);
-        $checker = new ConfigurationChecker();
-
-        $findings = $checker->check($config + ['xss_protection' => ['enabled' => true, 'mode_block' => true, 'report_uri' => null]], self::SESSION);
-        self::assertSame(['xss_protection.enabled'], self::ids($findings));
-
-        self::assertSame([], $checker->check($config + ['xss_protection' => ['enabled' => false, 'mode_block' => false, 'report_uri' => null]], self::SESSION));
-    }
-
     public function testTheSettingsOfPhpApplyToTheSessionOptionsLeftOut(): void
     {
         $iniGet = static function (string $name): string {
@@ -246,7 +232,7 @@ final class ConfigurationCheckerTest extends TestCase
 
     public function testEveryCheckIsCovered(): void
     {
-        $covered = ['xss_protection.enabled'];
+        $covered = [];
         foreach (self::provideDeviations() as [, , $expected]) {
             $covered = array_merge($covered, $expected);
         }

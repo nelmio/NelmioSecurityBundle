@@ -1535,7 +1535,6 @@ Check                           Level   Reported when
 ``session_cookie.signed``       error   ``signed_cookie`` signs the session cookie
 ``external_redirects.missing``  info    ``external_redirects`` is not configured
 ``external_redirects.log_only`` info    ``external_redirects`` neither aborts nor overrides the redirects
-``xss_protection.enabled``      warning ``xss_protection`` sends ``X-XSS-Protection: 1``
 =============================== ======= ==============================================================
 
 The CSP checks read ``csp.enforce``, or ``csp.report`` when nothing is enforced. The session
