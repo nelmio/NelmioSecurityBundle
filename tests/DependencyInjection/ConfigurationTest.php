@@ -357,6 +357,47 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    /**
+     * The option is deprecated whatever its value: it will be rejected once removed in 4.0.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideCompatHeadersConfig
+     */
+    public function testCompatHeadersIsDeprecated(string $config): void
+    {
+        $deprecations = $this->collectDeprecations(function () use ($config): void {
+            $this->processYamlConfiguration($config);
+        });
+
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.10.0: The "nelmio_security.csp.compat_headers" option is deprecated and will be removed in 4.0, which will no longer send the "X-Content-Security-Policy" header: only Internet Explorer 10 and 11, and Firefox before version 23, read it.',
+        ], $deprecations);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideCompatHeadersConfig(): array
+    {
+        return [
+            'enabled' => ["csp:\n  compat_headers: true\n"],
+            'disabled' => ["csp:\n  compat_headers: false\n"],
+        ];
+    }
+
+    public function testCompatHeadersAreStillSentByDefaultWithoutDeprecation(): void
+    {
+        $config = [];
+        $deprecations = $this->collectDeprecations(function () use (&$config): void {
+            $config = $this->processYamlConfiguration("csp: ~\n");
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertIsArray($config['csp']);
+        $this->assertTrue($config['csp']['compat_headers']);
+    }
+
     public function testCspNonceRequestHeadersDefaultToNone(): void
     {
         $config = $this->processYamlConfiguration("csp: ~\n");
