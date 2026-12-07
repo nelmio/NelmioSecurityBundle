@@ -24,7 +24,6 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
-use UAParser\Parser;
 
 /**
  * @phpstan-import-type ReportData from Report
@@ -40,7 +39,7 @@ class FilterTest extends TestCase
     public function testScenario(bool $expected, Request $request, array $payload): void
     {
         $filter = new Filter([
-            new BrowserBugsNoiseDetector(Parser::create()),
+            new BrowserBugsNoiseDetector(),
             new DomainsNoiseDetector(),
             new DomainsRegexNoiseDetector(),
             new InjectedScriptsNoiseDetector(),
@@ -56,21 +55,6 @@ class FilterTest extends TestCase
 
     public static function provideVariousCases(): array
     {
-        $firefox42 = new Request();
-        $firefox42->headers->set('user-agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/42.0');
-
-        $iceweasel38 = new Request();
-        $iceweasel38->headers->set('user-agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:38.0) Gecko/20100101 Firefox/38.0 Iceweasel/38.7.1');
-
-        $ff43mobile = new Request();
-        $ff43mobile->headers->set('user-agent', 'Mozilla/5.0 (Android 4.1.1; Tablet; rv:43.0) Gecko/43.0 Firefox/43.0');
-
-        $firefox43 = new Request();
-        $firefox43->headers->set('user-agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/43.0');
-
-        $firefox49 = new Request();
-        $firefox49->headers->set('user-agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/49.0');
-
         return [
             [true, new Request(), [
                 'blocked-uri' => 'https://static.cmptch.com',
@@ -182,34 +166,6 @@ window.AG_onLoad = function(func)',
                 'effective-directive' => 'script-src',
                 'script-sample' => "\n ;(function installGlobalHook(window) {",
             ]],
-            [true, $firefox42, [
-                'blocked-uri' => 'self',
-                'effective-directive' => 'script-src',
-            ]],
-            [true, $firefox42, [
-                'blocked-uri' => 'about',
-                'effective-directive' => 'base-uri',
-            ]],
-            [true, $firefox42, [
-                'blocked-uri' => 'about:blank',
-                'effective-directive' => 'base-uri',
-            ]],
-            [true, $iceweasel38, [
-                'blocked-uri' => 'about:blank',
-                'effective-directive' => 'base-uri',
-            ]],
-            [true, $ff43mobile, [
-                'blocked-uri' => 'about:blank',
-                'effective-directive' => 'base-uri',
-            ]],
-            [false, $firefox43, [
-                'blocked-uri' => 'self',
-                'effective-directive' => 'script-src',
-            ]],
-            [false, $firefox49, [
-                'blocked-uri' => 'about:blank',
-                'effective-directive' => 'base-uri',
-            ]],
             [true, new Request(), [
                 'blocked-uri' => 'ms-appx-web://',
                 'effective-directive' => 'script-src',
@@ -247,6 +203,51 @@ window.AG_onLoad = function(func)',
                 'blocked-uri' => 'inline',
                 'source-file' => 'view-source',
                 'effective-directive' => 'style-src-attr',
+            ]],
+        ];
+    }
+
+    /**
+     * The false positives of Firefox 48 and older, released in 2016, are no longer recognized.
+     *
+     * @phpstan-param ReportData $payload
+     */
+    #[DataProvider('provideOldFirefoxReports')]
+    public function testOldFirefoxReportsAreNotFiltered(string $userAgent, array $payload): void
+    {
+        $request = new Request();
+        $request->headers->set('user-agent', $userAgent);
+
+        $this->assertFalse((new BrowserBugsNoiseDetector())->match(new Report($payload), $request));
+    }
+
+    /**
+     * @return array<string, array{string, array<string, string>}>
+     */
+    public static function provideOldFirefoxReports(): array
+    {
+        $firefox42 = 'Mozilla/5.0 (X11; Linux x86_64; rv:42.0) Gecko/20100101 Firefox/42.0';
+
+        return [
+            'Firefox 42, script-src self' => [$firefox42, [
+                'blocked-uri' => 'self',
+                'effective-directive' => 'script-src',
+            ]],
+            'Firefox 42, base-uri about' => [$firefox42, [
+                'blocked-uri' => 'about',
+                'effective-directive' => 'base-uri',
+            ]],
+            'Firefox 42, base-uri about:blank' => [$firefox42, [
+                'blocked-uri' => 'about:blank',
+                'effective-directive' => 'base-uri',
+            ]],
+            'Iceweasel 38, base-uri about:blank' => ['Mozilla/5.0 (X11; Linux x86_64; rv:38.0) Gecko/20100101 Firefox/38.0 Iceweasel/38.7.1', [
+                'blocked-uri' => 'about:blank',
+                'effective-directive' => 'base-uri',
+            ]],
+            'Firefox Mobile 43, base-uri about:blank' => ['Mozilla/5.0 (Android 4.1.1; Tablet; rv:43.0) Gecko/43.0 Firefox/43.0', [
+                'blocked-uri' => 'about:blank',
+                'effective-directive' => 'base-uri',
             ]],
         ];
     }

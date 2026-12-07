@@ -31,16 +31,12 @@ use Nelmio\SecurityBundle\Twig\CSPRuntime;
 use Nelmio\SecurityBundle\Twig\NelmioCSPTwigExtension;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ReferenceConfigurator;
-use UAParser\Parser;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $containerConfigurator->parameters()
         ->set('nelmio_security.nonce_generator.number_of_bytes', 16);
 
     $containerConfigurator->services()
-        ->set('nelmio_security.ua_parser.ua_php.provider', Parser::class)
-            ->factory([Parser::class, 'create'])
-
         ->set('nelmio_security.policy_manager', PolicyManager::class)
 
         ->set('nelmio_security.csp_listener', ContentSecurityPolicyListener::class)
@@ -65,9 +61,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->set('nelmio_security.csp_report.filter.noise_detector_injected_scripts', InjectedScriptsNoiseDetector::class)
 
         ->set('nelmio_security.csp_report.filter.noise_detector_browser_bugs', BrowserBugsNoiseDetector::class)
-            ->args([
-                new ReferenceConfigurator('nelmio_security.ua_parser.ua_php.provider'),
-            ])
 
         ->set('nelmio_security.csp_report.log_formatter', LogFormatter::class)
 

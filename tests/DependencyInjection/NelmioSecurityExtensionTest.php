@@ -159,9 +159,9 @@ final class NelmioSecurityExtensionTest extends TestCase
 
         $this->assertFalse($container->hasDefinition('nelmio_security.ua_parser'));
         $this->assertFalse($container->hasDefinition('nelmio_security.ua_parser.ua_php'));
+        $this->assertFalse($container->hasDefinition('nelmio_security.ua_parser.ua_php.provider'));
         $this->assertSame([], $container->getDefinition('nelmio_security.policy_manager')->getArguments());
-        // still used to filter the reports caused by old browsers
-        $this->assertTrue($container->hasDefinition('nelmio_security.ua_parser.ua_php.provider'));
+        $this->assertSame([], $container->getDefinition('nelmio_security.csp_report.filter.noise_detector_browser_bugs')->getArguments());
     }
 
     public function testLoadClickJacking(): void
