@@ -141,13 +141,32 @@ final class ExternalRedirectListener
             throw new BadRequestException('Invalid URI: A URI must not start nor end with ASCII control characters or spaces.');
         }
 
+        // Browsers do not read these targets the way parse_url() does: they skip the extra slashes
+        // of "///host" and "http:///host", and read "http:host" or "http:/host" as an authority
+        // when the scheme differs from the one of the current page.
+        if (1 === preg_match('{^https?:(?!//)}i', $target)) {
+            throw new BadRequestException('Invalid URI: The "http" and "https" schemes must be followed by "//".');
+        }
+        if (1 === preg_match('{^(?:https?:)?///}i', $target)) {
+            throw new BadRequestException('Invalid URI: The authority of a URI cannot be empty.');
+        }
+
         // handle protocol-relative URLs that parse_url() doesn't like
-        if ('//' === substr($target, 0, 2)) {
+        $isProtocolRelative = '//' === substr($target, 0, 2);
+        if ($isProtocolRelative) {
             $target = 'proto:'.$target;
         }
 
         $parsedTarget = parse_url($target);
-        if (false === $parsedTarget || !isset($parsedTarget['host'])) {
+        if (false === $parsedTarget) {
+            // parse_url() refuses some plain paths, such as "/foo:80/bar"
+            if (!$isProtocolRelative && '/' === $target[0]) {
+                return false;
+            }
+
+            throw new BadRequestException('Invalid URI: The URI cannot be parsed.');
+        }
+        if (!isset($parsedTarget['host'])) {
             return false;
         }
 
