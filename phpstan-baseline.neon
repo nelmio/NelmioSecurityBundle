@@ -30,21 +30,3 @@ parameters:
 			count: 1
 			path: src/ContentSecurityPolicy/Violation/Report.php
 
-		-
-			message: '''
-				#^Call to deprecated method getEnforcement\(\) of class Nelmio\\SecurityBundle\\EventListener\\ContentSecurityPolicyListener\:
-				Use `nelmio_security\.directive_set_builder\.enforce` instead\.$#
-			'''
-			identifier: method.deprecated
-			count: 1
-			path: tests/Listener/ContentSecurityPolicyListenerTest.php
-
-		-
-			message: '''
-				#^Call to deprecated method getReport\(\) of class Nelmio\\SecurityBundle\\EventListener\\ContentSecurityPolicyListener\:
-				Use `nelmio_security\.directive_set_builder\.report` instead\.$#
-			'''
-			identifier: method.deprecated
-			count: 1
-			path: tests/Listener/ContentSecurityPolicyListenerTest.php
-

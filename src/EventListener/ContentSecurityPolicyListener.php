@@ -15,7 +15,6 @@ namespace Nelmio\SecurityBundle\EventListener;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\LegacyDirectiveSetBuilder;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -49,14 +48,12 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     private ?DumpDataCollector $dumpDataCollector;
 
     /**
-     * @param DirectiveSetBuilderInterface|DirectiveSet $reportDirectiveSetBuilder
-     * @param DirectiveSetBuilderInterface|DirectiveSet $enforceDirectiveSetBuilder
-     * @param list<string>                              $hosts
-     * @param list<string>                              $contentTypes
+     * @param list<string> $hosts
+     * @param list<string> $contentTypes
      */
     public function __construct(
-        $reportDirectiveSetBuilder,
-        $enforceDirectiveSetBuilder,
+        DirectiveSetBuilderInterface $reportDirectiveSetBuilder,
+        DirectiveSetBuilderInterface $enforceDirectiveSetBuilder,
         NonceGeneratorInterface $nonceGenerator,
         ShaComputerInterface $shaComputer,
         bool $compatHeaders = true,
@@ -66,8 +63,8 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         ?DumpDataCollector $dumpDataCollector = null
     ) {
         parent::__construct($contentTypes);
-        $this->reportDirectiveSetBuilder = $this->ensureDirectiveSetBuilder($reportDirectiveSetBuilder);
-        $this->enforceDirectiveSetBuilder = $this->ensureDirectiveSetBuilder($enforceDirectiveSetBuilder);
+        $this->reportDirectiveSetBuilder = $reportDirectiveSetBuilder;
+        $this->enforceDirectiveSetBuilder = $enforceDirectiveSetBuilder;
         $this->compatHeaders = $compatHeaders;
         $this->hosts = $hosts;
         $this->nonceGenerator = $nonceGenerator;
@@ -129,22 +126,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         }
 
         $this->sha['style-src'][] = $this->shaComputer->computeForStyle($html);
-    }
-
-    /**
-     * @deprecated Use `nelmio_security.directive_set_builder.report` instead.
-     */
-    public function getReport(): DirectiveSet
-    {
-        return $this->reportDirectiveSetBuilder->buildDirectiveSet();
-    }
-
-    /**
-     * @deprecated Use `nelmio_security.directive_set_builder.enforce` instead.
-     */
-    public function getEnforcement(): DirectiveSet
-    {
-        return $this->enforceDirectiveSetBuilder->buildDirectiveSet();
     }
 
     public function getNonce(string $usage): string
@@ -263,32 +244,5 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         }
 
         return $headers;
-    }
-
-    /**
-     * @param DirectiveSetBuilderInterface|DirectiveSet $builderOrDirectiveSet
-     */
-    private function ensureDirectiveSetBuilder($builderOrDirectiveSet): DirectiveSetBuilderInterface
-    {
-        if ($builderOrDirectiveSet instanceof DirectiveSetBuilderInterface) {
-            return $builderOrDirectiveSet;
-        }
-
-        if ($builderOrDirectiveSet instanceof DirectiveSet) {
-            trigger_deprecation(
-                'nelmio/security-bundle',
-                '3.5',
-                \sprintf(
-                    'Passing %s directly to the %s constructor is deprecated and will be removed in 4.0. Pass a %s instead.',
-                    DirectiveSet::class,
-                    self::class,
-                    DirectiveSetBuilderInterface::class
-                )
-            );
-
-            return new LegacyDirectiveSetBuilder($builderOrDirectiveSet);
-        }
-
-        throw new \InvalidArgumentException(\sprintf('The %s constructor %s expects a or %s.', self::class, DirectiveSetBuilderInterface::class, DirectiveSet::class));
     }
 }
