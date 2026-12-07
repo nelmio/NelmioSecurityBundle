@@ -76,12 +76,6 @@ parameters:
 			path: tests/DependencyInjection/ConfigurationTest.php
 
 		-
-			message: '#^Only booleans are allowed in a ternary operator condition, \(callable\)\|null given\.$#'
-			identifier: ternary.condNotBoolean
-			count: 1
-			path: tests/DependencyInjection/NelmioSecurityExtensionTest.php
-
-		-
 			message: '''
 				#^Call to deprecated method getEnforcement\(\) of class Nelmio\\SecurityBundle\\EventListener\\ContentSecurityPolicyListener\:
 				Use `nelmio_security\.directive_set_builder\.enforce` instead\.$#

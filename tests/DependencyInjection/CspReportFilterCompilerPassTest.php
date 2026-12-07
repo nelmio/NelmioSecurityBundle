@@ -19,6 +19,7 @@ use Nelmio\SecurityBundle\DependencyInjection\Compiler\CspReportFilterCompilerPa
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 
 class CspReportFilterCompilerPassTest extends TestCase
 {
@@ -54,8 +55,11 @@ class CspReportFilterCompilerPassTest extends TestCase
         $methodCalls = $builder->getDefinition('nelmio_security.csp_report.filter')->getMethodCalls();
 
         $this->assertCount(1, $methodCalls);
-
-        $this->assertSame('addNoiseDetector', $methodCalls[0][0]);
-        $this->assertSame('nelmio_security.noise_detector', (string) $methodCalls[0][1][0]);
+        $call = $methodCalls[0];
+        $this->assertIsArray($call);
+        $this->assertSame('addNoiseDetector', $call[0]);
+        $this->assertIsArray($call[1]);
+        $this->assertInstanceOf(Reference::class, $call[1][0]);
+        $this->assertSame('nelmio_security.noise_detector', (string) $call[1][0]);
     }
 }

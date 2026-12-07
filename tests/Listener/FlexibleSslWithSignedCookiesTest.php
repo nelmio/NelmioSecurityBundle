@@ -124,8 +124,16 @@ class FlexibleSslWithSignedCookiesTest extends ListenerTestCase
 
         foreach ($listeners as $id => $listener) {
             foreach ($container->getDefinition($id)->getTag('kernel.event_listener') as $tag) {
-                if (\in_array($tag['event'], ['kernel.request', 'kernel.response'], true)) {
-                    $dispatcher->addListener($tag['event'], [$listener, $tag['method']], $tag['priority'] ?? 0);
+                $this->assertIsArray($tag);
+                $event = $tag['event'] ?? null;
+                $method = $tag['method'] ?? null;
+                $priority = $tag['priority'] ?? 0;
+                $this->assertIsString($event);
+                $this->assertIsString($method);
+                $this->assertIsInt($priority);
+
+                if (\in_array($event, ['kernel.request', 'kernel.response'], true)) {
+                    $dispatcher->addListener($event, [$listener, $method], $priority);
                 }
             }
         }
