@@ -182,8 +182,16 @@ final class NelmioSecurityExtensionTest extends TestCase
             ], $definition->getDeprecation($id));
         }
 
-        // still used to filter the reports caused by old browsers
-        $this->assertFalse($container->getDefinition('nelmio_security.ua_parser.ua_php.provider')->isDeprecated());
+        $provider = $container->getDefinition('nelmio_security.ua_parser.ua_php.provider');
+        $this->assertTrue($provider->isDeprecated());
+        $this->assertSame([
+            'package' => 'nelmio/security-bundle',
+            'version' => '3.10.0',
+            'message' => 'The "nelmio_security.ua_parser.ua_php.provider" service is deprecated and will be removed in 4.0, which no longer requires "ua-parser/uap-php".',
+        ], $provider->getDeprecation('nelmio_security.ua_parser.ua_php.provider'));
+
+        // the browser bugs noise detector no longer needs a user agent parser
+        $this->assertSame([], $container->getDefinition('nelmio_security.csp_report.filter.noise_detector_browser_bugs')->getArguments());
         $this->assertFalse($container->getDefinition('nelmio_security.policy_manager')->isDeprecated());
     }
 
