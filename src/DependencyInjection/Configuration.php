@@ -20,6 +20,49 @@ use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 
+/**
+ * Shape of the processed configuration, as the tree below builds it.
+ *
+ * @phpstan-type CspDirectivesConfig array{
+ *     level1_fallback: bool,
+ *     browser_adaptive: array{enabled: bool, parser: string},
+ *     ...
+ * }
+ * @phpstan-type NelmioSecurityConfig array{
+ *     signed_cookie?: array{names: list<string>, secret: string, hash_algo?: string, legacy_hash_algo: string|null, separator: string},
+ *     clickjacking?: array{hosts: list<string>, paths: array<string, array{header: string}>, content_types: list<string>},
+ *     external_redirects?: array{abort: bool, override: string|null, forward_as: string|null, log: bool, allow_list: list<string>},
+ *     flexible_ssl: array{enabled: bool, cookie_name: string, unsecured_logout: bool},
+ *     forced_ssl: array{enabled: bool, hsts_max_age: int|null, hsts_subdomains: bool, hsts_preload: bool, allow_list: list<string>, hosts: list<string>, redirect_status_code: int},
+ *     content_type?: array{nosniff: bool},
+ *     xss_protection?: array{enabled: bool, mode_block: bool, report_uri: string|null},
+ *     csp: array{
+ *         enabled: bool,
+ *         request_matcher: string|null,
+ *         hosts: list<string>,
+ *         content_types: list<string>,
+ *         report_endpoint: array{
+ *             log_channel: string|null,
+ *             log_formatter: string,
+ *             log_level: string,
+ *             filters: array{domains: bool, schemes: bool, browser_bugs: bool, injected_scripts: bool},
+ *             dismiss: array<string, list<string>>,
+ *         },
+ *         compat_headers: bool,
+ *         report_logger_service: string,
+ *         hash: array{algorithm: string},
+ *         report?: CspDirectivesConfig,
+ *         enforce?: CspDirectivesConfig,
+ *     },
+ *     referrer_policy: array{enabled: bool, policies: list<string>},
+ *     permissions_policy: array{enabled: bool, policies?: array<string, list<string>|string|null>},
+ *     cross_origin_isolation: array{
+ *         enabled: bool,
+ *         paths: array<string, array{coep?: string, coop?: string, corp?: string, report_only: bool, report_to: string|null}>,
+ *     },
+ *     reporting_endpoints: array<string, string>,
+ * }
+ */
 final class Configuration implements ConfigurationInterface
 {
     /**
@@ -45,13 +88,20 @@ final class Configuration implements ConfigurationInterface
         $rootNode
             ->validate()
                 ->ifTrue(static function (array $v): bool {
-                    return $v['forced_ssl']['enabled'] && $v['flexible_ssl']['enabled'];
+                    $forcedSsl = $v['forced_ssl'] ?? null;
+                    $flexibleSsl = $v['flexible_ssl'] ?? null;
+
+                    return \is_array($forcedSsl) && true === ($forcedSsl['enabled'] ?? null)
+                        && \is_array($flexibleSsl) && true === ($flexibleSsl['enabled'] ?? null);
                 })
                 ->thenInvalid('"forced_ssl" and "flexible_ssl" can not be used together')
             ->end()
             ->validate()
                 ->always(static function (array $v): array {
-                    return self::resolveReportingEndpoints($v);
+                    /** @var NelmioSecurityConfig $config validated and normalized by the tree below */
+                    $config = $v;
+
+                    return self::resolveReportingEndpoints($config);
                 })
             ->end()
             ->children()
@@ -348,8 +398,8 @@ final class Configuration implements ConfigurationInterface
                     ->validate()
                         ->always(function (array $values): array {
                             foreach ($values as $policy) {
-                                if (!\in_array($policy, $this->referrerPolicies, true)) {
-                                    throw new \InvalidArgumentException(\sprintf('Unknown referrer policy "%s". Possible referrer policies are "%s".', $policy, implode('", "', $this->referrerPolicies)));
+                                if (!\is_string($policy) || !\in_array($policy, $this->referrerPolicies, true)) {
+                                    throw new \InvalidArgumentException(\sprintf('Unknown referrer policy "%s". Possible referrer policies are "%s".', \is_scalar($policy) ? (string) $policy : \gettype($policy), implode('", "', $this->referrerPolicies)));
                                 }
                             }
 
@@ -403,7 +453,7 @@ final class Configuration implements ConfigurationInterface
                                 if (!\is_array($v)) {
                                     $v = ['header' => '' === $v ? 'DENY' : $v];
                                 }
-                                if (isset($v['header'])) {
+                                if (isset($v['header']) && \is_string($v['header'])) {
                                     $v['header'] = preg_replace_callback('{^(?:ALLOW|DENY|SAMEORIGIN|ALLOW-FROM)?}i', static function ($m) { return strtoupper($m[0]); }, $v['header']);
                                 }
 
@@ -412,8 +462,12 @@ final class Configuration implements ConfigurationInterface
                             ->end()
                         ->validate()
                             ->ifTrue(static function (array $v): bool {
-                                return isset($v['header']) && !\in_array($v['header'], ['DENY', 'SAMEORIGIN', 'ALLOW'], true)
-                                    && 0 === preg_match('{^ALLOW-FROM \S+}', $v['header']);
+                                if (!isset($v['header'])) {
+                                    return false;
+                                }
+
+                                return !\is_string($v['header'])
+                                    || (!\in_array($v['header'], ['DENY', 'SAMEORIGIN', 'ALLOW'], true) && 0 === preg_match('{^ALLOW-FROM \S+}', $v['header']));
                             })
                             ->thenInvalid('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url], got: %s')
                         ->end()
@@ -435,7 +489,7 @@ final class Configuration implements ConfigurationInterface
         $node
             ->validate()
                 ->ifTrue(static function (array $v): bool {
-                    return isset($v['abort'], $v['override']) && $v['abort'] && $v['override'];
+                    return true === ($v['abort'] ?? null) && (bool) ($v['override'] ?? null);
                 })
                 ->thenInvalid('"abort" and "override" can not be combined')
             ->end()
@@ -664,8 +718,12 @@ final class Configuration implements ConfigurationInterface
                     ->defaultNull()
                     ->validate()
                         ->ifTrue(static function ($values): bool {
-                            if (null === $values || 'default' === $values || (\is_array($values) && [] === $values)) {
+                            if (null === $values || 'default' === $values || [] === $values) {
                                 return false;
+                            }
+
+                            if (!\is_array($values)) {
+                                return true;
                             }
 
                             foreach ($values as $value) {
@@ -673,7 +731,7 @@ final class Configuration implements ConfigurationInterface
                                     return false;
                                 }
 
-                                if (0 !== preg_match('/^https?:\/\//', $value)) {
+                                if (\is_string($value) && 0 !== preg_match('/^https?:\/\//', $value)) {
                                     return false;
                                 }
                             }

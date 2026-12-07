@@ -88,7 +88,8 @@ final class FlexibleSslListener
         }
 
         $sessionId = session_id();
-        if (false === $sessionId || '' === $sessionId) {
+        $sessionName = session_name();
+        if (false === $sessionId || '' === $sessionId || false === $sessionName) {
             // no session: an empty value would make the browser delete its session cookie
             return;
         }
@@ -101,7 +102,7 @@ final class FlexibleSslListener
             $sameSite = Cookie::SAMESITE_LAX;
         }
         $response->headers->setCookie(new Cookie(
-            session_name(),
+            $sessionName,
             $sessionId,
             $params['lifetime'] > 0 ? time() + $params['lifetime'] : 0,
             $params['path'],

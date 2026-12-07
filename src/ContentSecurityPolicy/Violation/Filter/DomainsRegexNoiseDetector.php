@@ -18,32 +18,32 @@ use Symfony\Component\HttpFoundation\Request;
 
 final class DomainsRegexNoiseDetector implements NoiseDetectorInterface
 {
+    // matched against the host only: the rest of the URI is chosen by whoever caused the violation
+    private const PATTERNS = [
+        '/\.pinterest\.com$/',
+        '/\.prestadb\.net$/',
+        '/\.akamaihd\.net$/',
+        '/\.cmptch\.com$/',
+        '/\.dnsqa\.me$/',
+        '/\.grammarly\.io$/',
+        '/\.hwcdn\.net$/',
+        '/\.tlscdn\.com$/',
+        '/\.visadd\.com$/',
+        '/\.youdao\.com$/',
+        '/^\*\.capgemini\.com$/',
+        '/\.dnsqa2016\.com$/',
+        '/\.jollywallet\.com$/',
+        '/\.dnsqa365\.[a-z0-9-]+$/',
+        '/\.dnsqa\.[a-z0-9-]+$/',
+        '/^\d+\.media\.tumblr\.com$/',
+        '/^www\.alldebrid\.fr$/',
+        '/\.blogspot\.com$/',
+        '/^bit\.ly$/',
+        '/^browser\.gwdang\.com$/',
+    ];
+
     public function match(Report $report, Request $request): bool
     {
-        // matched against the host only: the rest of the URI is chosen by whoever caused the violation
-        static $patterns = [
-            '/\.pinterest\.com$/',
-            '/\.prestadb\.net$/',
-            '/\.akamaihd\.net$/',
-            '/\.cmptch\.com$/',
-            '/\.dnsqa\.me$/',
-            '/\.grammarly\.io$/',
-            '/\.hwcdn\.net$/',
-            '/\.tlscdn\.com$/',
-            '/\.visadd\.com$/',
-            '/\.youdao\.com$/',
-            '/^\*\.capgemini\.com$/',
-            '/\.dnsqa2016\.com$/',
-            '/\.jollywallet\.com$/',
-            '/\.dnsqa365\.[a-z0-9-]+$/',
-            '/\.dnsqa\.[a-z0-9-]+$/',
-            '/^\d+\.media\.tumblr\.com$/',
-            '/^www\.alldebrid\.fr$/',
-            '/\.blogspot\.com$/',
-            '/^bit\.ly$/',
-            '/^browser\.gwdang\.com$/',
-        ];
-
         if (null === $uri = $report->getUri()) {
             return false;
         }
@@ -54,7 +54,7 @@ final class DomainsRegexNoiseDetector implements NoiseDetectorInterface
             return false;
         }
 
-        foreach ($patterns as $pattern) {
+        foreach (self::PATTERNS as $pattern) {
             if (1 === preg_match($pattern, $parts['host'])) {
                 return true;
             }
