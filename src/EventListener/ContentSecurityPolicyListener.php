@@ -78,7 +78,20 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             return;
         }
 
+        // the previous request may have ended without a response reaching this listener
+        $this->reset();
         $this->sha = [];
+    }
+
+    /**
+     * Forgets the nonces and signatures collected so far.
+     */
+    public function reset(): void
+    {
+        $this->_nonce = null;
+        $this->styleNonce = null;
+        $this->scriptNonce = null;
+        $this->sha = null;
     }
 
     public function addSha(string $directive, string $sha): void
@@ -155,10 +168,7 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         $response = $e->getResponse();
 
         if ($response->isRedirection()) {
-            $this->_nonce = null;
-            $this->styleNonce = null;
-            $this->scriptNonce = null;
-            $this->sha = null;
+            $this->reset();
 
             return;
         }
@@ -186,10 +196,7 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             }
         }
 
-        $this->_nonce = null;
-        $this->styleNonce = null;
-        $this->scriptNonce = null;
-        $this->sha = null;
+        $this->reset();
     }
 
     public static function getSubscribedEvents(): array
