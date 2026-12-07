@@ -46,12 +46,6 @@ parameters:
 			path: src/Resources/config/xss_protection.php
 
 		-
-			message: '#^Method Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\PsrCacheUAFamilyParser\:\:getUaFamily\(\) should return string but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/UserAgent/UAFamilyParser/PsrCacheUAFamilyParser.php
-
-		-
 			message: '#^Cannot access offset ''report\-uri'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 3

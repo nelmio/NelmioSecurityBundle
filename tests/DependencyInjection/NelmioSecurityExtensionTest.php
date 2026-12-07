@@ -117,6 +117,24 @@ final class NelmioSecurityExtensionTest extends TestCase
         );
     }
 
+    public function testTheUserAgentParserServicesAreGone(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        $this->assertFalse($container->hasDefinition('nelmio_security.ua_parser'));
+        $this->assertFalse($container->hasDefinition('nelmio_security.ua_parser.ua_php'));
+        $this->assertSame([], $container->getDefinition('nelmio_security.policy_manager')->getArguments());
+        // still used to filter the reports caused by old browsers
+        $this->assertTrue($container->hasDefinition('nelmio_security.ua_parser.ua_php.provider'));
+    }
+
     public function testLoadClickJacking(): void
     {
         $container = new ContainerBuilder();

@@ -475,62 +475,6 @@ sources are ignored by browsers supporting Level 3.
 
     <script nonce="{{ csp_nonce('script') }}" src="{{ asset('app.js') }}"></script>
 
-Using browser adaptive directives (DEPRECATED)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. caution::
-
-    The ``browser_adaptive`` option is deprecated since 3.10 and will be removed in 4.0.
-    Browsers ignore the directives they do not support, so the full policy can be sent to
-    all of them. Remove the option from your configuration, whatever its value.
-
-The NelmioSecurityBundle can be configured to only send directives that can be
-understood by the browser. This reduces noise provided via the report URI.
-This is a direct port of what has been done in `Twitter SecureHeaders library`_.
-
-Only directives that the browser never enforced are left out. Safari, the clients that are not recognized and the
-requests without a ``User-Agent`` header receive the whole policy: browsers ignore the directives they do not know,
-while leaving one out weakens the policy.
-
-Use the ``enabled`` key to enable it:
-
-.. code-block:: yaml
-
-    # config/packages/nelmio_security.yaml
-    nelmio_security:
-        csp:
-            enforce:
-                browser_adaptive:
-                    enabled: true
-
-.. caution::
-
-    This will parse the user agent and can consume some CPU usage. You can
-    specify a cached parser to avoid consuming too much CPU:
-
-    .. code-block:: yaml
-
-        # config/packages/nelmio_security.yaml
-        nelmio_security:
-            csp:
-                enforce:
-                    browser_adaptive:
-                        enabled: true
-                        parser: my_own_parser
-
-And declare service ``my_own_parser`` based on one of the cached parser
-NelmioSecurityBundle provides or your own one. For instance, using the ``PsrCacheUAFamilyParser``:
-
-.. code-block:: xml
-
-    <service id="my_own_parser" class="Nelmio\SecurityBundle\UserAgent\UAFamilyParser\PsrCacheUAFamilyParser">
-      <argument type="service" id="app.my_cache.pool"/>
-      <argument type="service" id="nelmio_security.ua_parser.ua_php"/>
-      <argument>604800</argument>
-    </service>
-
-Have a look in the ``Nelmio\SecurityBundle\UserAgent\UAFamilyParser`` for these parsers.
-
 Message digest for inline script handling
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1532,7 +1476,6 @@ and can be used independently or together.
 .. _`Trusted Types`: https://www.w3.org/TR/trusted-types/
 .. _`strict CSP`: https://web.dev/articles/strict-csp
 .. _`JSON payload`: https://developer.mozilla.org/en-US/docs/Security/CSP/Using_CSP_violation_reports#Sample_violation_report
-.. _`Twitter SecureHeaders library`: https://github.com/twitter/secureheaders
 .. _`not well supported`: https://developer.mozilla.org/en-US/docs/Web/HTTP/X-Frame-Options
 .. _`HTTP Strict Transport Security (HSTS)`: http://tools.ietf.org/html/draft-hodges-strict-transport-sec-02
 .. _`required by Chrome`: https://hstspreload.org/

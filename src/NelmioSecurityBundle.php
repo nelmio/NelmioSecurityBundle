@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle;
 
 use Nelmio\SecurityBundle\DependencyInjection\Compiler\CspReportFilterCompilerPass;
-use Nelmio\SecurityBundle\DependencyInjection\Compiler\UAParserCompilerPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
@@ -24,7 +23,6 @@ final class NelmioSecurityBundle extends Bundle
     {
         parent::build($container);
 
-        $container->addCompilerPass(new UAParserCompilerPass());
         $container->addCompilerPass(new CspReportFilterCompilerPass());
     }
 }

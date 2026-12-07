@@ -15,11 +15,8 @@ namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
-use Nelmio\SecurityBundle\UserAgent\UAFamilyParser\UAFamilyParser;
-use Nelmio\SecurityBundle\UserAgent\UserAgentParser;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
-use UAParser\Parser;
 
 class PolicyManagerTest extends TestCase
 {
@@ -52,46 +49,27 @@ class PolicyManagerTest extends TestCase
         .'plugin-types application/pdf; block-all-mixed-content; upgrade-insecure-requests; report-uri /csp/report; report-to csp-endpoint';
 
     /**
-     * Directives that current browsers enforce must reach them when the policy adapts to the browser.
+     * Browsers ignore the directives they do not support: all of them get the whole policy.
      *
-     * @dataProvider provideBrowsersGettingTheWholePolicy
-     */
-    public function testBrowserGetsTheWholePolicy(?string $userAgent): void
-    {
-        $this->assertSame(self::FULL_POLICY, $this->buildPolicy($this->createAdaptivePolicyManager(), $userAgent));
-    }
-
-    public static function provideBrowsersGettingTheWholePolicy(): array
-    {
-        return [
-            'Safari' => [self::UA_SAFARI],
-            'Mobile Safari' => [self::UA_MOBILE_SAFARI],
-            'no User-Agent header' => [null],
-            'Chrome' => [self::UA_CHROME],
-            'Opera' => [self::UA_OPERA],
-            'Edge' => [self::UA_EDGE],
-            'unknown client' => [self::UA_UNKNOWN],
-        ];
-    }
-
-    public function testFirefoxOnlyLosesObsoleteDirectives(): void
-    {
-        $expected = str_replace(['plugin-types application/pdf; ', 'block-all-mixed-content; '], '', self::FULL_POLICY);
-
-        $this->assertSame($expected, $this->buildPolicy($this->createAdaptivePolicyManager(), self::UA_FIREFOX));
-    }
-
-    /**
      * @dataProvider provideUserAgents
      */
-    public function testWholePolicyIsSentWhenNotAdaptive(?string $userAgent): void
+    public function testEveryClientGetsTheWholePolicy(?string $userAgent): void
     {
         $this->assertSame(self::FULL_POLICY, $this->buildPolicy(new PolicyManager(), $userAgent));
     }
 
     public static function provideUserAgents(): array
     {
-        return [[self::UA_SAFARI], [self::UA_FIREFOX], [self::UA_CHROME], [self::UA_UNKNOWN], [null]];
+        return [
+            'Safari' => [self::UA_SAFARI],
+            'Mobile Safari' => [self::UA_MOBILE_SAFARI],
+            'Firefox' => [self::UA_FIREFOX],
+            'Chrome' => [self::UA_CHROME],
+            'Opera' => [self::UA_OPERA],
+            'Edge' => [self::UA_EDGE],
+            'unknown client' => [self::UA_UNKNOWN],
+            'no User-Agent header' => [null],
+        ];
     }
 
     private function buildPolicy(PolicyManager $policyManager, ?string $userAgent): string
@@ -107,10 +85,5 @@ class PolicyManagerTest extends TestCase
         }
 
         return $directiveSet->buildHeaderValue($request);
-    }
-
-    private function createAdaptivePolicyManager(): PolicyManager
-    {
-        return new PolicyManager(new UserAgentParser(new UAFamilyParser(Parser::create())));
     }
 }
