@@ -34,12 +34,12 @@ final class ProfilerAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return \sprintf('%s/nelmio-security-bundle/var/profiler/cache', sys_get_temp_dir());
+        return \sprintf('%sprofiler/cache', self::getVarDir());
     }
 
     public function getLogDir(): string
     {
-        return \sprintf('%s/nelmio-security-bundle/var/profiler/log', sys_get_temp_dir());
+        return \sprintf('%sprofiler/log', self::getVarDir());
     }
 
     /**

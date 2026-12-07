@@ -92,7 +92,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $response = $this->callListener($listener, '/', true);
 
         $this->assertFalse($response->headers->has('Content-Security-Policy'));
-        $this->assertFalse($response->headers->has('X-Content-Security-Policy'));
     }
 
     public function testKeepsThePolicyWhenNothingWasDumped(): void
@@ -405,15 +404,39 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
     public function testWithContentTypeRestriction(): void
     {
-        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"], false, true, ['text/html']);
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"], false, ['text/html']);
         $response = $this->callListener($listener, '/', true, 'application/json');
 
         $this->assertNull($response->headers->get('Content-Security-Policy'));
     }
 
+    public function testWithContentTypeRestrictionMatchingTheResponse(): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"], false, ['text/html']);
+        $response = $this->callListener($listener, '/', true, 'text/html; charset=UTF-8');
+
+        $this->assertSame("default-src default.example.org 'self'", $response->headers->get('Content-Security-Policy'));
+    }
+
+    public function testWithHostRestriction(): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"], false, [], ['example.org']);
+        $response = $this->callListener($listener, 'https://other.example.org/', true);
+
+        $this->assertNull($response->headers->get('Content-Security-Policy'));
+    }
+
+    public function testWithHostRestrictionMatchingTheRequest(): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"], false, [], ['example.org']);
+        $response = $this->callListener($listener, 'https://example.org/', true);
+
+        $this->assertSame("default-src default.example.org 'self'", $response->headers->get('Content-Security-Policy'));
+    }
+
     public function testWithRedirection(): void
     {
-        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"], false, true, ['text/html']);
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"], false, ['text/html']);
         $response = new RedirectResponse('/redirect');
         $event = $this->createResponseEventWithKernel(
             $this->kernel,
@@ -620,27 +643,30 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         );
     }
 
-    public function testVendorPrefixes(): void
+    /**
+     * Only Internet Explorer 10 and 11, and Firefox before version 23, read the X-Content-Security-Policy
+     * header: 4.0 no longer sends it.
+     */
+    #[DataProvider('provideReportOnly')]
+    public function testNoVendorPrefixedHeader(bool $reportOnly): void
     {
-        $spec = 'example.org';
-        $listener = $this->buildSimpleListener([
-            'default-src' => $spec,
-            'script-src' => $spec,
-            'object-src' => $spec,
-            'style-src' => $spec,
-            'img-src' => $spec,
-            'media-src' => $spec,
-            'frame-src' => $spec,
-            'font-src' => $spec,
-            'connect-src' => $spec,
-        ]);
+        $listener = $this->buildSimpleListener(['default-src' => 'example.org'], $reportOnly);
         $response = $this->callListener($listener, '/', true);
 
-        $this->assertSame(
-            $response->headers->get('Content-Security-Policy'),
-            $response->headers->get('X-Content-Security-Policy'),
-            'Response should contain non-standard X-Content-Security-Policy header'
-        );
+        $this->assertSame('default-src example.org', $response->headers->get($reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy'));
+        $this->assertFalse($response->headers->has('X-Content-Security-Policy'));
+        $this->assertFalse($response->headers->has('X-Content-Security-Policy-Report-Only'));
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function provideReportOnly(): array
+    {
+        return [
+            'enforced' => [false],
+            'report only' => [true],
+        ];
     }
 
     public function testReportOnly(): void
@@ -661,26 +687,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
         $this->assertNull($response->headers->get('Content-Security-Policy'));
         $this->assertNotNull($response->headers->get('Content-Security-Policy-Report-Only'));
-    }
-
-    public function testNoCompatHeaders(): void
-    {
-        $spec = 'example.org';
-        $listener = $this->buildSimpleListener([
-            'default-src' => $spec,
-            'script-src' => $spec,
-            'object-src' => $spec,
-            'style-src' => $spec,
-            'img-src' => $spec,
-            'media-src' => $spec,
-            'frame-src' => $spec,
-            'font-src' => $spec,
-            'connect-src' => $spec,
-        ], false, false);
-        $response = $this->callListener($listener, '/', true);
-
-        $this->assertNull($response->headers->get('X-Content-Security-Policy'));
-        $this->assertNotNull($response->headers->get('Content-Security-Policy'));
     }
 
     public function testDirectiveSetUnset(): void
@@ -965,7 +971,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             $this->createDirectiveSetBuilderMock($directiveSet),
             $nonceGenerator ?? $this->nonceGenerator,
             $this->shaComputer,
-            false,
             [],
             [],
             null,
@@ -995,8 +1000,9 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     /**
      * @param array<string, string|true> $directives
      * @param list<string>               $contentTypes
+     * @param list<string>               $hosts
      */
-    private function buildSimpleListener(array $directives, bool $reportOnly = false, bool $compatHeaders = true, array $contentTypes = []): ContentSecurityPolicyListener
+    private function buildSimpleListener(array $directives, bool $reportOnly = false, array $contentTypes = [], array $hosts = []): ContentSecurityPolicyListener
     {
         $directiveSet = new DirectiveSet(new PolicyManager());
         $directiveSet->setDirectives($directives);
@@ -1005,10 +1011,10 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $dummyBuilder = $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager()));
 
         if ($reportOnly) {
-            return new ContentSecurityPolicyListener($builder, $dummyBuilder, $this->nonceGenerator, $this->shaComputer, $compatHeaders, $contentTypes);
+            return new ContentSecurityPolicyListener($builder, $dummyBuilder, $this->nonceGenerator, $this->shaComputer, $hosts, $contentTypes);
         }
 
-        return new ContentSecurityPolicyListener($dummyBuilder, $builder, $this->nonceGenerator, $this->shaComputer, $compatHeaders, $contentTypes);
+        return new ContentSecurityPolicyListener($dummyBuilder, $builder, $this->nonceGenerator, $this->shaComputer, $hosts, $contentTypes);
     }
 
     private function buildListenerWithDumpDataCollector(int $dumpsCount): ContentSecurityPolicyListener
@@ -1026,7 +1032,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             $this->createDirectiveSetBuilderMock($directiveSet),
             $this->nonceGenerator,
             $this->shaComputer,
-            true,
             [],
             [],
             null,

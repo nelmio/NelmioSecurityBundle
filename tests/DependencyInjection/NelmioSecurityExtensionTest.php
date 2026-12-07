@@ -96,6 +96,39 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertSame([], $deprecations);
     }
 
+    /**
+     * `hash_algo: ~` is how a configuration spells "use the default": it gave sha256 up to 3.9.0.
+     */
+    public function testSignedCookieHashAlgorithmSetToNullFallsBackToSha256(): void
+    {
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $container = new ContainerBuilder();
+            $this->extension->load([
+                [
+                    'signed_cookie' => [
+                        'hash_algo' => null,
+                    ],
+                ],
+            ], $container);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.hash_algo', 'sha256');
+        $this->assertSame([], $deprecations);
+    }
+
     public function testTheCspListenerIsResetBetweenRequests(): void
     {
         $container = new ContainerBuilder();
@@ -126,8 +159,8 @@ final class NelmioSecurityExtensionTest extends TestCase
         ], $container);
 
         $definition = $container->getDefinition('nelmio_security.csp_listener');
-        $this->assertSame('X-CSP-Script-Nonce', $definition->getArgument(9));
-        $this->assertSame('X-CSP-Style-Nonce', $definition->getArgument(10));
+        $this->assertSame('X-CSP-Script-Nonce', $definition->getArgument(8));
+        $this->assertSame('X-CSP-Style-Nonce', $definition->getArgument(9));
     }
 
     public function testTheCspListenerReadsNoNonceFromTheRequestByDefault(): void
@@ -142,8 +175,8 @@ final class NelmioSecurityExtensionTest extends TestCase
         ], $container);
 
         $definition = $container->getDefinition('nelmio_security.csp_listener');
+        $this->assertNull($definition->getArgument(8));
         $this->assertNull($definition->getArgument(9));
-        $this->assertNull($definition->getArgument(10));
     }
 
     public function testTheUserAgentParserServicesAreGone(): void

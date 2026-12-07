@@ -33,7 +33,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
 
     private DirectiveSetBuilderInterface $reportDirectiveSetBuilder;
     private DirectiveSetBuilderInterface $enforceDirectiveSetBuilder;
-    private bool $compatHeaders;
 
     /**
      * @var list<string>
@@ -70,7 +69,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         DirectiveSetBuilderInterface $enforceDirectiveSetBuilder,
         NonceGeneratorInterface $nonceGenerator,
         ShaComputerInterface $shaComputer,
-        bool $compatHeaders = true,
         array $hosts = [],
         array $contentTypes = [],
         ?RequestMatcherInterface $requestMatcher = null,
@@ -85,7 +83,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         parent::__construct($contentTypes);
         $this->reportDirectiveSetBuilder = $reportDirectiveSetBuilder;
         $this->enforceDirectiveSetBuilder = $enforceDirectiveSetBuilder;
-        $this->compatHeaders = $compatHeaders;
         $this->hosts = $hosts;
         $this->nonceGenerator = $nonceGenerator;
         $this->shaComputer = $shaComputer;
@@ -212,10 +209,10 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             }
 
             if (!$response->headers->has('Content-Security-Policy-Report-Only')) {
-                $response->headers->add($this->buildHeaders($request, $this->reportDirectiveSetBuilder->buildDirectiveSet(), true, $this->compatHeaders, $signatures));
+                $response->headers->add($this->buildHeaders($request, $this->reportDirectiveSetBuilder->buildDirectiveSet(), true, $signatures));
             }
             if (!$response->headers->has('Content-Security-Policy')) {
-                $response->headers->add($this->buildHeaders($request, $this->enforceDirectiveSetBuilder->buildDirectiveSet(), false, $this->compatHeaders, $signatures));
+                $response->headers->add($this->buildHeaders($request, $this->enforceDirectiveSetBuilder->buildDirectiveSet(), false, $signatures));
             }
         }
 
@@ -265,7 +262,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         Request $request,
         DirectiveSet $directiveSet,
         bool $reportOnly,
-        bool $compatHeaders,
         ?array $signatures = null
     ): array {
         // $signatures might be null if no KernelEvents::REQUEST has been triggered.
@@ -276,18 +272,8 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             return [];
         }
 
-        $hn = static function (string $name) use ($reportOnly): string {
-            return $name.($reportOnly ? '-Report-Only' : '');
-        };
-
-        $headers = [
-            $hn('Content-Security-Policy') => $headerValue,
+        return [
+            'Content-Security-Policy'.($reportOnly ? '-Report-Only' : '') => $headerValue,
         ];
-
-        if ($compatHeaders) {
-            $headers[$hn('X-Content-Security-Policy')] = $headerValue;
-        }
-
-        return $headers;
     }
 }

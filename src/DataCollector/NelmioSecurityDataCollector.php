@@ -74,8 +74,6 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
      * Headers listed only when the response carries them.
      */
     private const OPTIONAL_HEADERS = [
-        'X-Content-Security-Policy' => 'csp',
-        'X-Content-Security-Policy-Report-Only' => 'csp',
         'Cross-Origin-Opener-Policy-Report-Only' => 'cross_origin_isolation',
         'Cross-Origin-Embedder-Policy-Report-Only' => 'cross_origin_isolation',
     ];

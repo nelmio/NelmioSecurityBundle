@@ -340,6 +340,29 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    /**
+     * The option was deprecated in 3.10 and removed in 4.0, which no longer sends the X-Content-Security-Policy header.
+     */
+    #[DataProvider('provideCompatHeadersConfig')]
+    public function testCompatHeadersIsRejected(string $config): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('Unrecognized option "compat_headers" under "nelmio_security.csp"');
+
+        $this->processYamlConfiguration($config);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideCompatHeadersConfig(): array
+    {
+        return [
+            'enabled' => ["csp:\n  compat_headers: true\n"],
+            'disabled' => ["csp:\n  compat_headers: false\n"],
+        ];
+    }
+
     public function testCspNonceRequestHeadersDefaultToNone(): void
     {
         $config = $this->processYamlConfiguration("csp: ~\n");
@@ -360,6 +383,29 @@ class ConfigurationTest extends TestCase
 
         $this->assertIsArray($config['csp']);
         $this->assertSame(['request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']], $config['csp']['nonce']);
+    }
+
+    /**
+     * The option was deprecated in 3.10 and removed in 4.0, which always gives scripts and styles distinct nonces.
+     */
+    #[DataProvider('provideSharedNonceConfig')]
+    public function testSharedNonceIsRejected(string $config): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('Unrecognized option "shared" under "nelmio_security.csp.nonce"');
+
+        $this->processYamlConfiguration($config);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideSharedNonceConfig(): array
+    {
+        return [
+            'shared' => ["csp:\n  nonce:\n    shared: true\n"],
+            'distinct' => ["csp:\n  nonce:\n    shared: false\n"],
+        ];
     }
 
     #[DataProvider('provideSameHeaderNames')]
@@ -660,7 +706,7 @@ class ConfigurationTest extends TestCase
             "    microphone: []\n".
             "    geolocation: ['*']\n".
             "    encrypted_media: ['self', 'https://trusted-cdn.com']\n".
-            "    interest_cohort: []\n"
+            "    usb: []\n"
         );
 
         $this->assertIsArray($config['permissions_policy']);
@@ -668,13 +714,36 @@ class ConfigurationTest extends TestCase
         $this->assertTrue($config['permissions_policy']['enabled']);
         $this->assertIsArray($config['permissions_policy']['policies']);
 
-        /** @var array{camera: string[], microphone: string[], geolocation: string[], encrypted_media: string[], interest_cohort: string[]} $policies */
+        /** @var array{camera: string[], microphone: string[], geolocation: string[], encrypted_media: string[], usb: string[]} $policies */
         $policies = $config['permissions_policy']['policies'];
         $this->assertSame(['self'], $policies['camera']);
         $this->assertSame([], $policies['microphone']);
         $this->assertSame(['*'], $policies['geolocation']);
         $this->assertSame(['self', 'https://trusted-cdn.com'], $policies['encrypted_media']);
-        $this->assertSame([], $policies['interest_cohort']);
+        $this->assertSame([], $policies['usb']);
+    }
+
+    /**
+     * The directive was deprecated in 3.10 and removed in 4.0: it controlled FLoC, an experiment Chrome ended in 2021.
+     */
+    #[DataProvider('provideInterestCohortConfig')]
+    public function testInterestCohortIsRejected(string $config): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('Unrecognized option "interest_cohort" under "nelmio_security.permissions_policy.policies"');
+
+        $this->processYamlConfiguration($config);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideInterestCohortConfig(): array
+    {
+        return [
+            'disabled' => ["permissions_policy:\n  policies:\n    interest_cohort: []\n"],
+            'default allowlist' => ["permissions_policy:\n  policies:\n    interest_cohort: default\n"],
+        ];
     }
 
     public function testPermissionsPolicyWithEmptyPolicies(): void

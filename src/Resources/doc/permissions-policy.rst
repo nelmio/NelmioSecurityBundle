@@ -25,8 +25,8 @@ The directives below cover the riskiest features:
 * Payment requests and credential prompts shown by a frame on behalf of your site: ``payment``,
   ``publickey_credentials_create``, ``publickey_credentials_get``, ``identity_credentials_get``,
   ``otp_credentials``.
-* Cross-site tracking and advertising: ``browsing_topics``, ``interest_cohort``,
-  ``attribution_reporting``, ``storage_access``.
+* Cross-site tracking and advertising: ``browsing_topics``, ``attribution_reporting``,
+  ``storage_access``.
 * Fake browser interfaces, drawn in full screen or in windows the page places, used for phishing:
   ``fullscreen``, ``window_management``, ``picture_in_picture``.
 * Knowing when the user is away from their computer: ``idle_detection``.
@@ -92,9 +92,6 @@ Common permissions policies:
                 gyroscope: []
                 magnetometer: []
 
-                # Privacy features
-                interest_cohort: []           # Disable FLoC tracking
-
                 # Payment and authentication
                 payment: ['self']
                 publickey_credentials_get: ['self']
@@ -130,7 +127,6 @@ gyroscope                      self
 hid                            self
 identity_credentials_get       self
 idle_detection                 self
-interest_cohort                none
 language_detector              self
 local_fonts                    self
 magnetometer                   self

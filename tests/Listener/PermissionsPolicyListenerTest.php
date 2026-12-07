@@ -43,7 +43,7 @@ final class PermissionsPolicyListenerTest extends ListenerTestCase
         yield ['camera=(), microphone=(self)', new PermissionsPolicyListener(['camera' => [], 'microphone' => ['self']])];
         yield ['camera=(self), microphone=(*), geolocation=()', new PermissionsPolicyListener(['camera' => ['self'], 'microphone' => ['*'], 'geolocation' => []])];
         yield ['encrypted-media=(self "https://cdn.example.com")', new PermissionsPolicyListener(['encrypted_media' => ['self', 'https://cdn.example.com']])];
-        yield ['interest-cohort=()', new PermissionsPolicyListener(['interest_cohort' => []])];
+        yield ['screen-wake-lock=()', new PermissionsPolicyListener(['screen_wake_lock' => []])];
     }
 
     public function testSubRequest(): void

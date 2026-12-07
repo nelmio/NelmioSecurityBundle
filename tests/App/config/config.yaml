@@ -100,5 +100,5 @@ nelmio_security:
       geolocation: ['*']
       # Allow fullscreen from self and specific domain
       fullscreen: ['self', 'https://trusted-domain.com']
-      # Block interest-cohort (FLoC)
-      interest_cohort: []
+      # Block USB access completely
+      usb: []

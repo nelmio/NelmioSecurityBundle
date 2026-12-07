@@ -12,20 +12,25 @@ announce.
 Changes in behavior
 -------------------
 
-* Scripts and styles get two distinct nonces: ``csp_nonce('script')`` is only accepted on scripts, and
-  ``csp_nonce('style')`` only on styles. They used to share a single value. A ``<style>`` or ``<link>``
-  element carrying the script nonce is now blocked, and so is a style injected by a library that was given
-  the script nonce for both: give each element, and each library, the nonce of its kind. See
-  :doc:`/csp-inline-scripts`. Turbo is such a library: give its ``<meta name="csp-nonce">`` the style
-  nonce, as the page explains.
 * When the DebugBundle is installed, a response carrying the output of ``dump()`` is sent without a
   Content Security Policy, so that the dump can be displayed. This only happens in your development
   environment.
 * The report endpoint drops the violations triggered by Chrome extensions: they no longer show up in
   your logs.
-* Leaving ``signed_cookie.hash_algo`` out no longer triggers a deprecation. The deprecation, added in
-  3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays the
-  default, and the cookies signed so far stay valid.
+* The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
+  drops the false positives of Firefox 48 and older, released in 2016. The other browser bugs it knows
+  are still dropped.
+* Leaving ``signed_cookie.hash_algo`` out no longer triggers a deprecation, as in 3.9.1. The deprecation,
+  added in 3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays
+  the default, and the cookies signed so far stay valid.
+* ``frame-src`` is left out of the header when it equals ``child-src``, and ``worker-src`` when it equals
+  ``child-src``, or ``script-src`` when ``child-src`` is not set. Browsers fall back to these directives,
+  so the policy they apply does not change, but a test comparing the header with a string sees it change.
+* The ``'inline-speculation-rules'`` and ``'allow-duplicates'`` keywords are quoted automatically, like
+  the other keywords. Written without quotes, they used to be sent as host names, which matched nothing.
+* The report endpoint accepts the batches of reports of the Reporting API (``application/reports+json``),
+  which it used to refuse with a 400 response. If a ``report-to`` directive of yours already named it,
+  these violations now go through the filters, are dispatched and logged. See :doc:`/csp-reporting`.
 
 New features
 ------------
@@ -40,8 +45,11 @@ New features
   endpoint accepts the batches of reports of the Reporting API. See :doc:`/csp-reporting`.
 * The ``nelmio:security:check`` command reviews the configuration against a baseline of security headers.
   See :doc:`/security-check`.
+* The ``csp.nonce.shared`` option, set to ``false``, gives scripts and styles distinct nonces. See
+  :doc:`/csp-inline-scripts`.
 * The ``csp.nonce.request_headers`` option lets a response reuse the nonces the page sends back, so that
-  the pages Turbo inserts into the current document match its policy. See :doc:`/csp-inline-scripts`.
+  the pages Turbo inserts into the current document match its policy. It needs distinct nonces
+  (``csp.nonce.shared: false``). See :doc:`/csp-inline-scripts`.
 * ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` can be
   autowired: the service definition that passed ``@nelmio_security.csp_listener`` to your services is no
   longer needed.
@@ -57,6 +65,13 @@ way both work: the deprecations are listed in the profiler, in the logs, and by 
 Content Security Policy
 ~~~~~~~~~~~~~~~~~~~~~~~
 
+* Scripts and styles sharing a single nonce is deprecated: 4.0 gives them distinct nonces, and accepts
+  ``csp_nonce('script')`` on scripts and ``csp_nonce('style')`` on styles only. A response that asks for
+  both nonces triggers the deprecation. Check that each element, and each library you give a nonce, gets
+  the nonce of its kind: in 4.0 a ``<style>`` or ``<link>`` element carrying the script nonce is blocked,
+  and so is a style injected by a library that was given the script nonce. Turbo is such a library: give
+  its ``<meta name="csp-nonce">`` the style nonce. Then set ``csp.nonce.shared`` to ``false``, and remove
+  the option when you upgrade to 4.0. See :doc:`/csp-inline-scripts`.
 * The ``browser_adaptive`` option of ``csp.enforce`` and ``csp.report`` is deprecated. Remove it from your
   configuration, whatever its value: browsers ignore the directives they do not support, so every browser
   can get the whole policy.
@@ -65,6 +80,10 @@ Content Security Policy
   ``UAFamilyParser``, ``UAFamilyParserInterface`` and ``PsrCacheUAFamilyParser``), the
   ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the argument of the
   ``PolicyManager`` constructor. Remove the parser you declared for ``browser_adaptive.parser``.
+* Passing a user agent parser to ``BrowserBugsNoiseDetector`` is deprecated, and so is the
+  ``nelmio_security.ua_parser.ua_php.provider`` service: they only served to recognize the reports of
+  Firefox 48 and older. 4.0 no longer requires ``ua-parser/uap-php``: if your application uses it,
+  require it in its ``composer.json``.
 * The ``plugin-types`` and ``prefetch-src`` directives are deprecated: they left the specification.
   Remove them, and restrict plugins with ``object-src``.
 * The ``block-all-mixed-content`` directive is deprecated: browsers now block or upgrade mixed content on
@@ -72,6 +91,18 @@ Content Security Policy
 * The ``'unsafe-allow-redirects'`` keyword is deprecated, and will not be quoted anymore in 4.0: it
   belonged to the ``navigate-to`` directive, which left the specification. Remove it from your source
   lists.
+* The ``compat_headers`` option is deprecated: 4.0 no longer sends the ``X-Content-Security-Policy``
+  header, which only Internet Explorer 10 and 11, and Firefox before version 23, read. Remove the option
+  from your configuration, whatever its value: until 4.0 the header is sent, and current browsers ignore
+  it. The ``$compatHeaders`` argument of the ``ContentSecurityPolicyListener`` constructor is removed in
+  4.0 as well: if you build the listener yourself, the arguments that follow it move up one position.
+
+Permissions Policy
+~~~~~~~~~~~~~~~~~~
+
+* The ``interest_cohort`` directive is deprecated: it controlled FLoC, an experiment Chrome ended in
+  2021, and browsers now report it as an unrecognized feature. Remove it from your configuration,
+  whatever its value.
 
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -47,7 +47,6 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  *             filters: array{domains: bool, schemes: bool, browser_bugs: bool, injected_scripts: bool},
  *             dismiss: array<string, list<string>>,
  *         },
- *         compat_headers: bool,
  *         report_logger_service: string,
  *         hash: array{algorithm: string},
  *         nonce: array{request_headers: array{script: string|null, style: string|null}},
@@ -194,9 +193,6 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                     ->end()
                 ->end()
-                // leaving this enabled can cause issues with older iOS (5.x) versions
-                // and possibly other early CSP implementations
-                ->booleanNode('compat_headers')->defaultValue(true)->end()
                 ->scalarNode('report_logger_service')->defaultValue('logger')->end()
                 ->arrayNode('hash')
                     ->addDefaultsIfNotSet()
@@ -437,7 +433,7 @@ final class Configuration implements ConfigurationInterface
                     ->defaultValue(['*'])
                 ->end()
                 ->scalarNode('secret')->defaultValue('%kernel.secret%')->end()
-                ->scalarNode('hash_algo')->defaultValue('sha256')->end()
+                ->scalarNode('hash_algo')->defaultValue('sha256')->treatNullLike('sha256')->end()
                 ->scalarNode('legacy_hash_algo')
                     ->defaultNull()
                     ->info('Fallback algorithm to allow for frictionless hash algorithm upgrades. Use with caution and as a temporary measure as it allows for downgrade attacks.')

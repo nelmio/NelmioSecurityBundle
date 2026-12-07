@@ -44,7 +44,6 @@ final class MappingTest extends ListenerTestCase
             'hid' => ['self'],
             'identity-credentials-get' => ['self'],
             'idle-detection' => ['self'],
-            'interest-cohort' => [],
             'language-detector' => ['self'],
             'local-fonts' => ['self'],
             'magnetometer' => ['self'],

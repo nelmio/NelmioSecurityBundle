@@ -97,7 +97,9 @@ nonce, nonce will not be generated.
 
 Scripts and styles get two distinct nonces: ``csp_nonce('script')`` is added to ``script-src``
 and ``csp_nonce('style')`` to ``style-src``. A nonce of one kind is not accepted on the other kind
-of element, so a nonce exposed in a ``<style>`` element cannot be used to run a script.
+of element, so a nonce exposed in a ``<style>`` element cannot be used to run a script. Give each
+element the nonce of its kind, and each library the nonce of the elements it injects: a library that
+puts the nonce it was given on the styles it injects needs the style nonce.
 
 .. code-block:: html+twig
 
@@ -136,6 +138,11 @@ which is autowirable::
 ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are autowirable as well, should you need to
 generate a nonce or a hash outside of the current response.
 
+.. versionadded:: 3.10
+
+    ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are
+    autowirable since 3.10. Like the other CSP services, they only exist when ``csp`` is enabled.
+
 With Webpack Encore, add the nonce to the tags rendered by ``encore_entry_script_tags()`` and
 ``encore_entry_link_tags()`` from a listener on its ``RenderAssetTagEvent``:
 
@@ -169,6 +176,10 @@ All the script tags of a response get the same nonce, and all its link tags get 
 Reusing the nonces across Turbo visits
 --------------------------------------
 
+.. versionadded:: 3.10
+
+    The ``request_headers`` option was introduced in 3.10.
+
 Turbo Drive and Turbo Frames fetch the next page and insert it into the current document. The policy of
 a document does not change once it is loaded, so the scripts and styles of the inserted page must carry
 the nonces of the first page, not new ones.
@@ -184,6 +195,9 @@ Have the responses reuse the nonces the page sends back in two request headers:
                 request_headers:
                     script: X-CSP-Script-Nonce
                     style: X-CSP-Style-Nonce
+
+No header is read by default. Each one is optional: a usage without a header gets a new nonce for each
+response. The two headers must be valid header names, and differ from each other.
 
 Turbo puts the nonce of ``<meta name="csp-nonce">`` on the stylesheet of its progress bar, and on the
 scripts that carry no nonce of their own: give it the style nonce, and keep the script nonce in a second
@@ -235,8 +249,12 @@ the response gets a new nonce. A response varies on the headers of the nonces it
 (``Vary: X-CSP-Script-Nonce, X-CSP-Style-Nonce``), so that a cache does not serve markup rendered with
 the nonces of one page to another.
 
-The Symfony Debug Toolbar
+Responses Carrying a Dump
 -------------------------
+
+.. versionadded:: 3.10
+
+    Responses carrying a dump are sent without a policy since 3.10.
 
 The output of ``dump()`` is made of inline scripts and styles, which any policy worth setting
 blocks, leaving an unstyled dump with no working toggles. When the ``DebugBundle`` is installed and

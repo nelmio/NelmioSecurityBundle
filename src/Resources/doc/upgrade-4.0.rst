@@ -53,6 +53,25 @@ Content Security Policy
   since 3.5, have been removed. Decorate the ``nelmio_security.directive_set_builder.report`` or
   ``nelmio_security.directive_set_builder.enforce`` service to change the policy, see
   :doc:`/content-security-policy`.
+* The ``compat_headers`` option, deprecated since 3.10, has been removed, and the policy is no longer sent
+  in the ``X-Content-Security-Policy`` and ``X-Content-Security-Policy-Report-Only`` headers, which only
+  Internet Explorer 10 and 11, and Firefox before version 23, read. Remove the option from your
+  configuration, whatever its value.
+* The ``csp.nonce.shared`` option, deprecated since 3.10, has been removed: scripts and styles always get
+  distinct nonces. ``csp_nonce('script')`` is only accepted on scripts, and ``csp_nonce('style')`` only on
+  styles. If you did not set the option to ``false`` in 3.10, give each element, and each library you
+  give a nonce, the nonce of its kind (see :doc:`/csp-inline-scripts`), then remove the option from your
+  configuration.
+* The constructor of ``ContentSecurityPolicyListener`` no longer takes the ``$compatHeaders`` argument,
+  its fifth one, nor the ``$sharedNonce`` argument, its last one: the arguments that followed
+  ``$compatHeaders`` move up by one. This only matters if you build the listener yourself.
+
+Permissions Policy
+------------------
+
+* The ``interest_cohort`` directive, deprecated since 3.10, has been removed: it controlled FLoC, an
+  experiment Chrome ended in 2021. Remove it from ``permissions_policy.policies``, whatever its value: the
+  configuration now rejects it.
 
 XSS Protection
 --------------
