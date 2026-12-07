@@ -60,11 +60,16 @@ final class BrowserBugsNoiseDetector implements NoiseDetectorInterface
             return true;
         }
 
-        // files loaded by safari & firefox extension
-        // should be allowed as in Chrome
+        // content injected by safari, firefox & chrome extensions
+        // (Chrome strips the extension URL down to a bare "chrome-extension" scheme)
         if (
             ($sourceFile = $report->getSourceFile()) !== null
-            && (0 === strpos($sourceFile, 'safari-extension://') || 'moz-extension' === $sourceFile)
+            && (
+                0 === strpos($sourceFile, 'safari-extension://')
+                || 0 === strpos($sourceFile, 'chrome-extension://')
+                || 'chrome-extension' === $sourceFile
+                || 'moz-extension' === $sourceFile
+            )
         ) {
             return true;
         }
