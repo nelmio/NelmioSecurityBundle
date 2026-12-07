@@ -20,7 +20,8 @@ Requirements
 * The bundle no longer requires ``symfony/yaml`` and ``symfony/security-csrf``, which it does not use. If your
   application uses them, for instance for its YAML configuration files, require them in its ``composer.json``.
   ``symfony/security-core`` is no longer required directly either, but still comes with
-  ``symfony/security-http``.
+  ``symfony/security-http``. Neither is ``symfony/deprecation-contracts``, since 4.0 triggers no
+  deprecation: it still comes with the Symfony components.
 * The constructor of ``Nelmio\SecurityBundle\Twig\Node\CSPNode`` no longer takes the tag as third argument:
   Twig sets the tag of the node itself since version 3.12. This only matters if you build this node yourself.
 
