@@ -72,7 +72,14 @@ final class ClickjackingListener extends AbstractContentTypeRestrictableListener
             return;
         }
 
-        $currentPath = '' === $request->getRequestUri() ? '/' : $request->getRequestUri();
+        // The query string is left out: whoever builds the link controls it, and could use it to select a rule
+        $currentPath = $request->getRequestUri();
+        if (false !== $pos = strpos($currentPath, '?')) {
+            $currentPath = substr($currentPath, 0, $pos);
+        }
+        if ('' === $currentPath) {
+            $currentPath = '/';
+        }
 
         foreach ($this->paths as $path => $options) {
             if (1 === preg_match('{'.$path.'}i', $currentPath)) {
