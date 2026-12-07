@@ -69,7 +69,7 @@ final class ContentSecurityPolicyParser
         if (null !== $directive && \in_array($directive, $this->keywordOnlyDirectives, true)) {
             return array_map(
                 static function (string $source): string {
-                    return 0 === strpos($source, "'") ? $source : \sprintf("'%s'", $source);
+                    return str_starts_with($source, "'") ? $source : \sprintf("'%s'", $source);
                 },
                 $sourceList
             );
