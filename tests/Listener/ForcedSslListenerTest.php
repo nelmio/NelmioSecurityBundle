@@ -14,14 +14,13 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\ForcedSslListener;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class ForcedSslListenerTest extends ListenerTestCase
 {
-    /**
-     * @dataProvider provideHstsHeaders
-     */
+    #[DataProvider('provideHstsHeaders')]
     public function testHstsHeaders(int $hstsMaxAge, bool $hstsSubdomains, bool $hstsPreload, string $result): void
     {
         $listener = new ForcedSslListener($hstsMaxAge, $hstsSubdomains, $hstsPreload);
@@ -30,9 +29,7 @@ class ForcedSslListenerTest extends ListenerTestCase
         $this->assertSame($result, $response->headers->get('Strict-Transport-Security'));
     }
 
-    /**
-     * @dataProvider provideHstsHeaders
-     */
+    #[DataProvider('provideHstsHeaders')]
     public function testHstsHeadersNotSetForNonSecureRequest(int $hstsMaxAge, bool $hstsSubdomains, bool $hstsPreload): void
     {
         $listener = new ForcedSslListener($hstsMaxAge, $hstsSubdomains, $hstsPreload);

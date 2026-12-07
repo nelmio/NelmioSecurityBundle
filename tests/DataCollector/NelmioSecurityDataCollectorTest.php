@@ -17,6 +17,7 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\Filter;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\NoiseDetectorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
 use Nelmio\SecurityBundle\DataCollector\NelmioSecurityDataCollector;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -56,10 +57,9 @@ final class NelmioSecurityDataCollectorTest extends TestCase
     }
 
     /**
-     * @dataProvider provideCspModes
-     *
      * @param array<string, string> $headers
      */
+    #[DataProvider('provideCspModes')]
     public function testCspMode(string $expected, array $headers): void
     {
         $response = new Response();
@@ -120,10 +120,9 @@ final class NelmioSecurityDataCollectorTest extends TestCase
     }
 
     /**
-     * @dataProvider provideMissingPolicies
-     *
      * @param array{hosts: list<string>, content_types: list<string>, request_matcher: string|null} $restrictions
      */
+    #[DataProvider('provideMissingPolicies')]
     public function testItExplainsAMissingPolicy(string $expected, Response $response, array $restrictions, int $dumps = 0): void
     {
         $dumpDataCollector = $this->createMock(DumpDataCollector::class);

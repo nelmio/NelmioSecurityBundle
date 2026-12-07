@@ -16,6 +16,7 @@ namespace Nelmio\SecurityBundle\Tests\PermissionsPolicy;
 use Nelmio\SecurityBundle\PermissionsPolicy\Exception\UnsupportedDirectiveException;
 use Nelmio\SecurityBundle\PermissionsPolicy\Mapping;
 use Nelmio\SecurityBundle\Tests\Listener\ListenerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class MappingTest extends ListenerTestCase
 {
@@ -68,10 +69,9 @@ final class MappingTest extends ListenerTestCase
     }
 
     /**
-     * @dataProvider directives
-     *
      * @param array<Mapping::VALUE_*> $expected
      */
+    #[DataProvider('directives')]
     public function testGet(array $expected, string $directive): void
     {
         $this->assertSame($expected, Mapping::get($directive));
@@ -87,9 +87,7 @@ final class MappingTest extends ListenerTestCase
         }
     }
 
-    /**
-     * @dataProvider directiveInvalid
-     */
+    #[DataProvider('directiveInvalid')]
     public function testGetInvalid(string $directive): void
     {
         $this->expectException(UnsupportedDirectiveException::class);

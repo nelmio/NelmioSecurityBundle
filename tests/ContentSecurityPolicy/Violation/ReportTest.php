@@ -17,6 +17,7 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Exception\InvalidPaylo
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Exception\MissingCspReportException;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Exception\NoDataException;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -63,10 +64,9 @@ class ReportTest extends TestCase
     }
 
     /**
-     * @dataProvider provideMalformedFields
-     *
      * @param mixed $value
      */
+    #[DataProvider('provideMalformedFields')]
     public function testFromRequestRefusesAFieldOfTheWrongType(string $field, $value): void
     {
         $this->expectException(InvalidPayloadException::class);

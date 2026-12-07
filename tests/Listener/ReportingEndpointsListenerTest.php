@@ -14,16 +14,16 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\ReportingEndpointsListener;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class ReportingEndpointsListenerTest extends ListenerTestCase
 {
     /**
-     * @dataProvider provideEndpoints
-     *
      * @param array<string, string> $endpoints
      */
+    #[DataProvider('provideEndpoints')]
     public function testHeaderValue(?string $expected, array $endpoints): void
     {
         $response = $this->callListener(new ReportingEndpointsListener($endpoints), new Response(), true);

@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -48,9 +49,8 @@ class PolicyManagerTest extends TestCase
 
     /**
      * Browsers ignore the directives they do not support: all of them get the whole policy.
-     *
-     * @dataProvider provideUserAgents
      */
+    #[DataProvider('provideUserAgents')]
     public function testEveryClientGetsTheWholePolicy(?string $userAgent): void
     {
         $this->assertSame(self::FULL_POLICY, $this->buildPolicy(new PolicyManager(), $userAgent));

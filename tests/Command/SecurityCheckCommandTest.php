@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\Tests\Command;
 
 use Nelmio\SecurityBundle\Command\SecurityCheckCommand;
 use Nelmio\SecurityBundle\DependencyInjection\Configuration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Console\Command\Command;
@@ -69,10 +70,9 @@ final class SecurityCheckCommandTest extends TestCase
     }
 
     /**
-     * @dataProvider provideFailOn
-     *
      * @param array<string, mixed> $config
      */
+    #[DataProvider('provideFailOn')]
     public function testFailOn(array $config, string $failOn, int $status): void
     {
         self::assertSame($status, $this->execute($config, ['--fail-on' => $failOn])->getStatusCode());
@@ -129,10 +129,9 @@ final class SecurityCheckCommandTest extends TestCase
     }
 
     /**
-     * @dataProvider provideInvalidOptions
-     *
      * @param array<string, string> $options
      */
+    #[DataProvider('provideInvalidOptions')]
     public function testInvalidOptions(array $options, string $error): void
     {
         $tester = $this->execute([], $options);

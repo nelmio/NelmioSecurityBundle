@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\SignedCookieListener;
 use Nelmio\SecurityBundle\Signer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,12 +39,11 @@ class SignedCookieListenerTest extends ListenerTestCase
     }
 
     /**
-     * @dataProvider provideCookieReading
-     *
      * @param list<string>          $signedCookieNames
      * @param array<string, string> $inputCookies
      * @param array<string, string> $expectedCookies
      */
+    #[DataProvider('provideCookieReading')]
     public function testCookieReading(array $signedCookieNames, array $inputCookies, array $expectedCookies): void
     {
         $listener = new SignedCookieListener($this->signer, $signedCookieNames);
@@ -71,12 +71,11 @@ class SignedCookieListenerTest extends ListenerTestCase
     }
 
     /**
-     * @dataProvider provideCookieWriting
-     *
      * @param list<string>          $signedCookieNames
      * @param array<string, string> $inputCookies
      * @param array<string, string> $expectedCookies
      */
+    #[DataProvider('provideCookieWriting')]
     public function testCookieWriting(array $signedCookieNames, array $inputCookies, array $expectedCookies): void
     {
         $listener = new SignedCookieListener($this->signer, $signedCookieNames);

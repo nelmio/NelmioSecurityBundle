@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\DataCollector;
 
 use Nelmio\SecurityBundle\DataCollector\ResponseAnalyzer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -47,10 +48,9 @@ final class ResponseAnalyzerTest extends TestCase
     }
 
     /**
-     * @dataProvider provideGrades
-     *
      * @param list<string> $removed
      */
+    #[DataProvider('provideGrades')]
     public function testTheGradeDependsOnTheMissingHeaders(string $expected, array $removed): void
     {
         $headers = self::STRONG;
@@ -140,11 +140,10 @@ final class ResponseAnalyzerTest extends TestCase
     }
 
     /**
-     * @dataProvider providePolicies
-     *
      * @param array<string, string>                       $headers
      * @param list<array{0: string, 1: non-empty-string}> $expected the levels of the warnings, and how their messages start
      */
+    #[DataProvider('providePolicies')]
     public function testPolicyWarnings(array $headers, array $expected): void
     {
         $warnings = array_values(array_filter(
@@ -237,11 +236,10 @@ final class ResponseAnalyzerTest extends TestCase
     }
 
     /**
-     * @dataProvider provideOtherHeaders
-     *
      * @param array<string, string> $headers
      * @param list<string>          $expected the levels and headers of the warnings, as "level header"
      */
+    #[DataProvider('provideOtherHeaders')]
     public function testHeaderWarnings(array $headers, array $expected, bool $exposePhp = false): void
     {
         $warnings = $this->analyze($headers + self::STRONG, [], true, false, false, $exposePhp)['warnings'];

@@ -13,13 +13,12 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class CrossOriginPolicyTest extends WebTestCase
 {
-    /**
-     * @dataProvider providePathsAndExpectedHeaders
-     */
+    #[DataProvider('providePathsAndExpectedHeaders')]
     public function testPathSpecificHeaders(string $path, ?string $expectedCoep, ?string $expectedCoop, ?string $expectedCorp): void
     {
         $client = static::createClient();

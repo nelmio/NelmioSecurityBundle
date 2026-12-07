@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\FlexibleSslListener;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -88,9 +90,7 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $this->assertFalse($event->hasResponse());
     }
 
-    /**
-     * @runInSeparateProcess
-     */
+    #[RunInSeparateProcess]
     public function testPostLoginKernelResponse(): void
     {
         session_id('0123456789abcdef');
@@ -172,11 +172,8 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $this->assertFalse($cookies['plain']->isPartitioned());
     }
 
-    /**
-     * @dataProvider provideSessionSameSite
-     *
-     * @runInSeparateProcess
-     */
+    #[DataProvider('provideSessionSameSite')]
+    #[RunInSeparateProcess]
     public function testPostLoginKernelResponseKeepsTheSameSiteOfTheSessionCookie(string $configured, string $expected): void
     {
         $this->assertNotFalse(ini_set('session.cookie_samesite', $configured));
@@ -203,9 +200,7 @@ class FlexibleSslListenerTest extends ListenerTestCase
         ];
     }
 
-    /**
-     * @runInSeparateProcess
-     */
+    #[RunInSeparateProcess]
     public function testPostLoginKernelResponseDoesNotSendASessionCookieWithoutSession(): void
     {
         $this->assertSame('', session_id());
@@ -221,9 +216,7 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $this->assertSame('1', $cookies['auth']->getValue());
     }
 
-    /**
-     * @runInSeparateProcess
-     */
+    #[RunInSeparateProcess]
     public function testPostLoginKernelResponseKeepsTheLifetimeOfTheSessionCookie(): void
     {
         $this->assertNotFalse(ini_set('session.cookie_lifetime', '3600'));
@@ -243,9 +236,7 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $this->assertTrue($cookie->isSecure());
     }
 
-    /**
-     * @runInSeparateProcess
-     */
+    #[RunInSeparateProcess]
     public function testPostLoginKernelResponseKeepsASessionCookieWithoutLifetimeUntilTheBrowserCloses(): void
     {
         $this->assertNotFalse(ini_set('session.cookie_lifetime', '0'));

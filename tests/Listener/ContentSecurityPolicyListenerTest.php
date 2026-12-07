@@ -20,6 +20,7 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -783,9 +784,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $this->assertSame('second', $listener->getNonce('style'));
     }
 
-    /**
-     * @dataProvider provideNoncesThatAreNotReused
-     */
+    #[DataProvider('provideNoncesThatAreNotReused')]
     public function testANonceThatIsNotABase64NonceOfAtLeast128BitsIsNotReused(string $headerValue): void
     {
         $this->nonceGenerator
@@ -894,9 +893,8 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     /**
      * @param list<'script'|'style'> $usages
      * @param list<string>           $expectedVary
-     *
-     * @dataProvider provideUsagesAndVary
      */
+    #[DataProvider('provideUsagesAndVary')]
     public function testAResponseVariesOnTheHeadersOfTheNoncesItUses(array $usages, array $expectedVary): void
     {
         $this->nonceGenerator
@@ -940,9 +938,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $this->assertSame([], $response->getVary());
     }
 
-    /**
-     * @dataProvider provideSameHeaderNames
-     */
+    #[DataProvider('provideSameHeaderNames')]
     public function testScriptsAndStylesCannotShareARequestHeader(string $scriptHeader, string $styleHeader): void
     {
         $this->expectException(\InvalidArgumentException::class);

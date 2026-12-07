@@ -17,6 +17,7 @@ use Nelmio\SecurityBundle\DependencyInjection\NelmioSecurityExtension;
 use Nelmio\SecurityBundle\EventListener\FlexibleSslListener;
 use Nelmio\SecurityBundle\EventListener\SignedCookieListener;
 use Nelmio\SecurityBundle\Signer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
@@ -29,10 +30,9 @@ use Symfony\Component\HttpKernel\KernelEvents;
 class FlexibleSslWithSignedCookiesTest extends ListenerTestCase
 {
     /**
-     * @dataProvider provideSignedCookieNames
-     *
      * @param list<string>|null $signedCookieNames
      */
+    #[DataProvider('provideSignedCookieNames')]
     public function testLoggedInUserIsSentToHttps(?array $signedCookieNames): void
     {
         $dispatcher = $this->createDispatcher($signedCookieNames);
@@ -57,9 +57,7 @@ class FlexibleSslWithSignedCookiesTest extends ListenerTestCase
         ];
     }
 
-    /**
-     * @dataProvider provideForgedAuthCookies
-     */
+    #[DataProvider('provideForgedAuthCookies')]
     public function testUnsignedAuthCookieDoesNotRedirectWhenItMustBeSigned(string $authCookie): void
     {
         $dispatcher = $this->createDispatcher(['*']);
