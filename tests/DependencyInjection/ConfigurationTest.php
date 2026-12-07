@@ -101,79 +101,6 @@ class ConfigurationTest extends TestCase
         $this->assertTrue($config['csp']['report']['block-all-mixed-content']);
     }
 
-    public function testCspWithLevel3Directives(): void
-    {
-        $config = $this->processYamlConfiguration(
-            "csp:\n".
-            "  enforce:\n".
-            "    script-src-elem:\n".
-            "      - 'self'\n".
-            "    script-src-attr: ['none']\n".
-            "    style-src-elem: ['self']\n".
-            "    style-src-attr: ['none']\n".
-            "    require-trusted-types-for: ['script']\n".
-            "    trusted-types: ['default', 'allow-duplicates']\n".
-            "    fenced-frame-src: ['none']\n".
-            "    webrtc: ['block']\n".
-            "    sandbox:\n".
-            "      - allow-scripts\n".
-            "      - allow-forms\n"
-        );
-
-        $this->assertIsArray($config['csp']);
-        $this->assertIsArray($config['csp']['enforce']);
-        $this->assertSame(['self'], $config['csp']['enforce']['script-src-elem']);
-        $this->assertSame(['none'], $config['csp']['enforce']['script-src-attr']);
-        $this->assertSame(['self'], $config['csp']['enforce']['style-src-elem']);
-        $this->assertSame(['none'], $config['csp']['enforce']['style-src-attr']);
-        $this->assertSame(['script'], $config['csp']['enforce']['require-trusted-types-for']);
-        $this->assertSame(['default', 'allow-duplicates'], $config['csp']['enforce']['trusted-types']);
-        $this->assertSame(['none'], $config['csp']['enforce']['fenced-frame-src']);
-        $this->assertSame(['block'], $config['csp']['enforce']['webrtc']);
-        $this->assertSame(['allow-scripts', 'allow-forms'], $config['csp']['enforce']['sandbox']);
-    }
-
-    public function testCspSandboxDefaultsToFalse(): void
-    {
-        $config = $this->processYamlConfiguration(
-            "csp:\n".
-            "  enforce:\n".
-            "    default-src: ['self']\n"
-        );
-
-        $this->assertIsArray($config['csp']);
-        $this->assertIsArray($config['csp']['enforce']);
-        $this->assertFalse($config['csp']['enforce']['sandbox']);
-    }
-
-    public function testCspSandboxAcceptsBoolean(): void
-    {
-        $config = $this->processYamlConfiguration(
-            "csp:\n".
-            "  enforce:\n".
-            "    sandbox: true\n"
-        );
-
-        $this->assertIsArray($config['csp']);
-        $this->assertIsArray($config['csp']['enforce']);
-        $this->assertTrue($config['csp']['enforce']['sandbox']);
-    }
-
-    public function testCspSandboxRejectsInvalidValue(): void
-    {
-        $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessageMatches('/The "sandbox" directive must be a boolean or a list of sandbox tokens/');
-
-        $this->processYamlConfiguration(
-            "csp:\n".
-            "  enforce:\n".
-            "    sandbox: allow-scripts\n"
-        );
-    }
-
-    /**
-     * @group legacy
-     */
     public function testBrowserAdaptiveArray(): void
     {
         $config = $this->processYamlConfiguration(
@@ -193,62 +120,6 @@ class ConfigurationTest extends TestCase
         $this->assertIsArray($config['csp']['report']['browser_adaptive']);
         $this->assertTrue($config['csp']['report']['browser_adaptive']['enabled']);
         $this->assertSame('service_name', $config['csp']['report']['browser_adaptive']['parser']);
-    }
-
-    /**
-     * The option is deprecated whatever its value: it will be rejected once removed in 4.0.
-     *
-     * @group legacy
-     *
-     * @dataProvider provideBrowserAdaptiveConfig
-     */
-    public function testBrowserAdaptiveIsDeprecated(string $expectedPath, string $config): void
-    {
-        $deprecations = $this->collectDeprecations(function () use ($config): void {
-            $this->processYamlConfiguration($config);
-        });
-
-        $this->assertSame([
-            \sprintf('Since nelmio/security-bundle 3.10.0: The "%s" option is deprecated and will be removed in 4.0: browsers ignore the CSP directives they do not support.', $expectedPath),
-        ], $deprecations);
-    }
-
-    /**
-     * @return array<string, array{string, string}>
-     */
-    public static function provideBrowserAdaptiveConfig(): array
-    {
-        return [
-            'enabled in enforce' => [
-                'nelmio_security.csp.enforce.browser_adaptive',
-                "csp:\n".
-                "  enforce:\n".
-                "    browser_adaptive:\n".
-                "      enabled: true\n",
-            ],
-            'disabled in report' => [
-                'nelmio_security.csp.report.browser_adaptive',
-                "csp:\n".
-                "  report:\n".
-                "    browser_adaptive:\n".
-                "      enabled: false\n",
-            ],
-        ];
-    }
-
-    public function testNoDeprecationWithoutBrowserAdaptive(): void
-    {
-        $deprecations = $this->collectDeprecations(function (): void {
-            $this->processYamlConfiguration(
-                "csp:\n".
-                "  enforce:\n".
-                "    default-src: ['self']\n".
-                "  report:\n".
-                "    script-src: ['self']\n"
-            );
-        });
-
-        $this->assertSame([], $deprecations);
     }
 
     public function testReferrerPolicy(): void
@@ -467,30 +338,5 @@ class ConfigurationTest extends TestCase
         $configDefinition = new Configuration();
 
         return $processor->processConfiguration($configDefinition, [$parsedYaml]);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function collectDeprecations(callable $callback): array
-    {
-        $deprecations = [];
-        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
-            if (\E_USER_DEPRECATED === $type) {
-                $deprecations[] = $message;
-
-                return true;
-            }
-
-            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
-        });
-
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
     }
 }

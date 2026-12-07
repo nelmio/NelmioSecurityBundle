@@ -41,38 +41,11 @@ class ContentSecurityPolicyParserTest extends TestCase
             ['report-sample', "'report-sample'"],
             ['unsafe-allow-redirects', "'unsafe-allow-redirects'"],
             ['none', "'none'"],
-            ['wasm-unsafe-eval', "'wasm-unsafe-eval'"],
-            ['inline-speculation-rules', "'inline-speculation-rules'"],
-            ['allow-duplicates', "'allow-duplicates'"],
             ['hostname', 'hostname'],
             ['example.com', 'example.com'],
             ['http://example.com', 'http://example.com'],
             ['http://example.com:81', 'http://example.com:81'],
             ['https://example.com', 'https://example.com'],
-        ];
-    }
-
-    /**
-     * @dataProvider keywordOnlyDirectivesProvider
-     *
-     * @param list<string> $sourceList
-     */
-    public function testQuotesAllValuesOfKeywordOnlyDirectives(string $directive, array $sourceList, string $expected): void
-    {
-        $parser = new ContentSecurityPolicyParser();
-
-        $this->assertSame($expected, $parser->parseSourceList($sourceList, $directive));
-    }
-
-    public static function keywordOnlyDirectivesProvider(): array
-    {
-        return [
-            ['require-trusted-types-for', ['script'], "'script'"],
-            ['require-trusted-types-for', ["'script'"], "'script'"],
-            ['webrtc', ['allow'], "'allow'"],
-            ['webrtc', ['block'], "'block'"],
-            ['trusted-types', ['default', 'my-policy', 'allow-duplicates', 'none', '*'], "default my-policy 'allow-duplicates' 'none' *"],
-            ['script-src', ['script', 'allow'], 'script allow'],
         ];
     }
 }

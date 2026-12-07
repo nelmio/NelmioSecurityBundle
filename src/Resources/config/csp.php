@@ -12,10 +12,8 @@ declare(strict_types=1);
  */
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputer;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\BrowserBugsNoiseDetector;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\CustomRulesNoiseDetector;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\DomainsNoiseDetector;
@@ -54,8 +52,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
         ->set('nelmio_security.csp_listener', ContentSecurityPolicyListener::class)
             ->tag('kernel.event_subscriber')
-
-        ->alias(ContentSecurityPolicyListener::class, 'nelmio_security.csp_listener')
 
         ->set('nelmio_security.csp_report.filter', Filter::class)
 
@@ -99,14 +95,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 '%nelmio_security.nonce_generator.number_of_bytes%',
             ])
 
-        ->alias(NonceGeneratorInterface::class, 'nelmio_security.nonce_generator')
-
         ->set('nelmio_security.sha_computer', ShaComputer::class)
             ->args([
                 '%nelmio_security.csp.hash_algorithm%',
             ])
-
-        ->alias(ShaComputerInterface::class, 'nelmio_security.sha_computer')
 
         ->set('nelmio_security.twig_extension', NelmioCSPTwigExtension::class)
             ->args([

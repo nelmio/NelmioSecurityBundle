@@ -20,7 +20,6 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
-use Symfony\Component\HttpKernel\DataCollector\DumpDataCollector;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -46,7 +45,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     private NonceGeneratorInterface $nonceGenerator;
     private ShaComputerInterface $shaComputer;
     private ?RequestMatcherInterface $requestMatcher;
-    private ?DumpDataCollector $dumpDataCollector;
 
     /**
      * @param DirectiveSetBuilderInterface|DirectiveSet $reportDirectiveSetBuilder
@@ -62,8 +60,7 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         bool $compatHeaders = true,
         array $hosts = [],
         array $contentTypes = [],
-        ?RequestMatcherInterface $requestMatcher = null,
-        ?DumpDataCollector $dumpDataCollector = null
+        ?RequestMatcherInterface $requestMatcher = null
     ) {
         parent::__construct($contentTypes);
         $this->reportDirectiveSetBuilder = $this->ensureDirectiveSetBuilder($reportDirectiveSetBuilder);
@@ -73,7 +70,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         $this->nonceGenerator = $nonceGenerator;
         $this->shaComputer = $shaComputer;
         $this->requestMatcher = $requestMatcher;
-        $this->dumpDataCollector = $dumpDataCollector;
     }
 
     public function onKernelRequest(RequestEvent $e): void
@@ -173,7 +169,7 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             $match = ([] === $this->hosts || \in_array($e->getRequest()->getHost(), $this->hosts, true)) && $this->isContentTypeValid($response);
         }
 
-        if ($match && !$this->hasDumpedData()) {
+        if ($match) {
             $signatures = $this->sha;
             if (null !== $this->scriptNonce) {
                 $signatures['script-src'][] = 'nonce-'.$this->scriptNonce;
@@ -202,16 +198,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             KernelEvents::REQUEST => ['onKernelRequest', 512],
             KernelEvents::RESPONSE => 'onKernelResponse',
         ];
-    }
-
-    /**
-     * The output of the var-dumper is made of inline scripts and styles, which any policy worth
-     * setting blocks. A response carrying a dump therefore goes out without a policy, the same way
-     * the web profiler drops its own.
-     */
-    private function hasDumpedData(): bool
-    {
-        return null !== $this->dumpDataCollector && $this->dumpDataCollector->getDumpsCount() > 0;
     }
 
     private function doGetNonce(): string

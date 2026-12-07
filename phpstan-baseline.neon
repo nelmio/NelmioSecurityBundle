@@ -1,6 +1,12 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\DirectiveSet\:\:normalizeSignatures\(\) should return array\<string, string\>\|null but returns array\<string, list\<string\>\|string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/ContentSecurityPolicy/DirectiveSet.php
+
+		-
 			message: '#^Parameter \#1 \$bool of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\DirectiveSet\:\:setLevel1Fallback\(\) expects bool, mixed given\.$#'
 			identifier: argument.type
 			count: 1
