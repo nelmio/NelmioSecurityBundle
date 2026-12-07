@@ -107,8 +107,7 @@ should read on the next sections for detailed recommendations:
                     - 'none'
                 script-src:
                     - 'self'
-                block-all-mixed-content: true # defaults to false, blocks HTTP content over HTTPS transport
-                # upgrade-insecure-requests: true # defaults to false, upgrades HTTP requests to HTTPS transport
+                upgrade-insecure-requests: true # defaults to false, upgrades HTTP requests to HTTPS transport
 
         # disables content type sniffing for script resources
         content_type:
@@ -192,8 +191,9 @@ The policy contains many different directives; ``default-src``, ``script-src``,
     ``unsafe-allow-redirects`` keyword is deprecated as well and will not be quoted
     anymore in 4.0.
 
-    ``block-all-mixed-content`` is obsolete too, browsers now block or upgrade mixed
-    content on their own: prefer ``upgrade-insecure-requests``.
+    ``block-all-mixed-content`` is deprecated since 3.10 too and will be removed in 4.0:
+    it is obsolete, browsers now block or upgrade mixed content on their own. Use
+    ``upgrade-insecure-requests`` instead.
 
 You can provide an array of directives per content type, except for ``block-all-mixed-content``
 and ``upgrade-insecure-requests`` that only accept boolean values, and ``sandbox``
@@ -255,8 +255,7 @@ options are no longer used.
                     - 'self'
                     - facebook.com
                     - flickr.com
-                block-all-mixed-content: true # defaults to false, blocks HTTP content over HTTPS transport
-                # upgrade-insecure-requests: true # defaults to false, upgrades HTTP requests to HTTPS transport
+                upgrade-insecure-requests: true # defaults to false, upgrades HTTP requests to HTTPS transport
             report:
                 # see full description below
                 level1_fallback: true

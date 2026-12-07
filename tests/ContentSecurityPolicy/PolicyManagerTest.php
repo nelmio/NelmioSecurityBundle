@@ -55,12 +55,12 @@ class PolicyManagerTest extends TestCase
      */
     public function testEveryClientGetsTheWholePolicy(?string $userAgent): void
     {
-        // plugin-types is deprecated: it is kept for the tests of the adaptive policy only
+        // The deprecated directives are kept for the tests of the adaptive policy only
         $directives = self::DIRECTIVES;
-        unset($directives['plugin-types']);
+        unset($directives['plugin-types'], $directives['block-all-mixed-content']);
 
         $this->assertSame(
-            str_replace('plugin-types application/pdf; ', '', self::FULL_POLICY),
+            str_replace(['plugin-types application/pdf; ', 'block-all-mixed-content; '], '', self::FULL_POLICY),
             $this->buildPolicy(new PolicyManager(), $userAgent, $directives)
         );
     }
