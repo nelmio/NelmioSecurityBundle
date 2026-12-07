@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\Tests\DependencyInjection;
 
+use Nelmio\SecurityBundle\Command\SecurityCheckCommand;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputer;
@@ -343,6 +344,27 @@ final class NelmioSecurityExtensionTest extends TestCase
 
         $this->assertContainerWithParameterValue($container, 'nelmio_security.permissions_policy.policies', []);
         $this->assertServiceIdClass($container, 'nelmio_security.permissions_policy_listener', PermissionsPolicyListener::class);
+    }
+
+    public function testTheSecurityCheckCommandReceivesTheConfiguration(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([[
+            'signed_cookie' => ['names' => ['remember_me'], 'secret' => 's3cr3t', 'hash_algo' => 'sha256'],
+            'csp' => ['enforce' => ['img-src' => ['https://example.com/a%20b']]],
+        ]], $container);
+
+        $this->assertServiceIdClass($container, 'nelmio_security.security_check_command', SecurityCheckCommand::class);
+        $definition = $container->getDefinition('nelmio_security.security_check_command');
+        $this->assertSame([['command' => 'nelmio:security:check', 'description' => SecurityCheckCommand::DESCRIPTION]], $definition->getTag('console.command'));
+
+        $config = $definition->getArgument(0);
+        $this->assertIsArray($config);
+        $this->assertSame(['names' => ['remember_me'], 'hash_algo' => 'sha256', 'legacy_hash_algo' => null, 'separator' => '.'], $config['signed_cookie']);
+        // Escaped, so that the container does not read it as a parameter
+        $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
+        $this->assertSame(['https://example.com/a%%20b'], $config['csp']['enforce']['img-src']);
     }
 
     private function assertAliasOf(ContainerBuilder $container, string $alias, string $serviceId, string $className): void
