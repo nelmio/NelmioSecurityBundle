@@ -25,6 +25,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\DataCollector\DumpDataCollector;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 class ContentSecurityPolicyListenerTest extends ListenerTestCase
@@ -70,6 +71,26 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     public function testDefault(): void
     {
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+        $response = $this->callListener($listener, '/', true);
+
+        $this->assertSame(
+            "default-src default.example.org 'self'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    public function testDropsThePolicyWhenSomethingWasDumped(): void
+    {
+        $listener = $this->buildListenerWithDumpDataCollector(1);
+        $response = $this->callListener($listener, '/', true);
+
+        $this->assertFalse($response->headers->has('Content-Security-Policy'));
+        $this->assertFalse($response->headers->has('X-Content-Security-Policy'));
+    }
+
+    public function testKeepsThePolicyWhenNothingWasDumped(): void
+    {
+        $listener = $this->buildListenerWithDumpDataCollector(0);
         $response = $this->callListener($listener, '/', true);
 
         $this->assertSame(
@@ -535,6 +556,29 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         }
 
         return new ContentSecurityPolicyListener($dummyBuilder, $builder, $this->nonceGenerator, $this->shaComputer, $compatHeaders, $contentTypes);
+    }
+
+    private function buildListenerWithDumpDataCollector(int $dumpsCount): ContentSecurityPolicyListener
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet->setDirectives(['default-src' => "default.example.org 'self'"]);
+
+        $dumpDataCollector = $this->createMock(DumpDataCollector::class);
+        $dumpDataCollector
+            ->method('getDumpsCount')
+            ->willReturn($dumpsCount);
+
+        return new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock($directiveSet),
+            $this->nonceGenerator,
+            $this->shaComputer,
+            true,
+            [],
+            [],
+            null,
+            $dumpDataCollector
+        );
     }
 
     private function createDirectiveSetBuilderMock(DirectiveSet $directiveSet): DirectiveSetBuilderInterface

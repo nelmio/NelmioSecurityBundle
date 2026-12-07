@@ -451,6 +451,16 @@ If you're not using Twig, you can use nonce functionality with the ``ContentSecu
     // or
     $listener->getNonce('style');
 
+The Symfony Debug Toolbar
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The output of ``dump()`` is made of inline scripts and styles, which any policy worth setting
+blocks, leaving an unstyled dump with no working toggles. When the ``DebugBundle`` is installed and
+a response carries at least one dump, the bundle therefore sends that response without a policy,
+the same way the web profiler drops its own.
+
+This only ever happens where ``data_collector.dump`` exists, which is your development environment.
+
 Reporting
 ~~~~~~~~~
 
