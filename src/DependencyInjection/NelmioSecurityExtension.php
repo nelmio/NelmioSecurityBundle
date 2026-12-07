@@ -114,14 +114,6 @@ final class NelmioSecurityExtension extends Extension
             }
         }
 
-        // @deprecated since NelmioSecurityBundle 3.4.0, to be removed in 4.0.
-        if (isset($config['xss_protection']) && [] !== $config['xss_protection']) {
-            $loader->load('xss_protection.php');
-
-            $container->getDefinition('nelmio_security.xss_protection_listener')
-                ->setArguments([$config['xss_protection']]);
-        }
-
         if (isset($config['content_type']) && [] !== $config['content_type']) {
             $loader->load('content_type.php');
             $container->setParameter('nelmio_security.content_type.nosniff', $config['content_type']['nosniff']);

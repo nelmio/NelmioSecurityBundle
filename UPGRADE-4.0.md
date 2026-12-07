@@ -15,3 +15,11 @@
   declared for `browser_adaptive.parser` can be removed as well.
 * The `nelmio_security.ua_parser` and `nelmio_security.ua_parser.ua_php` services have been removed.
 * The constructor of `PolicyManager` has no argument any more.
+
+## XSS Protection
+
+* The `xss_protection` option, deprecated since 3.4, has been removed, and the `X-XSS-Protection` header is no
+  longer sent. Remove the option from your configuration: current browsers ignore this header, and a
+  Content Security Policy that does not allow `'unsafe-inline'` scripts replaces it.
+* The `Nelmio\SecurityBundle\EventListener\XssProtectionListener` class and the
+  `nelmio_security.xss_protection_listener` service have been removed.
