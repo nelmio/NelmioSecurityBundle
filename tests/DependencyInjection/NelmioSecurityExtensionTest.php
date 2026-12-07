@@ -19,6 +19,7 @@ use Nelmio\SecurityBundle\EventListener\CrossOriginPolicyListener;
 use Nelmio\SecurityBundle\EventListener\ExternalRedirectListener;
 use Nelmio\SecurityBundle\EventListener\FlexibleSslListener;
 use Nelmio\SecurityBundle\EventListener\ForcedSslListener;
+use Nelmio\SecurityBundle\EventListener\PermissionsPolicyListener;
 use Nelmio\SecurityBundle\EventListener\SignedCookieListener;
 use Nelmio\SecurityBundle\ExternalRedirect\AllowListBasedTargetValidator;
 use Nelmio\SecurityBundle\Signer;
@@ -256,6 +257,30 @@ final class NelmioSecurityExtensionTest extends TestCase
         ], $container);
 
         $this->assertFalse($container->hasDefinition('nelmio_security.cross_origin_isolation_listener'));
+    }
+
+    public function testPermissionsPolicyEnabledWithoutPolicies(): void
+    {
+        $container = new ContainerBuilder();
+
+        set_error_handler(static function (int $type, string $message): bool {
+            throw new \ErrorException($message, 0, $type);
+        });
+
+        try {
+            $this->extension->load([
+                [
+                    'permissions_policy' => [
+                        'enabled' => true,
+                    ],
+                ],
+            ], $container);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.permissions_policy.policies', []);
+        $this->assertServiceIdClass($container, 'nelmio_security.permissions_policy_listener', PermissionsPolicyListener::class);
     }
 
     private function assertServiceIdClass(ContainerBuilder $container, string $serviceId, string $className): void

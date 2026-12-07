@@ -288,7 +288,7 @@ final class Configuration implements ConfigurationInterface
                                 if (!\is_array($v)) {
                                     $v = ['header' => '' === $v ? 'DENY' : $v];
                                 }
-                                if (isset($v['header'])) {
+                                if (isset($v['header']) && \is_string($v['header'])) {
                                     $v['header'] = preg_replace_callback('{^(?:ALLOW|DENY|SAMEORIGIN|ALLOW-FROM)?}i', static function ($m) { return strtoupper($m[0]); }, $v['header']);
                                 }
 
@@ -297,8 +297,12 @@ final class Configuration implements ConfigurationInterface
                             ->end()
                         ->validate()
                             ->ifTrue(static function (array $v): bool {
-                                return isset($v['header']) && !\in_array($v['header'], ['DENY', 'SAMEORIGIN', 'ALLOW'], true)
-                                    && 0 === preg_match('{^ALLOW-FROM \S+}', $v['header']);
+                                if (!isset($v['header'])) {
+                                    return false;
+                                }
+
+                                return !\is_string($v['header'])
+                                    || (!\in_array($v['header'], ['DENY', 'SAMEORIGIN', 'ALLOW'], true) && 0 === preg_match('{^ALLOW-FROM \S+}', $v['header']));
                             })
                             ->thenInvalid('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url], got: %s')
                         ->end()
@@ -457,8 +461,12 @@ final class Configuration implements ConfigurationInterface
                     ->defaultNull()
                     ->validate()
                         ->ifTrue(static function ($values): bool {
-                            if (null === $values || 'default' === $values || (\is_array($values) && [] === $values)) {
+                            if (null === $values || 'default' === $values || [] === $values) {
                                 return false;
+                            }
+
+                            if (!\is_array($values)) {
+                                return true;
                             }
 
                             foreach ($values as $value) {
@@ -466,7 +474,7 @@ final class Configuration implements ConfigurationInterface
                                     return false;
                                 }
 
-                                if (0 !== preg_match('/^https?:\/\//', $value)) {
+                                if (\is_string($value) && 0 !== preg_match('/^https?:\/\//', $value)) {
                                     return false;
                                 }
                             }

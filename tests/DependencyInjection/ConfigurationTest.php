@@ -291,6 +291,84 @@ class ConfigurationTest extends TestCase
         );
     }
 
+    public function testPermissionsPolicyWithNonStringValueInList(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Possible header values are *, self, src or a valid url starting with https://');
+
+        $this->processYamlConfiguration(
+            "permissions_policy:\n".
+            "  enabled: true\n".
+            "  policies:\n".
+            "    camera: [123]\n"
+        );
+    }
+
+    public function testPermissionsPolicyWithScalarValueIsRejectedWithoutWarning(): void
+    {
+        $warnings = [];
+        set_error_handler(static function (int $type, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $this->processYamlConfiguration(
+                "permissions_policy:\n".
+                "  enabled: true\n".
+                "  policies:\n".
+                "    camera: self\n"
+            );
+            $this->fail('An InvalidConfigurationException was expected.');
+        } catch (InvalidConfigurationException $e) {
+            $this->assertStringContainsString('Possible header values are *, self, src or a valid url starting with https://', $e->getMessage());
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $warnings);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideNonStringClickjackingHeaders(): iterable
+    {
+        yield 'integer header' => ["clickjacking:\n  paths:\n    '^/': { header: 123 }\n"];
+        yield 'integer shorthand' => ["clickjacking:\n  paths:\n    '^/': 123\n"];
+        yield 'boolean header' => ["clickjacking:\n  paths:\n    '^/': { header: true }\n"];
+    }
+
+    /**
+     * @dataProvider provideNonStringClickjackingHeaders
+     */
+    public function testClickjackingRejectsNonStringHeader(string $yaml): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url]');
+
+        $this->processYamlConfiguration($yaml);
+    }
+
+    public function testClickjackingNormalizesHeaderCase(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "clickjacking:\n".
+            "  paths:\n".
+            "    '^/a': sameorigin\n".
+            "    '^/b': { header: 'ALLOW-FROM https://example.com' }\n".
+            "    '^/c': ''\n"
+        );
+
+        $this->assertIsArray($config['clickjacking']);
+        $this->assertSame([
+            '^/a' => ['header' => 'SAMEORIGIN'],
+            '^/b' => ['header' => 'ALLOW-FROM https://example.com'],
+            '^/c' => ['header' => 'DENY'],
+        ], $config['clickjacking']['paths']);
+    }
+
     public function testPermissionsPolicyWithAllValidValues(): void
     {
         $config = $this->processYamlConfiguration(
