@@ -80,6 +80,11 @@ starts with the attacks the feature protects against.
   configuration against a baseline of security headers, and can run in a CI pipeline. Protects against
   configuration mistakes that leave the attacks above open.
 
+Upgrading
+---------
+
+* :doc:`Upgrading from 3.9 to 3.10 </upgrade-3.10>`
+
 Maximum Security Configuration
 ------------------------------
 
