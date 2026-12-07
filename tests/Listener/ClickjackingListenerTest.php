@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\ClickjackingListener;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -39,18 +40,14 @@ class ClickjackingListenerTest extends ListenerTestCase
         $this->listener = new ClickjackingListener($this->clickjackingPaths);
     }
 
-    /**
-     * @dataProvider provideClickjackingMatches
-     */
+    #[DataProvider('provideClickjackingMatches')]
     public function testClickjackingMatches(string $path, ?string $result): void
     {
         $response = $this->callListener($this->listener, $path, true);
         $this->assertSame($result, $response->headers->get('X-Frame-Options'));
     }
 
-    /**
-     * @dataProvider provideClickjackingMatches
-     */
+    #[DataProvider('provideClickjackingMatches')]
     public function testClickjackingMatchesWithHost(string $path, ?string $result): void
     {
         $this->listener = new ClickjackingListener($this->clickjackingPaths, [], ['^foo\.com$', '\.example\.org$']);
@@ -70,9 +67,7 @@ class ClickjackingListenerTest extends ListenerTestCase
         $this->assertNull($response->headers->get('X-Frame-Options'));
     }
 
-    /**
-     * @dataProvider provideClickjackingMatches
-     */
+    #[DataProvider('provideClickjackingPaths')]
     public function testClickjackingWithAlreadyDefinedHeader(string $path): void
     {
         $request = Request::create($path);
@@ -85,6 +80,9 @@ class ClickjackingListenerTest extends ListenerTestCase
         $this->assertSame('ALLOW', $response->headers->get('X-Frame-Options'));
     }
 
+    /**
+     * @return list<array{string, string|null}>
+     */
     public static function provideClickjackingMatches(): array
     {
         return [
@@ -101,12 +99,21 @@ class ClickjackingListenerTest extends ListenerTestCase
     }
 
     /**
+     * @return iterable<array{string}>
+     */
+    public static function provideClickjackingPaths(): iterable
+    {
+        foreach (self::provideClickjackingMatches() as [$path]) {
+            yield [$path];
+        }
+    }
+
+    /**
      * The query string is chosen by whoever builds the link: it must not select the rule.
-     *
-     * @dataProvider provideQueryStrings
      *
      * @param array<string, array<string, string>> $paths
      */
+    #[DataProvider('provideQueryStrings')]
     public function testQueryStringDoesNotSelectTheRule(array $paths, string $uri, ?string $expected): void
     {
         $response = $this->callListener(new ClickjackingListener($paths), $uri, true);
@@ -132,10 +139,9 @@ class ClickjackingListenerTest extends ListenerTestCase
     }
 
     /**
-     * @dataProvider providePathsWithoutAmbiguity
-     *
      * @param array<string, array<string, string>> $paths
      */
+    #[DataProvider('providePathsWithoutAmbiguity')]
     public function testPathStillSelectsTheRule(array $paths, string $uri, ?string $expected): void
     {
         $response = $this->callListener(new ClickjackingListener($paths), $uri, true);
@@ -181,9 +187,7 @@ class ClickjackingListenerTest extends ListenerTestCase
         $this->assertNull($response->headers->get('X-Frame-Options'));
     }
 
-    /**
-     * @dataProvider provideContentTypeForRestrictions
-     */
+    #[DataProvider('provideContentTypeForRestrictions')]
     public function testClickjackingWithContentTypes(string $contentType, ?string $result): void
     {
         $this->listener = new ClickjackingListener([

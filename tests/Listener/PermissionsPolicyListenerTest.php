@@ -14,14 +14,13 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\PermissionsPolicyListener;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 final class PermissionsPolicyListenerTest extends ListenerTestCase
 {
-    /**
-     * @dataProvider provideVariousConfigs
-     */
+    #[DataProvider('provideVariousConfigs')]
     public function testVariousConfig(?string $expectedValue, PermissionsPolicyListener $listener): void
     {
         $response = $this->callListener($listener, '/', true);

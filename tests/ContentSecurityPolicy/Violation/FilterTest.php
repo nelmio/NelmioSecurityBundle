@@ -21,6 +21,7 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\Filter;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\InjectedScriptsNoiseDetector;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\SchemesNoiseDetector;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use UAParser\Parser;
@@ -31,12 +32,11 @@ use UAParser\Parser;
 class FilterTest extends TestCase
 {
     /**
-     * @dataProvider provideVariousCases
-     *
      * @param array<string, string> $payload
      *
      * @phpstan-param ReportData $payload
      */
+    #[DataProvider('provideVariousCases')]
     public function testScenario(bool $expected, Request $request, array $payload): void
     {
         $filter = new Filter([

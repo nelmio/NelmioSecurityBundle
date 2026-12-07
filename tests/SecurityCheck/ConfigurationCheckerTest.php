@@ -16,6 +16,7 @@ namespace Nelmio\SecurityBundle\Tests\SecurityCheck;
 use Nelmio\SecurityBundle\DependencyInjection\Configuration;
 use Nelmio\SecurityBundle\SecurityCheck\ConfigurationChecker;
 use Nelmio\SecurityBundle\SecurityCheck\Finding;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Processor;
 
@@ -61,12 +62,11 @@ final class ConfigurationCheckerTest extends TestCase
     }
 
     /**
-     * @dataProvider provideDeviations
-     *
      * @param array<string, mixed>      $config
      * @param array<string, mixed>|null $session
      * @param list<string>              $expected
      */
+    #[DataProvider('provideDeviations')]
     public function testDeviationFromTheBaseline(array $config, ?array $session, array $expected): void
     {
         self::assertSame($expected, $this->check($config, $session));

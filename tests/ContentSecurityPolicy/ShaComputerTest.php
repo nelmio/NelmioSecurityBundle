@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ShaComputerTest extends TestCase
@@ -24,9 +25,7 @@ class ShaComputerTest extends TestCase
         new ShaComputer('non_supported_type');
     }
 
-    /**
-     * @dataProvider provideValidScriptCode
-     */
+    #[DataProvider('provideValidScriptCode')]
     public function testComputeScript(string $expected, string $code): void
     {
         $shaComputer = new ShaComputer('sha256');
@@ -53,9 +52,7 @@ class ShaComputerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider provideValidStyleCode
-     */
+    #[DataProvider('provideValidStyleCode')]
     public function testComputeStyle(string $expected, string $code): void
     {
         $shaComputer = new ShaComputer('sha256');
@@ -84,9 +81,7 @@ class ShaComputerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider provideInvalidScriptCode
-     */
+    #[DataProvider('provideInvalidScriptCode')]
     public function testComputeScriptShouldFail(string $code): void
     {
         $this->expectException('InvalidArgumentException');
@@ -95,9 +90,7 @@ class ShaComputerTest extends TestCase
         $shaComputer->computeForScript($code);
     }
 
-    /**
-     * @dataProvider provideInvalidStyleCode
-     */
+    #[DataProvider('provideInvalidStyleCode')]
     public function testComputeStyleShouldFail(string $code): void
     {
         $this->expectException('InvalidArgumentException');

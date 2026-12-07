@@ -15,14 +15,13 @@ namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy\Violation\Filter;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\DomainsRegexNoiseDetector;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
 class DomainsRegexNoiseDetectorTest extends TestCase
 {
-    /**
-     * @dataProvider provideNoise
-     */
+    #[DataProvider('provideNoise')]
     public function testNoiseIsDetected(string $blockedUri): void
     {
         $this->assertTrue((new DomainsRegexNoiseDetector())->match(new Report(['blocked-uri' => $blockedUri]), new Request()));
@@ -55,9 +54,7 @@ class DomainsRegexNoiseDetectorTest extends TestCase
         yield 'gwdang' => ['https://browser.gwdang.com'];
     }
 
-    /**
-     * @dataProvider provideRealViolations
-     */
+    #[DataProvider('provideRealViolations')]
     public function testAReportForAnotherHostIsKept(string $blockedUri): void
     {
         $this->assertFalse((new DomainsRegexNoiseDetector())->match(new Report(['blocked-uri' => $blockedUri]), new Request()));

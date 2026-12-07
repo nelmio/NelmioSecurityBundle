@@ -14,14 +14,13 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\ForcedSslListener;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class ForcedSslListenerTest extends ListenerTestCase
 {
-    /**
-     * @dataProvider provideHstsHeaders
-     */
+    #[DataProvider('provideHstsHeaders')]
     public function testHstsHeaders(int $hstsMaxAge, bool $hstsSubdomains, bool $hstsPreload, string $result): void
     {
         $listener = new ForcedSslListener($hstsMaxAge, $hstsSubdomains, $hstsPreload);
@@ -30,9 +29,7 @@ class ForcedSslListenerTest extends ListenerTestCase
         $this->assertSame($result, $response->headers->get('Strict-Transport-Security'));
     }
 
-    /**
-     * @dataProvider provideHstsHeaders
-     */
+    #[DataProvider('provideHstsOptions')]
     public function testHstsHeadersNotSetForNonSecureRequest(int $hstsMaxAge, bool $hstsSubdomains, bool $hstsPreload): void
     {
         $listener = new ForcedSslListener($hstsMaxAge, $hstsSubdomains, $hstsPreload);
@@ -41,6 +38,9 @@ class ForcedSslListenerTest extends ListenerTestCase
         $this->assertNull($response->headers->get('Strict-Transport-Security'));
     }
 
+    /**
+     * @return list<array{int, bool, bool, string}>
+     */
     public static function provideHstsHeaders(): array
     {
         return [
@@ -51,6 +51,16 @@ class ForcedSslListenerTest extends ListenerTestCase
             [3600, true, true, 'max-age=3600; includeSubDomains; preload'],
             [3600, false, true, 'max-age=3600; preload'],
         ];
+    }
+
+    /**
+     * @return iterable<array{int, bool, bool}>
+     */
+    public static function provideHstsOptions(): iterable
+    {
+        foreach (self::provideHstsHeaders() as [$hstsMaxAge, $hstsSubdomains, $hstsPreload]) {
+            yield [$hstsMaxAge, $hstsSubdomains, $hstsPreload];
+        }
     }
 
     public function testForcedSslSkipsSubReqs(): void

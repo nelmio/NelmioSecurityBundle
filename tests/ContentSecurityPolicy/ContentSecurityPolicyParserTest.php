@@ -14,13 +14,12 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ContentSecurityPolicyParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ContentSecurityPolicyParserTest extends TestCase
 {
-    /**
-     * @dataProvider keywordsProvider
-     */
+    #[DataProvider('keywordsProvider')]
     public function testQuotesKeywords(string $source, string $expected): void
     {
         $parser = new ContentSecurityPolicyParser();
@@ -63,10 +62,9 @@ class ContentSecurityPolicyParserTest extends TestCase
     }
 
     /**
-     * @dataProvider keywordOnlyDirectivesProvider
-     *
      * @param list<string> $sourceList
      */
+    #[DataProvider('keywordOnlyDirectivesProvider')]
     public function testQuotesAllValuesOfKeywordOnlyDirectives(string $directive, array $sourceList, string $expected): void
     {
         $parser = new ContentSecurityPolicyParser();

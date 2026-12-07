@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class ContentSecurityPolicyTest extends WebTestCase
@@ -42,9 +43,7 @@ final class ContentSecurityPolicyTest extends WebTestCase
         );
     }
 
-    /**
-     * @dataProvider provideInvalidRequests
-     */
+    #[DataProvider('provideInvalidRequests')]
     public function testPostReportWithInvalidRequests(?string $content, int $statusCode, string $errorContent): void
     {
         $client = static::createClient();

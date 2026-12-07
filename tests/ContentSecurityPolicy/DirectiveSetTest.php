@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -30,10 +31,9 @@ class DirectiveSetTest extends TestCase
     private const UA_FIREFOX_RECENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:150.0) Gecko/20100101 Firefox/150.0';
 
     /**
-     * @dataProvider provideVariousConfig
-     *
      * @param array<string, list<string>|true> $directives
      */
+    #[DataProvider('provideVariousConfig')]
     public function testFromConfig(string $expected, string $ua, array $directives): void
     {
         $ds = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => array_merge(['level1_fallback' => true], $directives)], 'enforce');
@@ -439,9 +439,8 @@ class DirectiveSetTest extends TestCase
      * Safari gets the CSP Level 2 and 3 directives, as Chrome and Firefox do.
      *
      * @see https://github.com/nelmio/NelmioSecurityBundle/issues/395
-     *
-     * @dataProvider provideModernBrowsers
      */
+    #[DataProvider('provideModernBrowsers')]
     public function testModernBrowsersGetTheLevel2And3Directives(string $userAgent): void
     {
         $directiveSet = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => [
@@ -487,8 +486,6 @@ class DirectiveSetTest extends TestCase
     }
 
     /**
-     * @dataProvider provideConfigAndSignatures
-     *
      * @param array<string, list<string>> $signatures
      *
      * @phpstan-param array<string, array{
@@ -496,6 +493,7 @@ class DirectiveSetTest extends TestCase
      *     report?: array<string, mixed>,
      * }> $config
      */
+    #[DataProvider('provideConfigAndSignatures')]
     public function testBuildHeaderValueWithInlineSignatures(string $expected, array $config, array $signatures): void
     {
         $directive = DirectiveSet::fromConfig(new PolicyManager(), $config, 'enforce');
@@ -640,10 +638,9 @@ class DirectiveSetTest extends TestCase
     /**
      * Firefox gets child-src, and the directives it does not support, which it ignores.
      *
-     * @dataProvider provideChildSrcConfig
-     *
      * @param array<string, list<string>|true> $directives
      */
+    #[DataProvider('provideChildSrcConfig')]
     public function testFirefoxGetsChildSrc(string $expected, string $userAgent, array $directives): void
     {
         $directiveSet = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => ['level1_fallback' => false] + $directives], 'enforce');
@@ -686,7 +683,7 @@ class DirectiveSetTest extends TestCase
         $directiveSet = new DirectiveSet(new PolicyManager());
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('The CSP directive "script-src" requires a value.');
+        $this->expectExceptionMessageIsOrContains('The CSP directive "script-src" requires a value.');
 
         $directiveSet->setDirective('script-src', true);
     }
@@ -705,7 +702,7 @@ class DirectiveSetTest extends TestCase
         $directiveSet = new DirectiveSet(new PolicyManager());
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown CSP directive name: navigate-to');
+        $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: navigate-to');
 
         $directiveSet->setDirective('navigate-to', "'self'");
     }
@@ -713,16 +710,15 @@ class DirectiveSetTest extends TestCase
     /**
      * These directives left the Content Security Policy specification: deprecated in 3.10, removed in 4.0.
      *
-     * @dataProvider provideRemovedDirectives
-     *
      * @param string|true $value
      */
+    #[DataProvider('provideRemovedDirectives')]
     public function testRemovedDirectivesAreRejected(string $name, $value): void
     {
         $directiveSet = new DirectiveSet(new PolicyManager());
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown CSP directive name: '.$name);
+        $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: '.$name);
 
         $directiveSet->setDirective($name, $value);
     }

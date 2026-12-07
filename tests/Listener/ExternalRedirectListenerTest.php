@@ -16,6 +16,7 @@ namespace Nelmio\SecurityBundle\Tests\Listener;
 use Nelmio\SecurityBundle\EventListener\ExternalRedirectListener;
 use Nelmio\SecurityBundle\ExternalRedirect\AllowListBasedTargetValidator;
 use Nelmio\SecurityBundle\ExternalRedirect\ExternalRedirectResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,9 +24,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ExternalRedirectListenerTest extends ListenerTestCase
 {
-    /**
-     * @dataProvider provideRedirectMatcher
-     */
+    #[DataProvider('provideRedirectMatcher')]
     public function testRedirectMatcher(string $source, string $target, bool $expected): void
     {
         $listener = new ExternalRedirectListener(true);
@@ -73,9 +72,7 @@ class ExternalRedirectListenerTest extends ListenerTestCase
         $this->filterResponse($listener, 'http://foo.com/', 'http://bar.com/');
     }
 
-    /**
-     * @dataProvider provideRedirectOverrides
-     */
+    #[DataProvider('provideRedirectOverrides')]
     public function testRedirectOverridesWithForwardAs(
         string $override,
         ?string $forwardAs,
@@ -149,10 +146,9 @@ class ExternalRedirectListenerTest extends ListenerTestCase
     }
 
     /**
-     * @dataProvider provideRedirectAllowedListFailing
-     *
      * @param list<string> $allowList
      */
+    #[DataProvider('provideRedirectAllowedListFailing')]
     public function testRedirectDoesNotSkipNonAllowedDomains(array $allowList, string $domain): void
     {
         $this->expectException(HttpException::class);
@@ -173,10 +169,9 @@ class ExternalRedirectListenerTest extends ListenerTestCase
     }
 
     /**
-     * @dataProvider provideRedirectAllowedListPassing
-     *
      * @param list<string> $allowList
      */
+    #[DataProvider('provideRedirectAllowedListPassing')]
     public function testRedirectSkipsAllowedDomains(array $allowList, string $domain): void
     {
         $listener = new ExternalRedirectListener(true, null, null, $allowList);
