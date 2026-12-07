@@ -26,17 +26,6 @@ the ``config/bundles.php`` file of your project::
         // ...
     ];
 
-In order to inject ``ContentSecurityPolicyListener`` in a service, it needs to be manually configured:
-
-.. code-block:: yaml
-
-    # config/services.yaml
-    services:
-        App\CustomService:
-            arguments:
-                - '@nelmio_security.csp_listener'
-
-
 Features
 --------
 
@@ -49,19 +38,17 @@ Features
   them. Note that they will not be encrypted, but signed only. The contents will still be
   visible to the user.
 
-* **Clickjacking Protection**: X-Frame-Options header is added to all responses to prevent your
-  site from being put in a frame/iframe. This can have serious security implications as it has
-  been demonstrated time and time again with Facebook and others. You can allow framing of your
-  site from itself or from anywhere on a per-URL basis.
+* **Clickjacking Protection**: ``X-Frame-Options`` header is added to all responses to prevent your
+  site from being put in a frame/iframe. You can allow framing of your site from itself or from
+  anywhere on a per-URL basis.
 
 * **External Redirects Detection**: Redirecting from your site to arbitrary URLs based on user
   input can be exploited to confuse users into clicking links that seemingly point to valid
-  sites while they in fact lead to malicious content. It also may be possible to gain PageRank
-  that way.
+  sites while they in fact lead to malicious content.
 
-* **Forced HTTPS/SSL Handling**: This forces all requests to go through SSL. It will also
-  send `HSTS`_ headers so that modern browsers supporting it can make users use HTTPS
-  even if they enter URLs without https, avoiding attacks on public Wi-Fi.
+* **Forced HTTPS/SSL Handling**: This forces all requests to go through HTTPS. It can also
+  send `HSTS`_ headers so that browsers use HTTPS even if users enter URLs without https,
+  avoiding attacks on public Wi-Fi.
 
 * **Flexible HTTPS/SSL Handling**: If you don't want to force all users to use HTTPS, you should
   at least use secure session cookies and force SSL for logged-in users. But then logged-in users
@@ -73,7 +60,7 @@ Features
   This disables the feature that some browsers have which uses content sniffing to determine if the response is a valid
   script file or not.
 
-* (DEPRECATED) **XSS Protection**: Enables/Disables Microsoft XSS Protection on compatible browsers (IE 8 and newer).
+* (DEPRECATED) **XSS Protection**: Sets the legacy ``X-XSS-Protection`` header for old browsers.
 
 * **Referrer Policy**: ``Referrer-Policy`` header is added to all responses to control the ``Referer`` header
   that is added to requests made from your site, and for navigations away from your site by browsers.
@@ -224,12 +211,17 @@ An optional ``content_types`` key lets you restrict the Content Security Policy
 headers only on some HTTP response given their content type.
 
 Finally, an optional ``hosts`` key lets you configure which hostnames (e.g. ``foo.example.org``)
-the CSP rule should be enforced on. If the list is empty (it is by default), all
-hostnames will use the CSP rule.
+the CSP rule should be enforced on. The hostnames are compared as is, they are not regular
+expressions. If the list is empty (it is by default), all hostnames will use the CSP rule.
 
 If the ``content_types`` and ``hosts`` options don’t fit your needs, you can also configure a service implementing
 ``Symfony\Component\HttpFoundation\RequestMatcherInterface`` as ``request_matcher``. Then the ``content_types`` and ``hosts``
 options are no longer used.
+
+.. note::
+
+    The headers are not added to redirect responses, and a ``Content-Security-Policy`` or
+    ``Content-Security-Policy-Report-Only`` header already set on the response is left untouched.
 
 .. code-block:: yaml
 
@@ -276,15 +268,7 @@ In addition, the configuration only reports but doesn't enforce the policy that
 JavaScript may only be executed when it comes from the same server.
 
 The bundle provides a default reporting implementation that logs violations as notices
-to the default logger, to enable add the following to your ``routes.yaml``:
-
-.. code-block:: yaml
-
-    # config/routes.yaml
-    nelmio_security:
-        path:     /my-csp-report
-        defaults: { _controller: nelmio_security.csp_reporter_controller::indexAction }
-        methods:  [POST]
+to the default logger. It needs a route to be declared, see `Reporting`_.
 
 (Optional) Use **report_logger_service** to log to the ``'security'`` channel:
 
@@ -437,7 +421,8 @@ The ``sandbox`` directive applies an ``<iframe>``-like sandbox to the page. Set 
     header, so it has no effect under ``report``.
 
 `Trusted Types`_ are configured with ``require-trusted-types-for`` and
-``trusted-types``. Values are quoted automatically:
+``trusted-types``. The keywords (``script``, ``allow-duplicates``, ``none``) are quoted
+automatically, the policy names are sent as is:
 
 .. code-block:: yaml
 
@@ -449,7 +434,8 @@ The ``sandbox`` directive applies an ``<iframe>``-like sandbox to the page. Set 
                 trusted-types: ['default', 'my-policy', 'allow-duplicates']
 
 The other Level 3 directives (``fenced-frame-src``, ``webrtc``, ``worker-src``,
-``manifest-src``, ``report-to``) are configured as any source list.
+``manifest-src``) are configured as any source list. ``report-to`` takes the name of
+a single reporting endpoint.
 
 Strict CSP
 ~~~~~~~~~~
@@ -523,8 +509,8 @@ compute the message digest and insert it in your headers.
     {% endcspstyle %}
 
 If you're not using Twig, you can use message digest with the
-``ContentSecurityPolicyListener``, it will automatically compute the message
-digest and add it to the response CSP header::
+``ContentSecurityPolicyListener``, which is autowirable. It will automatically compute the
+message digest and add it to the response CSP header::
 
     $listener->addScript("<script>
         window.api_key = '{{ api_key }}';
@@ -628,8 +614,10 @@ This only ever happens where ``data_collector.dump`` exists, which is your devel
 Reporting
 ~~~~~~~~~
 
-Using the ``report-uri`` you can easily collect violation using the ``ContentSecurityPolicyController``.
-Here's an configuration example using ``routes.yaml``:
+Browsers send a report to the ``report-uri`` each time a policy is violated. The bundle provides the
+``ContentSecurityPolicyController`` to collect these reports: it filters the noise, dispatches a
+``Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\ReportEvent`` and logs each violation.
+Declare a route for it, with the path used in ``report-uri``:
 
 .. code-block:: yaml
 
@@ -664,12 +652,12 @@ This part of the configuration helps to filter noise collected by this endpoint:
                     browser_bugs: true
                     # Filter false positive reports given known injected scripts
                     injected_scripts: true
-                    # You can add you custom filter rules by implementing Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\NoiseDetectorInterface
+                    # You can add your custom filter rules by implementing Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\NoiseDetectorInterface
                     # and tag the service with "nelmio_security.csp_report_filter"
                 dismiss:
                     # A list of key-values that should be dismissed
                     # A key is either a domain or a regular expression
-                    # A value is a source or an array of source. The '*' wilcard is accepted
+                    # A value is a directive or an array of directives. The '*' wildcard is accepted
                     '/^data:/': 'script-src'
                     '/^https?:\/\/\d+\.\d+\.\d+\.\d+(:\d+)*/': '*'
                     'maxcdn.bootstrapcdn.com': '*'
@@ -743,21 +731,20 @@ Clickjacking Protection
 -----------------------
 
 Most websites do not use frames and do not need to be frame-able. This is a
-common attack vector for which all current browsers (IE8+, Opera10.5+,
-Safari4+, Chrome4+ and Firefox3.7+) have a solution. An extra header sent by
+common attack vector for which all browsers have a solution. An extra header sent by
 your site will tell the browser that it can not be displayed in a frame.
 Browsers react by showing a short explanation instead of the content, or a blank page.
 
-The valid values for the ``X-Frame-Options`` header are ``DENY``(prevent framing
+The valid values for the ``X-Frame-Options`` header are ``DENY`` (prevent framing
 from all pages) and ``SAMEORIGIN`` (prevent framing from all pages not on the
 same domain). Additionally this bundle supports the ``ALLOW`` option which
 skips the creation of the header for the matched URLs, if you want to allow a
 few URLs and then DENY everything else.
 
-One more option, as of yet `not well supported`_, is to use ``ALLOW-FROM uri``
-where ``uri`` can be any origin URL, from ``example.org`` to
-``https://example.org:123/sub/path``. This lets you specify exactly which domain
-can embed your site, in case you have a multi-domain setup.
+One more option is ``ALLOW-FROM uri``, where ``uri`` can be any origin URL, from
+``example.org`` to ``https://example.org:123/sub/path``. It is `obsolete`_ and ignored
+by current browsers: to specify exactly which domains can embed your site, use the
+``frame-ancestors`` directive of the `Content Security Policy`_ instead.
 
 Default configuration (deny everything):
 
@@ -786,7 +773,7 @@ Allow list configuration (deny all but a few URLs):
             content_types: []
             hosts: []
 
-Apply to certain hosts:
+Apply to certain hosts, given as regular expressions:
 
 .. code-block:: yaml
 
@@ -813,8 +800,11 @@ You can also of course only deny a few critical URLs, while leaving the rest alo
             content_types: []
             hosts: []
 
-An optional ``content_types`` key lets you restrict the X-Frame-Options header
+An optional ``content_types`` key lets you restrict the ``X-Frame-Options`` header
 only on some HTTP response given their content type.
+
+The header is not added to redirect responses, and an ``X-Frame-Options`` header already
+set on the response is left untouched.
 
 .. note::
 
@@ -836,7 +826,7 @@ You can log those (it's logged at warning level) by turning on logging:
         external_redirects:
             log: true
 
-You can abort (they are replaced by a 403 response) the redirects:
+You can abort the redirects (they are replaced by a 403 response):
 
 .. code-block:: yaml
 
@@ -887,8 +877,8 @@ subdomains if needed.
                 - twitter.com
                 - facebook.com
 
-If you have a controller that can redirect to another host, you can also use `ExternalRedirectResponse` to allow the
-redirect without having to configure the hosts globally. Any hosts passed to `ExternalRedirectResponse` are in
+If you have a controller that can redirect to another host, you can also use ``ExternalRedirectResponse`` to allow the
+redirect without having to configure the hosts globally. Any hosts passed to ``ExternalRedirectResponse`` are in
 addition to those already configured globally.
 
 .. code-block:: yaml
@@ -916,8 +906,9 @@ addition to those already configured globally.
 Forced HTTPS/SSL Handling
 -------------------------
 
-By default, this option forces your entire site to use SSL, always. It redirect
-all users reaching the site with a http:// URL to a https:// URL with a 302 response.
+By default, this option forces your entire site to use SSL, always. It redirects
+all safe requests (``GET``, ``HEAD``, etc.) reaching the site with a ``http://`` URL to the
+``https://`` URL with a 302 response. Other requests, such as ``POST``, are not redirected.
 
 The base configuration for this is the following:
 
@@ -959,7 +950,7 @@ hostnames as regular expressions:
         forced_ssl:
             enabled: true
             hosts:
-                - ^\.example\.org$
+                - '\.example\.org$'
 
 To change the way the redirect is done to a permanent redirect for example, you can set:
 
@@ -977,9 +968,9 @@ be accessed using SSL. If a user enters a ``http://`` URL, the browser will conv
 it to ``https://`` automatically, and will do so before making any request, which
 prevents man-in-the-middle attacks.
 
-The browser will cache the value for as long as the specified ``hsts_max_age``
-(in seconds), and if you turn on the ``hsts_subdomains`` option, the behavior
-will be applied to all subdomains as well.
+The header is sent once ``hsts_max_age`` is set. The browser will cache the value
+for as long as the specified ``hsts_max_age`` (in seconds), and if you turn on the
+``hsts_subdomains`` option, the behavior will be applied to all subdomains as well.
 
 .. code-block:: yaml
 
@@ -990,8 +981,8 @@ will be applied to all subdomains as well.
             hsts_subdomains: true
 
 You can also tell the browser to add your site to the list of known HSTS sites,
-by enabling ``hsts_preload``. Once your site has appeared in the Chrome and
-Firefox preload lists, then new users who come to your site will already be
+by enabling ``hsts_preload``. Once your site has appeared in the preload list
+shipped with browsers, new users who come to your site will already be
 redirected to HTTPS URLs.
 
 .. code-block:: yaml
@@ -1004,11 +995,10 @@ redirected to HTTPS URLs.
 
 .. note::
 
-    A value of at least 1 year is currently `required by Chrome`_ and
-    `also required by Firefox`_. ``hsts_subdomains`` must also be enabled for
-    preloading to work.
+    The `HSTS Preload List`_ requires a value of at least 1 year, and
+    ``hsts_subdomains`` must also be enabled for preloading to work.
 
-You can speed up the inclusion process by submitting your site to the `HSTS Preload List`_.
+Your site is only added to the list once you have submitted it to the `HSTS Preload List`_.
 
 A small word of caution: While HSTS is great for security, it means that if the
 browser can not establish your SSL certificate is valid, it will not allow the
@@ -1053,11 +1043,11 @@ If you use the remember-me functionality, you would also mark that one as secure
 
 Now if you do this, you have two problems. First, insecure pages will not be
 able to use the session anymore, which can be inconvenient. Second, if a logged
-in user gets to a non-HTTPS page of your site, it is seen as anonymous since
-his browser will not send the session cookie. To fix this, this bundle sets a
-new insecure cookie(``flexible_ssl.cookie_name``, defaults to ``auth``) once a
+in user gets to a non-HTTPS page of your site, they are seen as anonymous since
+their browser will not send the session cookie. To fix this, this bundle sets a
+new insecure cookie (``flexible_ssl.cookie_name``, defaults to ``auth``) once a
 user logs in. That way, if any page is accessed insecurely by a logged in user,
-he is redirected to the secure version of the page, and his session is then
+they are redirected to the secure version of the page, and their session is then
 visible to the framework.
 
 Enabling the ``flexible_ssl`` option of the NelmioSecurityBundle will make sure
@@ -1075,29 +1065,20 @@ secure, even if you leave the setting to false.
             cookie_name: auth
             unsecured_logout: false
 
-You have to configure one more thing in your security configuration though:
-every firewall should have our logout listener added, so that the special
-``auth`` cookie can be cleared when users log out. You can do it as such:
-
-.. code-block:: yaml
-
-    # config/packages/security.yaml
-    security:
-        firewalls:
-            somename:
-                # ...
-                logout:
-                    handlers:
-                        - nelmio_security.flexible_ssl_listener
+The ``auth`` cookie is cleared automatically when users log out.
 
 On logout, if you would like users to be redirected to an unsecure page set
 ``unsecured_logout`` to true.
 
+.. caution::
+
+    ``flexible_ssl`` and ``forced_ssl`` can not be enabled together.
+
 Content Type Sniffing
 ---------------------
 
-Disables the content type sniffing for script resources. Forces the browser to only execute script files with valid
-content type headers. This requires using `a non-standard nosniff header from Microsoft`_.
+Disables the content type sniffing for script and style resources. Forces the browser to only load them when they
+are served with a valid content type, by sending the `X-Content-Type-Options`_ header with the ``nosniff`` value.
 
 .. code-block:: yaml
 
@@ -1111,10 +1092,11 @@ XSS Protection (DEPRECATED)
 
 .. caution::
 
-    This feature is non-standard and deprecated. It is recommended to use CSP instead : https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-XSS-Protection
+    This feature is deprecated since version 3.4 and will be removed in 4.0. The header is non-standard
+    and no longer supported by current browsers: use the `Content Security Policy`_ without
+    ``'unsafe-inline'`` instead.
 
-Enables or disables Microsoft XSS Protection on compatible browsers.
-This requires using `a non-standard X-XSS-Protection header from Microsoft`_.
+Enables or disables the XSS filter of old browsers, by sending the non-standard `X-XSS-Protection`_ header.
 
 .. code-block:: yaml
 
@@ -1181,7 +1163,7 @@ Basic configuration:
         permissions_policy:
             enabled: true
             policies:
-                payment: default              # Use default allowlist for payment directive
+                fullscreen: default           # Use the default allowlist of the fullscreen directive
                 camera: []                    # Disable camera for all origins
                 microphone: ['self']          # Allow microphone for same origin only
                 geolocation: ['*']            # Allow geolocation for all origins
@@ -1191,12 +1173,12 @@ The above configuration would generate the following header:
 
 .. code-block:: text
 
-    Permissions-Policy: camera=(), microphone=(self), geolocation=(*), payment=(self "https://payments.example.com")
+    Permissions-Policy: fullscreen=(self), camera=(), microphone=(self), geolocation=(*), payment=(self "https://payments.example.com")
 
 Supported directive values:
 
 * ``~`` or ``null`` to disable the directive entirely (default)
-* ``default`` to use the default allowlist for the directive defined in the _`specifications`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy
+* ``default`` to use the default allowlist of the directive, as defined in the `permissions policy`_ specification
 * ``[]`` or empty array - Disallows the feature for all origins
 * ``['self']`` - Allows the feature for the same origin as the document
 * ``['*']`` - Allows the feature for all origins
@@ -1350,7 +1332,7 @@ Path-based configuration with different policies:
                     coop: unsafe-none
                     corp: same-site
 
-Report-Only mode (testing without blocking):
+Report-Only mode (testing without blocking), set with ``report_only`` next to the policies of a path:
 
 .. code-block:: yaml
 
@@ -1361,14 +1343,11 @@ Report-Only mode (testing without blocking):
             paths:
                 # Test strict isolation without blocking (reports violations only)
                 '^/.*':
-                    coep:
-                        value: require-corp
-                        report_only: true
-                    coop:
-                        value: same-origin
-                        report_only: true
+                    coep: require-corp
+                    coop: same-origin
+                    report_only: true
 
-Report violations to an endpoint:
+Report violations to an endpoint, named with ``report_to``:
 
 .. code-block:: yaml
 
@@ -1378,12 +1357,9 @@ Report violations to an endpoint:
             enabled: true
             paths:
                 '^/.*':
-                    coep:
-                        value: require-corp
-                        report_to: "coi-endpoint"
-                    coop:
-                        value: same-origin
-                        report_to: "coi-endpoint"
+                    coep: require-corp
+                    coop: same-origin
+                    report_to: coi-endpoint
 
 Combine Report-Only with reporting endpoint (test and monitor):
 
@@ -1395,20 +1371,19 @@ Combine Report-Only with reporting endpoint (test and monitor):
             enabled: true
             paths:
                 '^/.*':
-                    coep:
-                        value: require-corp
-                        report_only: true
-                        report_to: "coi-endpoint"
-                    coop:
-                        value: same-origin
-                        report_only: true
-                        report_to: "coi-endpoint"
+                    coep: require-corp
+                    coop: same-origin
+                    report_only: true
+                    report_to: coi-endpoint
 
 .. note::
 
-    When using ``report-to``, you need to configure the Reporting API endpoints separately
-    using the ``Report-To`` or ``Reporting-Endpoints`` headers. This is typically done with
-    the CSP ``report-to`` directive or a separate listener.
+    When using ``report_to``, you need to declare the Reporting API endpoints yourself
+    with the ``Reporting-Endpoints`` header (see `Reporting API`_), for instance from a listener
+    on the ``kernel.response`` event: the bundle does not send this header.
+
+The first path matching the request applies. Only the headers set for that path are sent, and
+no header is added to redirect responses.
 
 Header descriptions:
 
@@ -1416,7 +1391,7 @@ Header descriptions:
 
 Controls whether cross-origin resources can be embedded in the page.
 
-* ``unsafe-none`` (default) - No restrictions on embedding cross-origin resources
+* ``unsafe-none`` (browser default) - No restrictions on embedding cross-origin resources
 * ``require-corp`` - Cross-origin resources must have appropriate CORP headers
 * ``credentialless`` - Allow cross-origin resources without credentials
 
@@ -1425,7 +1400,7 @@ Controls whether cross-origin resources can be embedded in the page.
 Controls whether a document can open cross-origin windows and prevents other origins
 from opening your page in a popup.
 
-* ``unsafe-none`` (default) - No restrictions
+* ``unsafe-none`` (browser default) - No restrictions
 * ``same-origin-allow-popups`` - Allows opening popups to other origins
 * ``same-origin`` - Strict same-origin policy for all windows
 * ``noopener-allow-popups`` - Allow popups but with noopener behavior
@@ -1434,7 +1409,7 @@ from opening your page in a popup.
 
 Controls which origins can load this resource.
 
-* ``same-site`` (default) - Only same-site requests can load the resource
+* ``same-site`` - Only same-site requests can load the resource
 * ``same-origin`` - Only same-origin requests can load the resource
 * ``cross-origin`` - Any origin can load the resource
 
@@ -1443,24 +1418,16 @@ Controls which origins can load this resource.
 Both COEP and COOP support a "Report-Only" mode where violations are reported but not blocked.
 This is useful for testing policies before enforcing them.
 
-For simple configurations without reporting, use the string format::
+``report_only`` and ``report_to`` are set per path and apply to both COEP and COOP::
 
-    coep: require-corp
-    coop: same-origin
+    '^/.*':
+        coep: require-corp
+        coop: same-origin
+        report_only: true        # Uses the Cross-Origin-*-Policy-Report-Only headers
+        report_to: endpoint      # Sends violations to the named endpoint
 
-For advanced configurations with Report-Only mode or violation reporting, use the expanded format::
-
-    coep:
-        value: require-corp
-        report_only: true        # Uses Cross-Origin-Embedder-Policy-Report-Only header
-        report_to: "endpoint"    # Sends violations to named endpoint
-    coop:
-        value: same-origin
-        report_only: true        # Uses Cross-Origin-Opener-Policy-Report-Only header
-        report_to: "endpoint"    # Sends violations to named endpoint
-
-You can use any combination of these options. Both ``report_only`` and ``report_to`` are optional
-and can be used independently or together.
+Both options are optional and can be used independently or together. They do not apply to CORP,
+which has no Report-Only mode.
 
 .. note::
 
@@ -1476,21 +1443,19 @@ and can be used independently or together.
     before switching to enforce mode.
 
 .. _`Symfony Flex`: https://symfony.com/doc/current/setup/flex.html
-.. _`HSTS`: http://tools.ietf.org/html/draft-hodges-strict-transport-sec-02
+.. _`HSTS`: https://datatracker.ietf.org/doc/html/rfc6797
 .. _`Content Security Policy 1.0`: https://www.w3.org/TR/2012/CR-CSP-20121115/
 .. _`Content Security Policy 2.0`: https://www.w3.org/TR/2015/CR-CSP2-20150721/
 .. _`Content Security Policy 3.0`: https://www.w3.org/TR/CSP3/
 .. _`Trusted Types`: https://www.w3.org/TR/trusted-types/
 .. _`strict CSP`: https://web.dev/articles/strict-csp
-.. _`JSON payload`: https://developer.mozilla.org/en-US/docs/Security/CSP/Using_CSP_violation_reports#Sample_violation_report
-.. _`not well supported`: https://developer.mozilla.org/en-US/docs/Web/HTTP/X-Frame-Options
-.. _`HTTP Strict Transport Security (HSTS)`: http://tools.ietf.org/html/draft-hodges-strict-transport-sec-02
-.. _`required by Chrome`: https://hstspreload.org/
-.. _`also required by Firefox`: https://blog.mozilla.org/security/2012/11/01/preloading-hsts/
+.. _`JSON payload`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/report-uri
+.. _`obsolete`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options
+.. _`HTTP Strict Transport Security (HSTS)`: https://datatracker.ietf.org/doc/html/rfc6797
 .. _`HSTS Preload List`: https://hstspreload.org/
-.. _`Can I use HSTS?`: http://caniuse.com/#feat=stricttransportsecurity
-.. _`a non-standard nosniff header from Microsoft`: http://msdn.microsoft.com/en-us/library/ie/gg622941.aspx
-.. _`a non-standard X-XSS-Protection header from Microsoft`: http://blogs.msdn.com/b/ieinternals/archive/2011/01/31/controlling-the-internet-explorer-xss-filter-with-the-x-xss-protection-http-header.aspx
+.. _`Can I use HSTS?`: https://caniuse.com/stricttransportsecurity
+.. _`X-Content-Type-Options`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options
+.. _`X-XSS-Protection`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-XSS-Protection
 .. _`referrer policies`: https://www.w3.org/TR/referrer-policy/#referrer-policies
 .. _`Reporting API`: https://www.w3.org/TR/reporting-1/
 .. _`permissions policy`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy
