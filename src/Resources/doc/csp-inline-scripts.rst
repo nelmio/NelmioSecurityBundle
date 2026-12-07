@@ -166,6 +166,75 @@ With Webpack Encore, add the nonce to the tags rendered by ``encore_entry_script
 
 All the script tags of a response get the same nonce, and all its link tags get the style nonce.
 
+Reusing the nonces across Turbo visits
+--------------------------------------
+
+Turbo Drive and Turbo Frames fetch the next page and insert it into the current document. The policy of
+a document does not change once it is loaded, so the scripts and styles of the inserted page must carry
+the nonces of the first page, not new ones.
+
+Have the responses reuse the nonces the page sends back in two request headers:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            nonce:
+                request_headers:
+                    script: X-CSP-Script-Nonce
+                    style: X-CSP-Style-Nonce
+
+Turbo puts the nonce of ``<meta name="csp-nonce">`` on the stylesheet of its progress bar, and on the
+scripts that carry no nonce of their own: give it the style nonce, and keep the script nonce in a second
+meta tag. Put the nonces in the ``nonce`` attribute, never in ``content``: browsers hide the ``nonce``
+attribute from the page, not ``content``, which a style injected into the page can read.
+
+.. code-block:: html+twig
+
+    <meta name="csp-nonce" nonce="{{ csp_nonce('style') }}">
+    <meta name="csp-script-nonce" nonce="{{ csp_nonce('script') }}">
+
+.. caution::
+
+    Never give ``<meta name="csp-nonce">`` the script nonce: Turbo would put it on every script of an
+    inserted page that carries no nonce, including a script injected into the page, which a full page
+    load blocks.
+
+Then send both nonces back with every request Turbo makes. Browsers also hide the nonces from the copy
+of the page Turbo keeps in its cache, so on a page rendered from that cache (a preview, or the back
+button), Turbo would give each script the nonce of the meta tag: write back the nonce each script was
+loaded with, which the browser still knows:
+
+.. code-block:: javascript
+
+    document.addEventListener('turbo:before-fetch-request', (event) => {
+        const headers = event.detail.fetchOptions.headers;
+        const scriptNonce = document.querySelector('meta[name="csp-script-nonce"]')?.nonce;
+        const styleNonce = document.querySelector('meta[name="csp-nonce"]')?.nonce;
+
+        if (scriptNonce) {
+            headers['X-CSP-Script-Nonce'] = scriptNonce;
+        }
+        if (styleNonce) {
+            headers['X-CSP-Style-Nonce'] = styleNonce;
+        }
+    });
+
+    document.addEventListener('turbo:before-render', (event) => {
+        event.detail.newBody.querySelectorAll('script').forEach((script) => {
+            if (script.nonce && !script.getAttribute('nonce')) {
+                script.setAttribute('nonce', script.nonce);
+            }
+        });
+    });
+
+Scripts and styles keep distinct nonces, and a full page load, which sends no header, gets new ones. A
+header is only reused when it holds a base64 nonce of at least 128 bits: any other value is ignored, and
+the response gets a new nonce. A response varies on the headers of the nonces it uses
+(``Vary: X-CSP-Script-Nonce, X-CSP-Style-Nonce``), so that a cache does not serve markup rendered with
+the nonces of one page to another.
+
 The Symfony Debug Toolbar
 -------------------------
 
