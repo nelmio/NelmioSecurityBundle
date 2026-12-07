@@ -23,6 +23,28 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class Report
 {
+    public const REPORTING_API_CONTENT_TYPE = 'application/reports+json';
+
+    /**
+     * Maps the body of a Reporting API "csp-violation" report to the names
+     * the deprecated report-uri payload uses.
+     *
+     * @see https://www.w3.org/TR/CSP3/#reporting
+     */
+    private const REPORTING_API_KEYS = [
+        'documentURL' => 'document-uri',
+        'referrer' => 'referrer',
+        'blockedURL' => 'blocked-uri',
+        'effectiveDirective' => 'effective-directive',
+        'originalPolicy' => 'original-policy',
+        'disposition' => 'disposition',
+        'statusCode' => 'status-code',
+        'sample' => 'script-sample',
+        'sourceFile' => 'source-file',
+        'lineNumber' => 'line-number',
+        'columnNumber' => 'column-number',
+    ];
+
     private const STRING_FIELDS = [
         'document-uri',
         'referrer',
@@ -159,7 +181,32 @@ final class Report
         return $this->userAgent;
     }
 
+    /**
+     * Creates a report from the payload of the deprecated report-uri directive (`{"csp-report": {...}}`),
+     * or from the first CSP violation of a Reporting API payload (`application/reports+json`).
+     *
+     * Use {@see allFromRequest()} to get every report of a Reporting API batch.
+     */
     public static function fromRequest(Request $request): self
+    {
+        $reports = self::allFromRequest($request);
+
+        if ([] === $reports) {
+            throw new MissingCspReportException('Content-Security-Policy Endpoint called without any "csp-violation" report', 400);
+        }
+
+        return $reports[0];
+    }
+
+    /**
+     * Creates the reports the request holds, whatever its format.
+     *
+     * The payload of the deprecated report-uri directive holds a single report. The Reporting API
+     * (report-to directive) delivers batches, where the reports of other types are ignored.
+     *
+     * @return list<self>
+     */
+    public static function allFromRequest(Request $request): array
     {
         $content = $request->getContent();
 
@@ -173,6 +220,21 @@ final class Report
             throw new InvalidPayloadException('Content-Security-Policy Endpoint called with invalid JSON data', 400);
         }
 
+        $userAgent = $request->headers->get('User-Agent');
+
+        if (\is_array($json) && self::isReportingApiPayload($request, $json)) {
+            $reports = [];
+            foreach ($json as $item) {
+                if (!\is_array($item) || 'csp-violation' !== ($item['type'] ?? null) || !\is_array($item['body'] ?? null)) {
+                    continue;
+                }
+
+                $reports[] = self::fromReportingApiBody($item['body'], \is_string($item['user_agent'] ?? null) ? $item['user_agent'] : $userAgent);
+            }
+
+            return $reports;
+        }
+
         if (!\is_array($json) || !isset($json['csp-report'])) {
             throw new MissingCspReportException('Content-Security-Policy Endpoint called without "csp-report" data', 400);
         }
@@ -180,7 +242,7 @@ final class Report
         $report = $json['csp-report'];
 
         if (!\is_array($report) || [] === $report) {
-            return new self();
+            return [new self()];
         }
 
         foreach (self::STRING_FIELDS as $field) {
@@ -201,6 +263,62 @@ final class Report
         $report['effective-directive'] = $effective;
         $report['blocked-uri'] = $blocked;
 
-        return new self($report, $request->headers->get('User-Agent'));
+        return [new self($report, $userAgent)];
+    }
+
+    /**
+     * Creates a report from the body of a Reporting API "csp-violation" report.
+     *
+     * The keys are renamed to the ones of the report-uri payload, so that the noise detectors,
+     * the log formatters and the event listeners handle both formats alike.
+     * The values that do not have the expected type are left out.
+     *
+     * @param array<mixed> $body
+     */
+    public static function fromReportingApiBody(array $body, ?string $userAgent = null): self
+    {
+        $data = [];
+        foreach (self::REPORTING_API_KEYS as $apiKey => $key) {
+            if (!isset($body[$apiKey])) {
+                continue;
+            }
+
+            $value = $body[$apiKey];
+            if (\in_array($key, self::STRING_FIELDS, true) ? \is_string($value) : \is_int($value)) {
+                $data[$key] = $value;
+            }
+        }
+
+        if (isset($data['effective-directive'])) {
+            $data['violated-directive'] = $data['effective-directive'];
+        }
+
+        /** @phpstan-var ReportData $reportData */
+        $reportData = $data;
+
+        return new self($reportData, $userAgent);
+    }
+
+    /**
+     * @param array<mixed> $json
+     */
+    private static function isReportingApiPayload(Request $request, array $json): bool
+    {
+        if (str_starts_with((string) $request->headers->get('Content-Type'), self::REPORTING_API_CONTENT_TYPE)) {
+            return true;
+        }
+
+        // The endpoint may be reached without the content type: a Reporting API payload is a list of typed reports
+        if ([] === $json || array_keys($json) !== range(0, \count($json) - 1)) {
+            return false;
+        }
+
+        foreach ($json as $item) {
+            if (!\is_array($item) || !isset($item['type'], $item['body'])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

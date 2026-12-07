@@ -180,6 +180,12 @@ final class NelmioSecurityExtension extends Extension
             $container->getDefinition('nelmio_security.cross_origin_isolation_listener')
                 ->replaceArgument(0, $config['cross_origin_isolation']['paths']);
         }
+
+        if ([] !== $config['reporting_endpoints']) {
+            $loader->load('reporting_endpoints.php');
+            $container->getDefinition('nelmio_security.reporting_endpoints_listener')
+                ->replaceArgument(0, $config['reporting_endpoints']);
+        }
     }
 
     /**

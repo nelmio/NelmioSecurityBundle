@@ -73,6 +73,17 @@ final class DirectiveSet
     ];
 
     /**
+     * Directives that are not part of the Content Security Policy specification anymore,
+     * with the reason given in their deprecation message.
+     *
+     * @var array<string, string>
+     */
+    private static array $deprecatedDirectives = [
+        'plugin-types' => 'it was removed from the Content Security Policy specification and browsers ignore it, use "object-src" to restrict plugins',
+        'prefetch-src' => 'it was removed from the Content Security Policy specification before browsers implemented it',
+    ];
+
+    /**
      * Fallback chain of the fetch directives, as defined by CSP Level 3.
      * A directive whose value is identical to the one it falls back to can be omitted.
      *
@@ -140,22 +151,12 @@ final class DirectiveSet
     public function setDirective(string $name, $value): void
     {
         $this->checkDirectiveName($name);
-        if (self::TYPE_NO_VALUE === self::$directiveNames[$name]) {
-            if (true === $value) {
-                $this->directiveValues[$name] = true;
-            } else {
-                unset($this->directiveValues[$name]);
-            }
-        } elseif (true === $value) {
-            if (self::TYPE_SANDBOX !== self::$directiveNames[$name]) {
-                throw new \InvalidArgumentException(\sprintf('The CSP directive "%s" requires a value.', $name));
-            }
-            $this->directiveValues[$name] = true;
-        } elseif ('' !== $value) {
-            $this->directiveValues[$name] = $value;
-        } else {
-            unset($this->directiveValues[$name]);
+
+        if (isset(self::$deprecatedDirectives[$name]) && '' !== $value) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, self::$deprecatedDirectives[$name]);
         }
+
+        $this->doSetDirective($name, $value);
     }
 
     /**
@@ -247,7 +248,8 @@ final class DirectiveSet
                 continue;
             }
 
-            $directiveSet->setDirective($name, $parser->parseSourceList($value, $name));
+            // The deprecated directives are reported by the configuration
+            $directiveSet->doSetDirective($name, $parser->parseSourceList($value, $name));
         }
 
         return $directiveSet;
@@ -259,6 +261,41 @@ final class DirectiveSet
     public static function getNames(): array
     {
         return self::$directiveNames;
+    }
+
+    /**
+     * Returns the deprecated directives, with the reason of their deprecation.
+     *
+     * @internal
+     *
+     * @return array<string, string>
+     */
+    public static function getDeprecatedNames(): array
+    {
+        return self::$deprecatedDirectives;
+    }
+
+    /**
+     * @param string|true $value
+     */
+    private function doSetDirective(string $name, $value): void
+    {
+        if (self::TYPE_NO_VALUE === self::$directiveNames[$name]) {
+            if (true === $value) {
+                $this->directiveValues[$name] = true;
+            } else {
+                unset($this->directiveValues[$name]);
+            }
+        } elseif (true === $value) {
+            if (self::TYPE_SANDBOX !== self::$directiveNames[$name]) {
+                throw new \InvalidArgumentException(\sprintf('The CSP directive "%s" requires a value.', $name));
+            }
+            $this->directiveValues[$name] = true;
+        } elseif ('' !== $value) {
+            $this->directiveValues[$name] = $value;
+        } else {
+            unset($this->directiveValues[$name]);
+        }
     }
 
     private function checkDirectiveName(string $name): void

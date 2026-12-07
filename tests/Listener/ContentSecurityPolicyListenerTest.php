@@ -403,7 +403,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             'child-src' => "child-src.example.org 'self'",
             'form-action' => "form-action.example.org 'self'",
             'frame-ancestors' => "frame-ancestors.example.org 'self'",
-            'plugin-types' => 'application/shockwave-flash',
             'block-all-mixed-content' => true,
             'upgrade-insecure-requests' => true,
         ]);
@@ -426,7 +425,6 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $this->assertStringContainsString("child-src child-src.example.org 'self'", $header, 'Header should contain child-src');
         $this->assertStringContainsString("form-action form-action.example.org 'self'", $header, 'Header should contain form-action');
         $this->assertStringContainsString("frame-ancestors frame-ancestors.example.org 'self'", $header, 'Header should contain frame-ancestors');
-        $this->assertStringContainsString('plugin-types application/shockwave-flash', $header, 'Header should contain plugin-types');
         $this->assertStringContainsString('block-all-mixed-content', $header, 'Header should contain block-all-mixed-content');
         $this->assertStringContainsString('upgrade-insecure-requests', $header, 'Header should contain upgrade-insecure-requests');
     }

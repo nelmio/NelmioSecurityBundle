@@ -21,6 +21,10 @@ nelmio_security:
       - 'no-referrer'
       - 'strict-origin-when-cross-origin'
 
+  reporting_endpoints:
+    csp-endpoint: '/csp/report'
+    coi-endpoint: 'https://reports.example.org/coi'
+
   cross_origin_isolation:
     enabled: true
     paths:

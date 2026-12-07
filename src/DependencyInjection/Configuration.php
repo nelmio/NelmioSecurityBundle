@@ -49,6 +49,11 @@ final class Configuration implements ConfigurationInterface
                 })
                 ->thenInvalid('"forced_ssl" and "flexible_ssl" can not be used together')
             ->end()
+            ->validate()
+                ->always(static function (array $v): array {
+                    return self::resolveReportingEndpoints($v);
+                })
+            ->end()
             ->children()
                 ->append($this->getSignedCookiesNode())
 
@@ -69,6 +74,8 @@ final class Configuration implements ConfigurationInterface
                 ->append($this->addPermissionsPolicyNode())
 
                 ->append($this->addCrossOriginIsolationNodes())
+
+                ->append($this->addReportingEndpointsNode())
             ->end()
         ->end();
 
@@ -173,6 +180,8 @@ final class Configuration implements ConfigurationInterface
                 ->defaultValue(true)
             ->end();
 
+        $deprecatedDirectives = DirectiveSet::getDeprecatedNames();
+
         foreach (DirectiveSet::getNames() as $name => $type) {
             if (DirectiveSet::TYPE_NO_VALUE === $type) {
                 $children
@@ -203,6 +212,30 @@ final class Configuration implements ConfigurationInterface
                             })
                             ->thenInvalid('The "sandbox" directive must be a boolean or a list of sandbox tokens, got %s')
                         ->end()
+                        ->validate()
+                            ->always(static function ($v) {
+                                foreach (\is_array($v) ? $v : [] as $token) {
+                                    // New tokens appear over time: only their form is checked
+                                    if (\is_string($token) && 1 !== preg_match('/^allow-[a-z]+(-[a-z]+)*$/D', $token)) {
+                                        throw new \InvalidArgumentException(\sprintf('Invalid sandbox token "%s": a token is unquoted and starts with "allow-", e.g. "allow-scripts".', $token));
+                                    }
+                                }
+
+                                return $v;
+                            })
+                        ->end()
+                    ->end();
+            } elseif (DirectiveSet::TYPE_TOKEN_LIST === $type) {
+                $children
+                    ->arrayNode($name)
+                        ->scalarPrototype()->end()
+                        ->validate()
+                            ->always(static function (array $values) use ($name): array {
+                                self::assertValidTokenList($name, $values);
+
+                                return $values;
+                            })
+                        ->end()
                     ->end();
             } elseif ('report-uri' === $name) {
                 $children
@@ -217,13 +250,67 @@ final class Configuration implements ConfigurationInterface
                 $children->scalarNode($name)
                     ->end();
             } else {
-                $children->arrayNode($name)
-                    ->scalarPrototype()
-                    ->end();
+                $directiveNode = $children->arrayNode($name);
+                $directiveNode->scalarPrototype()->end();
+
+                if (isset($deprecatedDirectives[$name])) {
+                    $directiveNode->setDeprecated('nelmio/security-bundle', '3.10.0', \sprintf('The "%%path%%.%%node%%" option is deprecated and will be removed in 4.0: %s.', $deprecatedDirectives[$name]));
+                }
             }
         }
 
         return $children->end();
+    }
+
+    /**
+     * Checks the values of the directives that take a closed list of keywords:
+     * browsers do not report an invalid value, they ignore it or the whole directive.
+     *
+     * @param array<mixed> $values
+     */
+    private static function assertValidTokenList(string $directive, array $values): void
+    {
+        if ([] === $values) {
+            return;
+        }
+
+        // The keywords are quoted automatically: they are accepted with or without quotes
+        $tokens = [];
+        foreach ($values as $value) {
+            if (!\is_string($value)) {
+                throw new \InvalidArgumentException(\sprintf('The values of the "%s" directive must be strings, got %s.', $directive, \gettype($value)));
+            }
+
+            $tokens[] = 1 === preg_match("/^'(.*)'$/D", $value, $matches) ? $matches[1] : $value;
+        }
+
+        switch ($directive) {
+            case 'require-trusted-types-for':
+                if (['script'] !== array_values(array_unique($tokens))) {
+                    throw new \InvalidArgumentException(\sprintf('Invalid value "%s" for the "require-trusted-types-for" directive: its only valid value is "script".', implode(' ', $values)));
+                }
+
+                return;
+            case 'webrtc':
+                if (1 !== \count($tokens) || !\in_array($tokens[0], ['allow', 'block'], true)) {
+                    throw new \InvalidArgumentException(\sprintf('Invalid value "%s" for the "webrtc" directive: it takes a single value, either "allow" or "block".', implode(' ', $values)));
+                }
+
+                return;
+            case 'trusted-types':
+                foreach ($values as $value) {
+                    // Policy names are never quoted, only the two keywords are
+                    if (\in_array($value, ['*', 'none', "'none'", 'allow-duplicates', "'allow-duplicates'"], true)) {
+                        continue;
+                    }
+
+                    if (1 !== preg_match('/^[A-Za-z0-9\-#=_\/@.%]+$/D', $value)) {
+                        throw new \InvalidArgumentException(\sprintf('Invalid value "%s" for the "trusted-types" directive: a policy name only holds letters, digits and "-#=_/@.%%", the other valid values are "*", "none" and "allow-duplicates".', $value));
+                    }
+                }
+
+                return;
+        }
     }
 
     private function addReferrerPolicyNode(): ArrayNodeDefinition
@@ -393,6 +480,98 @@ final class Configuration implements ConfigurationInterface
             ->end();
 
         return $node;
+    }
+
+    private function addReportingEndpointsNode(): ArrayNodeDefinition
+    {
+        $node = new ArrayNodeDefinition('reporting_endpoints');
+
+        $node
+            ->info('Reporting API endpoints sent in the Reporting-Endpoints header, as "name: URL". The CSP "report-to" directive and the cross-origin isolation "report_to" option refer to them by name.')
+            ->example(['csp-endpoint' => '/csp/report'])
+            ->normalizeKeys(false)
+            ->useAttributeAsKey('name')
+            ->scalarPrototype()->end()
+            ->validate()
+                ->always(static function (array $endpoints): array {
+                    foreach ($endpoints as $name => $url) {
+                        // The name is the key of a structured field dictionary
+                        if (1 !== preg_match('/^[a-z*][a-z0-9_\-.*]*$/D', (string) $name)) {
+                            throw new \InvalidArgumentException(\sprintf('Invalid reporting endpoint name "%s": it must start with a lowercase letter or "*" and hold only lowercase letters, digits, "_", "-", "." or "*".', $name));
+                        }
+
+                        if (!\is_string($url) || 1 !== preg_match('/^[\x21-\x7E]+$/D', $url)) {
+                            throw new \InvalidArgumentException(\sprintf('Invalid URL for the reporting endpoint "%s": it must be a non-empty string of printable ASCII characters, without space.', $name));
+                        }
+                    }
+
+                    return $endpoints;
+                })
+            ->end();
+
+        return $node;
+    }
+
+    /**
+     * Checks that the endpoints the policies report to are declared, and gives the CSP
+     * a report-uri fallback for the browsers that do not support the report-to directive.
+     *
+     * Nothing is checked when no endpoint is configured: the application may send
+     * the Reporting-Endpoints header on its own.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @phpstan-param array{
+     *     reporting_endpoints?: array<string, string>,
+     *     csp?: array{enforce?: array<string, mixed>, report?: array<string, mixed>},
+     *     cross_origin_isolation?: array{paths?: array<string, array<string, mixed>>},
+     *     ...
+     * } $config
+     *
+     * @return array<string, mixed>
+     */
+    private static function resolveReportingEndpoints(array $config): array
+    {
+        $endpoints = $config['reporting_endpoints'] ?? [];
+
+        if ([] === $endpoints) {
+            return $config;
+        }
+
+        foreach (['enforce', 'report'] as $kind) {
+            $name = $config['csp'][$kind]['report-to'] ?? null;
+
+            if (null === $name) {
+                continue;
+            }
+
+            $url = self::getReportingEndpointUrl($endpoints, $name, \sprintf('csp.%s.report-to', $kind));
+
+            if ([] === ($config['csp'][$kind]['report-uri'] ?? [])) {
+                $config['csp'][$kind]['report-uri'] = [$url];
+            }
+        }
+
+        foreach ($config['cross_origin_isolation']['paths'] ?? [] as $pattern => $options) {
+            if (isset($options['report_to'])) {
+                self::getReportingEndpointUrl($endpoints, $options['report_to'], \sprintf('cross_origin_isolation.paths.%s.report_to', $pattern));
+            }
+        }
+
+        return $config;
+    }
+
+    /**
+     * @param array<string, string> $endpoints
+     * @param mixed                 $name
+     */
+    private static function getReportingEndpointUrl(array $endpoints, $name, string $path): string
+    {
+        if (!\is_string($name) || !isset($endpoints[$name])) {
+            throw new \InvalidArgumentException(\sprintf('The reporting endpoint "%s" set at "nelmio_security.%s" is not declared in "nelmio_security.reporting_endpoints". Declared endpoints: "%s".', \is_scalar($name) ? $name : \gettype($name), $path, implode('", "', array_keys($endpoints))));
+        }
+
+        return $endpoints[$name];
     }
 
     private function addCrossOriginIsolationNodes(): ArrayNodeDefinition

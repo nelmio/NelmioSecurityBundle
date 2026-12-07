@@ -81,7 +81,6 @@ final class PolicyManager
         if (null === $directives) {
             $directives = array_merge($this->getLevel2(), [
                 'manifest-src',
-                'reflected-xss',
                 'worker-src',
                 'prefetch-src',
                 'report-to',

@@ -737,6 +737,110 @@ class DirectiveSetTest extends TestCase
         $directiveSet->setDirective('navigate-to', "'self'");
     }
 
+    /**
+     * @group legacy
+     *
+     * @dataProvider provideDeprecatedDirectives
+     */
+    public function testSettingADeprecatedDirectiveIsDeprecated(string $name, string $value, string $reason): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name, $value): void {
+            $directiveSet->setDirective($name, $value);
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, $reason),
+        ], $deprecations);
+        // The directive is still sent until its removal
+        $this->assertSame($name.' '.$value, $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function provideDeprecatedDirectives(): array
+    {
+        return [
+            'plugin-types' => ['plugin-types', 'application/pdf', 'it was removed from the Content Security Policy specification and browsers ignore it, use "object-src" to restrict plugins'],
+            'prefetch-src' => ['prefetch-src', "'self'", 'it was removed from the Content Security Policy specification before browsers implemented it'],
+        ];
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testSetDirectivesReportsTheDeprecatedDirectives(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
+            $directiveSet->setDirectives(['default-src' => "'self'", 'plugin-types' => 'application/pdf']);
+        });
+
+        $this->assertCount(1, $deprecations);
+        $this->assertStringContainsString('The "plugin-types" CSP directive is deprecated', $deprecations[0]);
+    }
+
+    public function testNoDeprecationWhenADeprecatedDirectiveIsLeftEmptyOrRead(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $this->assertSame([], $this->collectDeprecations(static function () use ($directiveSet): void {
+            $directiveSet->setDirective('plugin-types', '');
+            $directiveSet->setDirective('prefetch-src', '');
+            $directiveSet->getDirective('plugin-types');
+            $directiveSet->setDirective('object-src', "'none'");
+        }));
+    }
+
+    /**
+     * The configuration reports the deprecated options once, when the container is built:
+     * the directive set made from it must not report them again at each request.
+     */
+    public function testNoDeprecationFromConfig(): void
+    {
+        $directiveSet = null;
+
+        $deprecations = $this->collectDeprecations(static function () use (&$directiveSet): void {
+            $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
+                'level1_fallback' => false,
+                'plugin-types' => ['application/pdf'],
+                'prefetch-src' => ['self'],
+            ]], 'enforce');
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
+        $this->assertSame("plugin-types application/pdf; prefetch-src 'self'", $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function collectDeprecations(callable $callback): array
+    {
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $callback();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
+    }
+
     private function createPolicyManager(): PolicyManager
     {
         return new PolicyManager();
