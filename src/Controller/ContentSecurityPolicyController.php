@@ -38,20 +38,23 @@ final class ContentSecurityPolicyController
     public function indexAction(Request $request): Response
     {
         try {
-            $report = Report::fromRequest($request);
+            $reports = Report::allFromRequest($request);
         } catch (ExceptionInterface $e) {
             $this->logger->getLogger()->notice($e->getMessage());
 
             return new Response($e->getMessage(), $e->getCode());
         }
 
-        if ($this->filter->filter($request, $report)) {
-            return new Response('', 204);
+        // The Reporting API delivers the reports in batches
+        foreach ($reports as $report) {
+            if ($this->filter->filter($request, $report)) {
+                continue;
+            }
+
+            $this->dispatcher->dispatch(new ReportEvent($report));
+
+            $this->logger->log($report);
         }
-
-        $this->dispatcher->dispatch(new ReportEvent($report));
-
-        $this->logger->log($report);
 
         return new Response('', 204);
     }

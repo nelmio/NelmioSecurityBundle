@@ -24,6 +24,7 @@ use Nelmio\SecurityBundle\EventListener\CrossOriginPolicyListener;
 use Nelmio\SecurityBundle\EventListener\ExternalRedirectListener;
 use Nelmio\SecurityBundle\EventListener\FlexibleSslListener;
 use Nelmio\SecurityBundle\EventListener\ForcedSslListener;
+use Nelmio\SecurityBundle\EventListener\ReportingEndpointsListener;
 use Nelmio\SecurityBundle\EventListener\SignedCookieListener;
 use Nelmio\SecurityBundle\ExternalRedirect\AllowListBasedTargetValidator;
 use Nelmio\SecurityBundle\Signer;
@@ -279,6 +280,29 @@ final class NelmioSecurityExtensionTest extends TestCase
         ], $container);
 
         $this->assertFalse($container->hasDefinition('nelmio_security.cross_origin_isolation_listener'));
+    }
+
+    public function testLoadReportingEndpoints(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'reporting_endpoints' => [
+                    'csp-endpoint' => '/csp/report',
+                ],
+            ],
+        ], $container);
+
+        $this->assertServiceIdClass($container, 'nelmio_security.reporting_endpoints_listener', ReportingEndpointsListener::class);
+        $this->assertSame(['csp-endpoint' => '/csp/report'], $container->getDefinition('nelmio_security.reporting_endpoints_listener')->getArgument(0));
+    }
+
+    public function testNoReportingEndpointsListenerWithoutEndpoint(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([[]], $container);
+
+        $this->assertFalse($container->hasDefinition('nelmio_security.reporting_endpoints_listener'));
     }
 
     public function testCspServicesAreAutowirable(): void

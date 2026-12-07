@@ -81,4 +81,27 @@ final class ContentSecurityPolicyTest extends WebTestCase
         $this->assertResponseStatusCodeSame(204);
         $this->assertSame('', $client->getResponse()->getContent());
     }
+
+    public function testReportingEndpointsHeader(): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', '/');
+
+        $this->assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('reporting-endpoints', 'csp-endpoint="/csp/report", coi-endpoint="https://reports.example.org/coi"');
+    }
+
+    public function testPostReportingApiBatch(): void
+    {
+        $client = static::createClient();
+
+        $client->request('POST', '/csp/report', [], [], ['CONTENT_TYPE' => 'application/reports+json'], json_encode([
+            ['type' => 'csp-violation', 'age' => 3, 'url' => 'https://example.org/', 'user_agent' => 'UA', 'body' => ['blockedURL' => 'https://evil.example.com/a.js', 'effectiveDirective' => 'script-src-elem']],
+            ['type' => 'deprecation', 'body' => ['id' => 'foo']],
+        ], \JSON_THROW_ON_ERROR));
+
+        $this->assertResponseStatusCodeSame(204);
+        $this->assertSame('', $client->getResponse()->getContent());
+    }
 }
