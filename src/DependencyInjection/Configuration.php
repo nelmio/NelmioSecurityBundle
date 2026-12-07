@@ -29,7 +29,7 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  *     ...
  * }
  * @phpstan-type NelmioSecurityConfig array{
- *     signed_cookie?: array{names: list<string>, secret: string, hash_algo: string, legacy_hash_algo: string|null, separator: string},
+ *     signed_cookie?: array{names: list<string>, secret: string, hash_algo: string, legacy_hash_algo: string|null, separator: string, accept_legacy_signatures: bool},
  *     clickjacking?: array{hosts: list<string>, paths: array<string, array{header: string}>, content_types: list<string>},
  *     external_redirects?: array{abort: bool, override: string|null, forward_as: string|null, log: bool, allow_list: list<string>},
  *     flexible_ssl: array{enabled: bool, cookie_name: string, unsecured_logout: bool},
