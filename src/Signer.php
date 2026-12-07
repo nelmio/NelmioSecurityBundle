@@ -35,17 +35,21 @@ final class Signer implements SignerInterface, CookieSignerInterface
             throw new \InvalidArgumentException('A non-empty secret is required.');
         }
 
+        if ('' === $separator) {
+            throw new \InvalidArgumentException('A non-empty separator is required.');
+        }
+
         $this->secret = $secret;
         $this->algo = $algo;
         $this->legacyAlgo = $legacyAlgo;
         $this->separator = $separator;
         $this->acceptLegacySignatures = $acceptLegacySignatures;
 
-        if (!\in_array($this->algo, hash_algos(), true)) {
+        if (!\in_array($this->algo, hash_hmac_algos(), true)) {
             throw new \InvalidArgumentException(\sprintf("The supplied hashing algorithm '%s' is not supported by this system.", $this->algo));
         }
 
-        if (null !== $this->legacyAlgo && !\in_array($this->legacyAlgo, hash_algos(), true)) {
+        if (null !== $this->legacyAlgo && !\in_array($this->legacyAlgo, hash_hmac_algos(), true)) {
             throw new \InvalidArgumentException(\sprintf("The supplied legacy hashing algorithm '%s' is not supported by this system.", $this->legacyAlgo));
         }
     }
@@ -146,6 +150,6 @@ final class Signer implements SignerInterface, CookieSignerInterface
             return [$signedValue, null];
         }
 
-        return [substr($signedValue, 0, $pos), substr($signedValue, $pos + 1)];
+        return [substr($signedValue, 0, $pos), substr($signedValue, $pos + \strlen($this->separator))];
     }
 }

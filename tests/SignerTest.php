@@ -235,4 +235,83 @@ class SignerTest extends TestCase
         $this->assertNull((new Signer('secret', 'sha256'))->verifyCookie('theme', $signedValue));
         $this->assertSame('dark', (new Signer('secret', 'sha256', null, '.', true))->verifyCookie('theme', $signedValue));
     }
+
+    /**
+     * @dataProvider provideAlgosWithoutHmac
+     */
+    public function testConstructorShouldRejectAnAlgoThatCannotBeUsedWithHmac(string $algo): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf("The supplied hashing algorithm '%s' is not supported by this system.", $algo));
+
+        new Signer('secret', $algo);
+    }
+
+    /**
+     * @dataProvider provideAlgosWithoutHmac
+     */
+    public function testConstructorShouldRejectALegacyAlgoThatCannotBeUsedWithHmac(string $algo): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf("The supplied legacy hashing algorithm '%s' is not supported by this system.", $algo));
+
+        new Signer('secret', 'sha256', $algo);
+    }
+
+    public static function provideAlgosWithoutHmac(): array
+    {
+        return [['crc32'], ['adler32'], ['fnv1a64']];
+    }
+
+    /**
+     * @dataProvider provideHmacAlgos
+     */
+    public function testEveryHmacAlgoSignsAndVerifies(string $algo): void
+    {
+        $signer = new Signer('secret', $algo);
+
+        $this->assertSame('value', $signer->verifyCookie('name', $signer->signCookie('name', 'value')));
+        $this->assertTrue($signer->verifySignedValue($signer->getSignedValue('value')));
+    }
+
+    public static function provideHmacAlgos(): iterable
+    {
+        foreach (hash_hmac_algos() as $algo) {
+            yield $algo => [$algo];
+        }
+    }
+
+    /**
+     * @dataProvider provideSeparators
+     */
+    public function testHandlesASeparatorOfAnyLength(string $separator): void
+    {
+        $signer = new Signer('secret', 'sha256', null, $separator);
+
+        $this->assertSame('value', $signer->verifyCookie('name', $signer->signCookie('name', 'value')));
+        $this->assertSame('a'.$separator.'b', $signer->verifyCookie('name', $signer->signCookie('name', 'a'.$separator.'b')));
+        $this->assertNull($signer->verifyCookie('name', 'value'.$separator.'0000'));
+
+        $signedValue = $signer->getSignedValue('value');
+        $this->assertTrue($signer->verifySignedValue($signedValue));
+        $this->assertSame('value', $signer->getVerifiedRawValue($signedValue));
+    }
+
+    public static function provideSeparators(): array
+    {
+        return [
+            'one character' => ['.'],
+            'two characters' => ['--'],
+            'several characters' => ['_sig_'],
+            'repeated character' => ['...'],
+        ];
+    }
+
+    public function testConstructorShouldRejectEmptySeparator(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('A non-empty separator is required.');
+
+        new Signer('secret', 'sha256', null, '');
+    }
 }
