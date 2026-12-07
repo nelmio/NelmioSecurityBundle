@@ -22,6 +22,10 @@ final class PolicyManager
 
     public function __construct(?UserAgentParserInterface $uaParser = null)
     {
+        if (null !== $uaParser) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Passing a user agent parser to "%s" is deprecated and will not be possible in 4.0: browsers ignore the CSP directives they do not support.', self::class);
+        }
+
         $this->uaParser = $uaParser;
     }
 

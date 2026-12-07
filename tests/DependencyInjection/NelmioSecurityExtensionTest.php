@@ -117,6 +117,32 @@ final class NelmioSecurityExtensionTest extends TestCase
         );
     }
 
+    public function testTheUserAgentParserServicesAreDeprecated(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        foreach (['nelmio_security.ua_parser', 'nelmio_security.ua_parser.ua_php'] as $id) {
+            $definition = $container->getDefinition($id);
+            $this->assertTrue($definition->isDeprecated(), $id);
+            $this->assertSame([
+                'package' => 'nelmio/security-bundle',
+                'version' => '3.10.0',
+                'message' => \sprintf('The "%s" service is deprecated and will be removed in 4.0, with the "browser_adaptive" option it serves.', $id),
+            ], $definition->getDeprecation($id));
+        }
+
+        // still used to filter the reports caused by old browsers
+        $this->assertFalse($container->getDefinition('nelmio_security.ua_parser.ua_php.provider')->isDeprecated());
+        $this->assertFalse($container->getDefinition('nelmio_security.policy_manager')->isDeprecated());
+    }
+
     public function testLoadClickJacking(): void
     {
         $container = new ContainerBuilder();

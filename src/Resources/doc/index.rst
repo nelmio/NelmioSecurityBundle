@@ -484,6 +484,10 @@ Using browser adaptive directives (DEPRECATED)
     Browsers ignore the directives they do not support, so the full policy can be sent to
     all of them. Remove the option from your configuration, whatever its value.
 
+    The user agent parsers of the ``Nelmio\SecurityBundle\UserAgent`` namespace, the
+    ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the
+    argument of the ``PolicyManager`` constructor only serve this option: they are deprecated too.
+
 The NelmioSecurityBundle can be configured to only send directives that can be
 understood by the browser. This reduces noise provided via the report URI.
 This is a direct port of what has been done in `Twitter SecureHeaders library`_.

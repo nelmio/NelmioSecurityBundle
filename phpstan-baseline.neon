@@ -13,6 +13,33 @@ parameters:
 			path: src/ContentSecurityPolicy/DirectiveSet.php
 
 		-
+			message: '''
+				#^Call to method getBrowser\(\) of deprecated interface Nelmio\\SecurityBundle\\UserAgent\\UserAgentParserInterface\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedInterface
+			count: 1
+			path: src/ContentSecurityPolicy/PolicyManager.php
+
+		-
+			message: '''
+				#^Fetching class constant BROWSER_FIREFOX of deprecated interface Nelmio\\SecurityBundle\\UserAgent\\UserAgentParserInterface\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: classConstant.deprecatedInterface
+			count: 1
+			path: src/ContentSecurityPolicy/PolicyManager.php
+
+		-
+			message: '''
+				#^Parameter \$uaParser of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:\:__construct\(\) has typehint with deprecated interface Nelmio\\SecurityBundle\\UserAgent\\UserAgentParserInterface\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: parameter.deprecatedInterface
+			count: 1
+			path: src/ContentSecurityPolicy/PolicyManager.php
+
+		-
 			message: '#^Parameter \#1 \$data of class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\Violation\\Report constructor expects array\{document\-uri\?\: string, referrer\?\: string, blocked\-uri\?\: string, effective\-directive\?\: string, violated\-directive\?\: string, original\-policy\?\: string, disposition\?\: string, status\-code\?\: int, \.\.\.\}, non\-empty\-array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
@@ -38,6 +65,24 @@ parameters:
 
 		-
 			message: '''
+				#^Access to constant on deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: classConstant.deprecatedClass
+			count: 1
+			path: src/Resources/config/csp.php
+
+		-
+			message: '''
+				#^Access to constant on deprecated class Nelmio\\SecurityBundle\\UserAgent\\UserAgentParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: classConstant.deprecatedClass
+			count: 1
+			path: src/Resources/config/csp.php
+
+		-
+			message: '''
 				#^Access to constant on deprecated class Nelmio\\SecurityBundle\\EventListener\\XssProtectionListener\:
 				since NelmioSecurityBundle 3\.4\.0, to be removed in 4\.0\.$#
 			'''
@@ -50,6 +95,78 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: src/UserAgent/UAFamilyParser/PsrCacheUAFamilyParser.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UserAgentParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UserAgentParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UserAgentParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UserAgentParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
 
 		-
 			message: '#^Cannot access offset ''report\-uri'' on mixed\.$#'
@@ -143,3 +260,129 @@ parameters:
 			identifier: parameter.deprecatedClass
 			count: 1
 			path: tests/Listener/XssProtectionListenerTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\PsrCacheUAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UAFamilyParser/PsrCacheUAFamilyParserTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UAFamilyParser/PsrCacheUAFamilyParserTest.php
+
+		-
+			message: '''
+				#^Call to method getUaFamily\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\PsrCacheUAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 2
+			path: tests/UserAgent/UAFamilyParser/PsrCacheUAFamilyParserTest.php
+
+		-
+			message: '''
+				#^Call to method getUaFamily\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UAFamilyParser/PsrCacheUAFamilyParserTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\PsrCacheUAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UAFamilyParser/PsrCacheUAFamilyParserTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UAFamilyParser/PsrCacheUAFamilyParserTest.php
+
+		-
+			message: '''
+				#^Access to constant on deprecated interface Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParserInterface\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: classConstant.deprecatedInterface
+			count: 2
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
+				#^Access to constant on deprecated interface Nelmio\\SecurityBundle\\UserAgent\\UserAgentParserInterface\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: classConstant.deprecatedInterface
+			count: 1
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\PsrCacheUAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UserAgentParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\PsrCacheUAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UserAgentParser\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php

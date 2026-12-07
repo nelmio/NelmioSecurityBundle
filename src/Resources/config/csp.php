@@ -41,8 +41,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $containerConfigurator->services()
         ->set('nelmio_security.ua_parser', UserAgentParser::class)
+            ->deprecate('nelmio/security-bundle', '3.10.0', 'The "%service_id%" service is deprecated and will be removed in 4.0, with the "browser_adaptive" option it serves.')
 
         ->set('nelmio_security.ua_parser.ua_php', UAFamilyParser::class)
+            ->deprecate('nelmio/security-bundle', '3.10.0', 'The "%service_id%" service is deprecated and will be removed in 4.0, with the "browser_adaptive" option it serves.')
             ->args([
                 new ReferenceConfigurator('nelmio_security.ua_parser.ua_php.provider'),
             ])

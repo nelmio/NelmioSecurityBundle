@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\UserAgent\UAFamilyParser;
 
+/**
+ * @deprecated since nelmio/security-bundle 3.10.0, to be removed in 4.0, with the "browser_adaptive" option it serves.
+ */
 interface UAFamilyParserInterface
 {
     public function getUaFamily(string $userAgent): string;

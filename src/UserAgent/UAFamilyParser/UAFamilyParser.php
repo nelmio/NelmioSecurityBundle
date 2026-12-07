@@ -15,12 +15,17 @@ namespace Nelmio\SecurityBundle\UserAgent\UAFamilyParser;
 
 use UAParser\Parser;
 
+/**
+ * @deprecated since nelmio/security-bundle 3.10.0, to be removed in 4.0, with the "browser_adaptive" option it serves.
+ */
 final class UAFamilyParser implements UAFamilyParserInterface
 {
     private Parser $parser;
 
     public function __construct(Parser $parser)
     {
+        trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" class is deprecated and will be removed in 4.0, with the "browser_adaptive" option it serves.', self::class);
+
         $this->parser = $parser;
     }
 
