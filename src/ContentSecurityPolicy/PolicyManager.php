@@ -79,7 +79,7 @@ final class PolicyManager
      */
     private function getLevel1(): array
     {
-        static $directives = [
+        return [
             'default-src',
             'connect-src',
             'font-src',
@@ -92,8 +92,6 @@ final class PolicyManager
             'style-src',
             'report-uri',
         ];
-
-        return $directives;
     }
 
     /**
@@ -101,19 +99,13 @@ final class PolicyManager
      */
     private function getLevel2(): array
     {
-        static $directives = null;
-
-        if (null === $directives) {
-            $directives = array_merge($this->getLevel1(), [
-                'base-uri',
-                'child-src',
-                'form-action',
-                'frame-ancestors',
-                'plugin-types',
-            ]);
-        }
-
-        return $directives;
+        return array_merge($this->getLevel1(), [
+            'base-uri',
+            'child-src',
+            'form-action',
+            'frame-ancestors',
+            'plugin-types',
+        ]);
     }
 
     /**
@@ -121,26 +113,20 @@ final class PolicyManager
      */
     private function getLevel3(): array
     {
-        static $directives = null;
-
-        if (null === $directives) {
-            $directives = array_merge($this->getLevel2(), [
-                'manifest-src',
-                'worker-src',
-                'prefetch-src',
-                'report-to',
-                'script-src-attr',
-                'script-src-elem',
-                'style-src-attr',
-                'style-src-elem',
-                'require-trusted-types-for',
-                'trusted-types',
-                'fenced-frame-src',
-                'webrtc',
-            ]);
-        }
-
-        return $directives;
+        return array_merge($this->getLevel2(), [
+            'manifest-src',
+            'worker-src',
+            'prefetch-src',
+            'report-to',
+            'script-src-attr',
+            'script-src-elem',
+            'style-src-attr',
+            'style-src-elem',
+            'require-trusted-types-for',
+            'trusted-types',
+            'fenced-frame-src',
+            'webrtc',
+        ]);
     }
 
     /**
@@ -148,11 +134,9 @@ final class PolicyManager
      */
     private function getDraftDirectives(): array
     {
-        static $directives = [
+        return [
             'block-all-mixed-content',
             'upgrade-insecure-requests',
         ];
-
-        return $directives;
     }
 }
