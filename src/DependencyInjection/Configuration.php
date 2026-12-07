@@ -17,6 +17,7 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\PermissionsPolicy\Mapping;
 use Psr\Log\LogLevel;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\ScalarNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 
@@ -49,6 +50,7 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  *         compat_headers: bool,
  *         report_logger_service: string,
  *         hash: array{algorithm: string},
+ *         nonce: array{request_headers: array{script: string|null, style: string|null}},
  *         report?: CspDirectivesConfig,
  *         enforce?: CspDirectivesConfig,
  *     },
@@ -206,8 +208,43 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('nonce')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->arrayNode('request_headers')
+                            ->info('The request headers a page sends its nonces back in, to have the response reuse them, as Turbo needs')
+                            ->addDefaultsIfNotSet()
+                            ->validate()
+                                ->ifTrue(static function (array $v): bool {
+                                    return \is_string($v['script']) && \is_string($v['style']) && 0 === strcasecmp($v['script'], $v['style']);
+                                })
+                                ->thenInvalid('Scripts and styles have distinct nonces: give them two distinct request headers.')
+                            ->end()
+                            ->children()
+                                ->append($this->addNonceRequestHeaderNode('script', 'X-CSP-Script-Nonce'))
+                                ->append($this->addNonceRequestHeaderNode('style', 'X-CSP-Style-Nonce'))
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
                 ->append($this->addReportOrEnforceNode('report'))
                 ->append($this->addReportOrEnforceNode('enforce'))
+            ->end();
+
+        return $node;
+    }
+
+    private function addNonceRequestHeaderNode(string $usage, string $example): ScalarNodeDefinition
+    {
+        $node = new ScalarNodeDefinition($usage);
+        $node
+            ->info(\sprintf('The request header carrying the %s nonce of the page, e.g. %s', $usage, $example))
+            ->defaultNull()
+            ->validate()
+                ->ifTrue(static function ($v): bool {
+                    return !\is_string($v) || 1 !== preg_match('#^[!\#$%&\'*+.^_`|~0-9A-Za-z-]+$#D', $v);
+                })
+                ->thenInvalid('%s is not a valid HTTP header name.')
             ->end();
 
         return $node;
