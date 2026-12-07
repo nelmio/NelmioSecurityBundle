@@ -433,6 +433,10 @@ automatically, the policy names are sent as is:
                 require-trusted-types-for: ['script']
                 trusted-types: ['default', 'my-policy', 'allow-duplicates']
 
+When Trusted Types are enforced, prefer the ``'trusted-types-eval'`` keyword over
+``'unsafe-eval'`` in ``script-src``: it only allows ``eval()`` on values that went
+through a Trusted Types policy. Like the other keywords, it is quoted automatically.
+
 The other Level 3 directives (``fenced-frame-src``, ``webrtc``, ``worker-src``,
 ``manifest-src``) are configured as any source list. ``report-to`` takes the name of
 a single reporting endpoint.
