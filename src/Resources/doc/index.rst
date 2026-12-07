@@ -6,6 +6,8 @@ The NelmioSecurityBundle provides additional security features for your Symfony 
 Installation
 ------------
 
+The bundle requires PHP 7.4 or newer and Symfony 5.4, 6.3, 6.4, 7.x or 8.x.
+
 Require the ``nelmio/security-bundle`` package in your composer.json and update
 your dependencies:
 
@@ -84,8 +86,9 @@ starts with the attacks the feature protects against.
   response, its Content Security Policy, the signed cookies and the violation reports. Protects against
   sending a misconfigured protection to production unnoticed.
 
-* :doc:`Testing </testing>`: PHPUnit assertions on the security headers of the responses of your
-  application. Protects against a change of the code or of the configuration dropping a header unnoticed.
+* :doc:`Testing the Security Headers </testing>`: PHPUnit assertions that check the security headers of
+  your responses in your functional tests. Protects against a change that silently drops or weakens a
+  header.
 
 Upgrading
 ---------
@@ -102,9 +105,9 @@ should read the page of each feature for detailed recommendations:
 
     # config/packages/nelmio_security.yaml
     nelmio_security:
-        # signs/verifies all cookies
+        # signs/verifies the cookies listed by name, never the session cookie
         signed_cookie:
-            names: ['*'] # Beware: Login won't work if all cookies are signed.
+            names: ['my_cookie']
         # prevents framing of the entire site
         clickjacking:
             paths:

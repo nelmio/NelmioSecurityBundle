@@ -170,7 +170,9 @@ Controls which origins can load this resource.
 Both COEP and COOP support a "Report-Only" mode where violations are reported but not blocked.
 This is useful for testing policies before enforcing them.
 
-``report_only`` and ``report_to`` are set per path and apply to both COEP and COOP::
+``report_only`` and ``report_to`` are set per path and apply to both COEP and COOP:
+
+.. code-block:: yaml
 
     '^/.*':
         coep: require-corp

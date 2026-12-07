@@ -5,6 +5,8 @@ security headers, signed cookies, HTTPS enforcement and protection against unsaf
 
 ## Installation
 
+The bundle requires PHP 7.4 or newer and Symfony 5.4, 6.3, 6.4, 7.x or 8.x.
+
 Require the `nelmio/security-bundle` package with Composer:
 
 ```bash
