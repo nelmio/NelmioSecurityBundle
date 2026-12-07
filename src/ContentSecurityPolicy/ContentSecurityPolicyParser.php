@@ -54,6 +54,10 @@ final class ContentSecurityPolicyParser
             return $sourceList;
         }
 
+        if (\in_array('unsafe-allow-redirects', $sourceList, true)) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "unsafe-allow-redirects" CSP keyword is deprecated and will not be quoted anymore in 4.0: it belonged to the "navigate-to" directive, which was removed from the Content Security Policy specification.');
+        }
+
         $sourceList = $this->quoteKeywords($sourceList, $directive);
 
         return implode(' ', $sourceList);

@@ -91,7 +91,14 @@ class PolicyManagerTest extends TestCase
      */
     public function testWholePolicyIsSentWhenNotAdaptive(?string $userAgent): void
     {
-        $this->assertSame(self::FULL_POLICY, $this->buildPolicy(new PolicyManager(), $userAgent));
+        // plugin-types is deprecated: it is kept for the tests of the adaptive policy only
+        $directives = self::DIRECTIVES;
+        unset($directives['plugin-types']);
+
+        $this->assertSame(
+            str_replace('plugin-types application/pdf; ', '', self::FULL_POLICY),
+            $this->buildPolicy(new PolicyManager(), $userAgent, $directives)
+        );
     }
 
     public static function provideUserAgents(): array
@@ -99,10 +106,13 @@ class PolicyManagerTest extends TestCase
         return [[self::UA_SAFARI], [self::UA_FIREFOX], [self::UA_CHROME], [self::UA_UNKNOWN], [null]];
     }
 
-    private function buildPolicy(PolicyManager $policyManager, ?string $userAgent): string
+    /**
+     * @param array<string, string|true> $directives
+     */
+    private function buildPolicy(PolicyManager $policyManager, ?string $userAgent, array $directives = self::DIRECTIVES): string
     {
         $directiveSet = new DirectiveSet($policyManager);
-        $directiveSet->setDirectives(self::DIRECTIVES);
+        $directiveSet->setDirectives($directives);
 
         $request = Request::create('/');
         if (null === $userAgent) {
