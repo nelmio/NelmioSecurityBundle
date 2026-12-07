@@ -82,6 +82,7 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Content-Security-Policy', "default-src 'self'");
         $response->headers->set('Content-Security-Policy', "default-src 'self'");
+        $response->headers->set('Cross-Origin-Opener-Policy-Report-Only', 'same-origin');
 
         $collector = $this->collect(Request::create('http://example.com/'), $response, self::settings([
             'csp' => true,
@@ -94,7 +95,9 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $this->assertSame(['nosniff'], $headers['X-Content-Type-Options']['values']);
         $this->assertSame('sent', $headers['X-Content-Type-Options']['state']);
         // Listed because the response carries it
-        $this->assertSame('sent', $headers['X-Content-Security-Policy']['state']);
+        $this->assertSame('sent', $headers['Cross-Origin-Opener-Policy-Report-Only']['state']);
+        // Not set by the bundle any more
+        $this->assertArrayNotHasKey('X-Content-Security-Policy', $headers);
         $this->assertArrayNotHasKey('X-XSS-Protection', $headers);
 
         $this->assertSame('not_sent', $headers['Strict-Transport-Security']['state']);
@@ -107,7 +110,7 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $this->assertSame('referrer_policy', $headers['Referrer-Policy']['feature']);
         $this->assertNull($headers['Referrer-Policy']['hint']);
 
-        $this->assertSame(['Content-Security-Policy', 'X-Content-Type-Options', 'X-Content-Security-Policy'], array_column($collector->getSentHeaders(), 'name'));
+        $this->assertSame(['Content-Security-Policy', 'X-Content-Type-Options', 'Cross-Origin-Opener-Policy-Report-Only'], array_column($collector->getSentHeaders(), 'name'));
     }
 
     public function testHstsHasNoHintOverHttps(): void

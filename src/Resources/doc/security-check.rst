@@ -13,6 +13,10 @@ configuration cannot weaken these protections unnoticed.
 Usage
 -----
 
+.. versionadded:: 3.10
+
+    The ``nelmio:security:check`` command was introduced in 3.10.
+
 The ``nelmio:security:check`` command reviews the configuration of the bundle, and the one of
 the session cookie, against the baseline of security headers every application should send.
 It is registered when ``symfony/console`` is installed:
@@ -72,5 +76,22 @@ proxy or a CDN. Skip those checks with ``--ignore``, by identifier or by group:
     $ php bin/console nelmio:security:check --ignore=hsts --ignore=corp.missing
 
 The command fails when a finding reaches the level of ``--fail-on``: ``error``, ``warning``
-(the default), ``info``, or ``none`` to never fail. With ``--format=json``, the findings are
-printed as JSON, for a CI pipeline or another tool.
+(the default), ``info``, or ``none`` to never fail. Its exit code is ``0`` when it passes, ``1``
+when it fails, and ``2`` when an option is invalid: an unknown ``--format`` or ``--fail-on``
+value, or an ``--ignore`` that matches no check.
+
+The findings are printed as text by default (``--format=txt``). With ``--format=json``, they are
+printed as JSON, for a CI pipeline or another tool:
+
+.. code-block:: json
+
+    {
+        "findings": [
+            {
+                "id": "hsts.missing",
+                "level": "warning",
+                "message": "...",
+                "recommendation": "..."
+            }
+        ]
+    }

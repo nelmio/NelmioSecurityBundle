@@ -42,7 +42,7 @@ final class DataCollectorTest extends WebTestCase
         );
         $this->assertSame(['nosniff'], $sent['X-Content-Type-Options']);
         $this->assertSame(['no-referrer, strict-origin-when-cross-origin'], $sent['Referrer-Policy']);
-        $this->assertArrayHasKey('X-Content-Security-Policy', $sent);
+        $this->assertArrayNotHasKey('X-Content-Security-Policy', $sent);
 
         $states = array_column($collector->getHeaders(), 'state', 'name');
         $this->assertSame('disabled', $states['Strict-Transport-Security']);

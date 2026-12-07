@@ -78,6 +78,11 @@ Each directive should be a domain, URI or keyword. The keyword ``'self'`` will
 allow content from the same origin as the page. If you need to allow inline
 scripts or ``eval()`` you can use ``'unsafe-inline'`` and ``'unsafe-eval'``.
 
+The keywords are quoted automatically, so you can write them with or without their single quotes:
+``self``, ``none``, ``unsafe-inline``, ``unsafe-eval``, ``wasm-unsafe-eval``, ``unsafe-hashes``,
+``strict-dynamic``, ``report-sample``, ``inline-speculation-rules``, ``trusted-types-eval`` and
+``allow-duplicates``. Any other value is sent as is.
+
 .. caution::
 
     By using ``'unsafe-inline'`` or ``'unsafe-eval'`` you're effectively
@@ -158,16 +163,6 @@ to the default logger. It needs a route to be declared, see :doc:`/csp-reporting
     nelmio_security:
         csp:
             report_logger_service: monolog.logger.security
-
-(Optional) Disable **compat_headers** to avoid sending X-Content-Security-Policy
-(IE10, IE11, Firefox < 23). This will mean those browsers get no CSP instructions.
-
-.. code-block:: yaml
-
-    # config/packages/nelmio_security.yaml
-    nelmio_security:
-        csp:
-            compat_headers: false
 
 Changing the policy for some requests
 -------------------------------------
@@ -262,6 +257,12 @@ replaces the ``hosts`` and ``content_types`` options.
 CSP Level 3 directives
 ----------------------
 
+.. versionadded:: 3.10
+
+    The ``script-src-elem``, ``script-src-attr``, ``style-src-elem``, ``style-src-attr``, ``sandbox``,
+    ``require-trusted-types-for``, ``trusted-types``, ``fenced-frame-src`` and ``webrtc`` directives were
+    introduced in 3.10.
+
 `Content Security Policy 3.0`_ splits ``script-src`` and ``style-src`` into more
 granular directives: ``script-src-elem`` / ``style-src-elem`` govern ``<script>``
 and ``<style>`` elements (and external resources), while ``script-src-attr`` /
@@ -317,9 +318,19 @@ When Trusted Types are enforced, prefer the ``'trusted-types-eval'`` keyword ove
 ``'unsafe-eval'`` in ``script-src``: it only allows ``eval()`` on values that went
 through a Trusted Types policy. Like the other keywords, it is quoted automatically.
 
-The other Level 3 directives (``fenced-frame-src``, ``webrtc``, ``worker-src``,
-``manifest-src``) are configured as any source list. ``report-to`` takes the name of
-a single reporting endpoint, see :doc:`/csp-reporting`.
+The other Level 3 directives (``fenced-frame-src``, ``worker-src``, ``manifest-src``) are
+configured as any source list. ``webrtc`` takes a single keyword, ``allow`` or ``block``,
+quoted automatically:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            enforce:
+                webrtc: ['block'] # sends webrtc 'block'
+
+``report-to`` takes the name of a single reporting endpoint, see :doc:`/csp-reporting`.
 
 Browsers do not report an invalid value: they ignore it, or the whole directive. So
 the configuration refuses the values these directives do not accept:
