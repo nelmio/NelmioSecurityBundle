@@ -52,6 +52,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
         ->set('nelmio_security.csp_listener', ContentSecurityPolicyListener::class)
             ->tag('kernel.event_subscriber')
+            ->tag('kernel.reset', ['method' => 'reset'])
 
         ->set('nelmio_security.csp_report.filter', Filter::class)
 

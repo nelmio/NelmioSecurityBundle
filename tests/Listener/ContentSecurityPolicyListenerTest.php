@@ -130,6 +130,98 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         );
     }
 
+    public function testANonceOfARequestWithoutResponseIsNotSentWithTheNextRequest(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+
+        // a first request asks for nonces, then fails before its response reaches the listener
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+        $this->assertSame('first', $listener->getNonce('script'));
+        $this->assertSame('first', $listener->getNonce('style'));
+
+        $response = $this->callListener($listener, '/', true);
+
+        $this->assertSame(
+            "default-src default.example.org 'self'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    public function testANonceOfARequestWithoutResponseIsNotReusedByTheNextRequest(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+        $this->assertSame('first', $listener->getNonce('script'));
+
+        $response = $this->callListener($listener, '/', true, 'text/html', [], 1);
+
+        $this->assertSame(
+            "default-src default.example.org 'self'; script-src default.example.org 'self' 'unsafe-inline' 'nonce-second'; style-src default.example.org 'self' 'unsafe-inline' 'nonce-second'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    public function testResetForgetsNoncesAndSignatures(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+        $listener->getNonce('script');
+        $listener->getNonce('style');
+        $listener->addScript('<script></script>');
+
+        $listener->reset();
+
+        $response = new Response();
+        $response->headers->set('Content-Type', 'text/html');
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+
+        $this->assertSame(
+            "default-src default.example.org 'self'",
+            $response->headers->get('Content-Security-Policy')
+        );
+        $this->assertSame('second', $listener->getNonce('script'));
+    }
+
+    public function testASubRequestKeepsTheNonceOfTheMainRequest(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+        $this->assertSame('first', $listener->getNonce('script'));
+
+        // a sub-request, such as a rendered fragment
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/fragment'), false));
+        $this->assertSame('first', $listener->getNonce('script'));
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/fragment'), false, new Response()));
+
+        $response = new Response();
+        $response->headers->set('Content-Type', 'text/html');
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+
+        $this->assertSame(
+            "default-src default.example.org 'self'; script-src default.example.org 'self' 'unsafe-inline' 'nonce-first'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
     public function testWithContentTypeRestriction(): void
     {
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"], false, true, ['text/html']);
