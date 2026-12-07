@@ -13,10 +13,6 @@ configuration cannot weaken these protections unnoticed.
 Usage
 -----
 
-.. versionadded:: 3.10
-
-    The ``nelmio:security:check`` command was introduced in 3.10.
-
 The ``nelmio:security:check`` command reviews the configuration of the bundle, and the one of
 the session cookie, against the baseline of security headers every application should send.
 It is registered when ``symfony/console`` is installed:
