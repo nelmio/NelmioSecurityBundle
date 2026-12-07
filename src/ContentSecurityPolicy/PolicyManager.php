@@ -71,7 +71,6 @@ final class PolicyManager
     {
         return array_diff([...$this->getLevel3(), ...$this->getDraftDirectives()], [
             'block-all-mixed-content',
-            'child-src',
             'plugin-types',
         ]);
     }
