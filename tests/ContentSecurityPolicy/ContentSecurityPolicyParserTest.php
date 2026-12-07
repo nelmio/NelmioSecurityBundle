@@ -42,6 +42,7 @@ class ContentSecurityPolicyParserTest extends TestCase
             ['unsafe-allow-redirects', "'unsafe-allow-redirects'"],
             ['none', "'none'"],
             ['wasm-unsafe-eval', "'wasm-unsafe-eval'"],
+            ['trusted-types-eval', "'trusted-types-eval'"],
             ['inline-speculation-rules', "'inline-speculation-rules'"],
             ['allow-duplicates', "'allow-duplicates'"],
             ['hostname', 'hostname'],

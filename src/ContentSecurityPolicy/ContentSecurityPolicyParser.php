@@ -23,6 +23,7 @@ final class ContentSecurityPolicyParser
         'unsafe-inline',
         'unsafe-eval',
         'wasm-unsafe-eval',
+        'trusted-types-eval',
         'strict-dynamic',
         'unsafe-hashes',
         'report-sample',
