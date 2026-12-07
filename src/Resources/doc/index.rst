@@ -80,6 +80,10 @@ starts with the attacks the feature protects against.
   configuration against a baseline of security headers, and can run in a CI pipeline. Protects against
   configuration mistakes that leave the attacks above open.
 
+* :doc:`Web Profiler Panel </web-profiler>`: shows, in the Symfony profiler, the security headers of each
+  response, its Content Security Policy, the signed cookies and the violation reports. Protects against
+  sending a misconfigured protection to production unnoticed.
+
 Upgrading
 ---------
 

@@ -1,0 +1,396 @@
+{% extends '@WebProfiler/Profiler/layout.html.twig' %}
+
+{% block head %}
+    {{ parent() }}
+
+    <style>
+        #collector-content .nelmio-security-source {
+            display: inline-block;
+            margin: 0 4px 4px 0;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-family: var(--font-family-monospace, monospace);
+            font-size: 13px;
+            word-break: break-all;
+            background: var(--badge-background, #e5e5e5);
+            color: var(--badge-color, #222);
+        }
+        #collector-content .nelmio-security-source-nonce,
+        #collector-content .nelmio-security-source-hash {
+            background: var(--badge-success-background, #dcfce7);
+            color: var(--badge-success-color, #15803d);
+        }
+        #collector-content .nelmio-security-source-unsafe {
+            background: var(--badge-danger-background, #fee2e2);
+            color: var(--badge-danger-color, #b91c1c);
+        }
+        #collector-content .nelmio-security-header-value {
+            display: block;
+            word-break: break-all;
+        }
+        #collector-content table.nelmio-security-directives tbody th {
+            width: 220px;
+        }
+    </style>
+{% endblock %}
+
+{% block toolbar %}
+    {% set csp_mode = collector.cspMode %}
+    {% set csp_missing = csp_mode == 'none' and collector.isFeatureEnabled('csp') and collector.mainRequest %}
+    {% set rejected_cookies = collector.rejectedCookies|length %}
+    {% set status_color = csp_missing or rejected_cookies > 0 ? 'yellow' : '' %}
+
+    {% set icon %}
+        {{ source('@NelmioSecurity/Icon/shield.svg') }}
+        <span class="sf-toolbar-value">{{ collector.sentHeaders|length }}</span>
+        <span class="sf-toolbar-label">headers</span>
+    {% endset %}
+
+    {% set text %}
+        <div class="sf-toolbar-info-piece">
+            <b>Content Security Policy</b>
+            {% if csp_mode == 'none' %}
+                <span class="sf-toolbar-status sf-toolbar-status-{{ csp_missing ? 'yellow' }}">{{ collector.isFeatureEnabled('csp') ? 'not sent' : 'not configured' }}</span>
+            {% else %}
+                <span class="sf-toolbar-status sf-toolbar-status-{{ csp_mode == 'report-only' ? 'yellow' : 'green' }}">{{ csp_mode|replace({'+': ' + '}) }}</span>
+            {% endif %}
+        </div>
+        {% if csp_mode != 'none' %}
+            <div class="sf-toolbar-info-piece">
+                <b>Nonces</b>
+                <span class="sf-toolbar-status">{{ collector.signatures('nonce')|length }}</span>
+            </div>
+            <div class="sf-toolbar-info-piece">
+                <b>Hashes</b>
+                <span class="sf-toolbar-status">{{ collector.signatures('hash')|length }}</span>
+            </div>
+        {% endif %}
+        <div class="sf-toolbar-info-piece">
+            <b>Security headers</b>
+            <span class="sf-toolbar-status">{{ collector.sentHeaders|length }}</span>
+        </div>
+        {% if collector.isFeatureEnabled('signed_cookie') %}
+            <div class="sf-toolbar-info-piece">
+                <b>Signed cookies</b>
+                <span>{{ collector.issuedCookies|length }} issued</span>
+                {% if rejected_cookies > 0 %}
+                    <span class="sf-toolbar-status sf-toolbar-status-yellow">{{ rejected_cookies }} rejected</span>
+                {% endif %}
+            </div>
+        {% endif %}
+        {% set finding_counts = collector.findingCounts %}
+        <div class="sf-toolbar-info-piece">
+            <b>Configuration review</b>
+            <span>{{ finding_counts.error }} errors, {{ finding_counts.warning }} warnings</span>
+        </div>
+    {% endset %}
+
+    {{ include('@WebProfiler/Profiler/toolbar_item.html.twig', {link: profiler_url, status: status_color}) }}
+{% endblock %}
+
+{% block menu %}
+    {% set reports = collector.reports %}
+    {% set csp_missing = collector.cspMode == 'none' and collector.isFeatureEnabled('csp') and collector.mainRequest %}
+    {% set menu_status = reports is not null and reports.items|length > 0 ? 'error' : (csp_missing or collector.rejectedCookies|length > 0 ? 'warning' : '') %}
+    <span class="label label-status-{{ menu_status }}">
+        <span class="icon">{{ source('@NelmioSecurity/Icon/shield.svg') }}</span>
+        <strong>Nelmio Security</strong>
+        {% if reports is not null and reports.items|length > 0 %}
+            <span class="count">
+                <span>{{ reports.items|length }}</span>
+            </span>
+        {% endif %}
+    </span>
+{% endblock %}
+
+{% block panel %}
+    {% set reports = collector.reports %}
+    {% set csp_mode = collector.cspMode %}
+    {% set finding_counts = collector.findingCounts %}
+
+    <h2>Nelmio Security</h2>
+
+    {% if not collector.mainRequest %}
+        <div class="empty">
+            <p>This is a sub-request: the bundle only sets headers on the main request.</p>
+        </div>
+    {% endif %}
+
+    <div class="metrics">
+        <div class="metric">
+            <span class="value">{{ csp_mode == 'none' ? 'none' : csp_mode|replace({'+': ' + '}) }}</span>
+            <span class="label">Content Security Policy</span>
+        </div>
+        <div class="metric">
+            <span class="value">{{ collector.signatures('nonce')|length }}</span>
+            <span class="label">Nonces</span>
+        </div>
+        <div class="metric">
+            <span class="value">{{ collector.signatures('hash')|length }}</span>
+            <span class="label">Hashes</span>
+        </div>
+        <div class="metric">
+            <span class="value">{{ collector.sentHeaders|length }}</span>
+            <span class="label">Security headers</span>
+        </div>
+        {% if collector.isFeatureEnabled('signed_cookie') %}
+            <div class="metric">
+                <span class="value">{{ collector.issuedCookies|length }}</span>
+                <span class="label">Signed cookies issued</span>
+            </div>
+            {% if collector.rejectedCookies is not empty %}
+                <div class="metric">
+                    <span class="value">{{ collector.rejectedCookies|length }}</span>
+                    <span class="label">Signed cookies rejected</span>
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    <div class="sf-tabs">
+        {% if reports is not null %}
+            <div class="tab active">
+                <h3 class="tab-title">Violation reports <span class="badge">{{ reports.items|length }}</span></h3>
+
+                <div class="tab-content">
+                    {% if reports.error %}
+                        <div class="empty">
+                            <p>The request did not carry a readable report: {{ reports.error }}</p>
+                        </div>
+                    {% elseif reports.items is empty %}
+                        <div class="empty">
+                            <p>The request carried no CSP violation report.</p>
+                        </div>
+                    {% else %}
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Directive</th>
+                                    <th>Blocked</th>
+                                    <th>Where</th>
+                                    <th>Outcome</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for report in reports.items %}
+                                    <tr>
+                                        <td><code>{{ report.directive|default('-') }}</code>{% if report.disposition %}<br><span class="text-muted text-small">{{ report.disposition }}</span>{% endif %}</td>
+                                        <td class="break-long-words">
+                                            {{ report.blocked_uri|default('-') }}
+                                            {% if report.sample %}<br><code class="text-small">{{ report.sample }}</code>{% endif %}
+                                        </td>
+                                        <td class="break-long-words">
+                                            {% if report.document_uri %}{{ report.document_uri }}{% endif %}
+                                            {% if report.source_file %}<br><span class="text-muted text-small">{{ report.source_file }}{% if report.line %}:{{ report.line }}{% if report.column %}:{{ report.column }}{% endif %}{% endif %}</span>{% endif %}
+                                        </td>
+                                        <td>
+                                            {% if report.dismissed %}
+                                                <span class="text-muted">dismissed as noise</span>
+                                            {% else %}
+                                                <span class="label status-error">logged</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="tab {{ reports is null ? 'active' }}">
+            <h3 class="tab-title">Response headers <span class="badge">{{ collector.sentHeaders|length }}</span></h3>
+
+            <div class="tab-content">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="key">Header</th>
+                            <th scope="col">Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for header in collector.headers %}
+                            <tr>
+                                <th>{{ header.name }}</th>
+                                <td>
+                                    {% if header.state == 'sent' %}
+                                        {% for value in header.values %}
+                                            <code class="nelmio-security-header-value">{{ value }}</code>
+                                        {% endfor %}
+                                    {% elseif header.state == 'not_sent' %}
+                                        Not sent.{% if header.hint %} {{ header.hint }}{% endif %}
+                                    {% else %}
+                                        <span class="text-muted">Not configured (<code>nelmio_security.{{ header.feature }}</code>)</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab {{ csp_mode == 'none' and not collector.isFeatureEnabled('csp') ? 'disabled' }}">
+            <h3 class="tab-title">Content Security Policy</h3>
+
+            <div class="tab-content">
+                {% if csp_mode == 'none' %}
+                    <div class="empty">
+                        <p>
+                            {% if collector.isFeatureEnabled('csp') %}
+                                No policy was sent with this response. {{ collector.cspSkipReason }}
+                            {% else %}
+                                The Content Security Policy is not configured (<code>nelmio_security.csp</code>).
+                            {% endif %}
+                        </p>
+                    </div>
+                {% else %}
+                    {% for kind, header_name in {enforce: 'Content-Security-Policy', report: 'Content-Security-Policy-Report-Only'} %}
+                        {% set policies = collector.policies[kind] %}
+                        <h3>{{ kind == 'enforce' ? 'Enforced' : 'Report only' }} <small><code>{{ header_name }}</code></small></h3>
+
+                        {% if policies is empty %}
+                            <div class="empty">
+                                <p>No <code>{{ header_name }}</code> header.</p>
+                            </div>
+                        {% endif %}
+
+                        {% for policy in policies %}
+                            <table class="nelmio-security-directives">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Directive</th>
+                                        <th scope="col">Sources</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for directive in policy %}
+                                        <tr>
+                                            <th><code>{{ directive.name }}</code></th>
+                                            <td>
+                                                {% for source in directive.sources %}
+                                                    <span class="nelmio-security-source nelmio-security-source-{{ source.type }}">{{ source.value }}</span>
+                                                {% else %}
+                                                    <span class="text-muted">(no value)</span>
+                                                {% endfor %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% endfor %}
+                    {% endfor %}
+
+                    <p class="text-muted">
+                        Nonces and hashes are shown in green, keywords weakening the policy in red.
+                        This is the policy as the bundle sent it: the web debug toolbar may then add its own nonces.
+                    </p>
+                {% endif %}
+
+                {% set restrictions = collector.cspRestrictions %}
+                {% if restrictions.request_matcher or restrictions.hosts is not empty or restrictions.content_types is not empty %}
+                    <h3>Restrictions</h3>
+                    <table>
+                        <tbody>
+                            {% if restrictions.request_matcher %}
+                                <tr>
+                                    <th><code>csp.request_matcher</code></th>
+                                    <td><code>{{ restrictions.request_matcher }}</code></td>
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <th><code>csp.hosts</code></th>
+                                    <td>{{ restrictions.hosts is empty ? 'any' : restrictions.hosts|join(', ') }} <span class="text-muted">(this request: {{ collector.host }})</span></td>
+                                </tr>
+                                <tr>
+                                    <th><code>csp.content_types</code></th>
+                                    <td>{{ restrictions.content_types is empty ? 'any' : restrictions.content_types|join(', ') }} <span class="text-muted">(this response: {{ collector.contentType|default('none') }})</span></td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="tab {{ not collector.isFeatureEnabled('signed_cookie') ? 'disabled' }}">
+            <h3 class="tab-title">Signed cookies</h3>
+
+            <div class="tab-content">
+                {% if not collector.isFeatureEnabled('signed_cookie') %}
+                    <div class="empty">
+                        <p>No cookie is signed (<code>nelmio_security.signed_cookie</code>).</p>
+                    </div>
+                {% else %}
+                    <table>
+                        <tbody>
+                            <tr>
+                                <th>Signed cookies</th>
+                                <td>{{ collector.signedCookieNames|join(', ') }}</td>
+                            </tr>
+                            <tr>
+                                <th>Issued by this response</th>
+                                <td>{{ collector.issuedCookies is empty ? '-' : collector.issuedCookies|join(', ') }}</td>
+                            </tr>
+                            <tr>
+                                <th>Rejected from this request</th>
+                                <td>
+                                    {% if collector.rejectedCookies is empty %}
+                                        -
+                                    {% else %}
+                                        <span class="label status-warning">{{ collector.rejectedCookies|join(', ') }}</span>
+                                        <span class="text-muted">The browser sent these cookies without a valid signature: the application did not see them.</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="tab">
+            <h3 class="tab-title">Configuration review <span class="badge {{ finding_counts.error > 0 ? 'status-error' : (finding_counts.warning > 0 ? 'status-warning') }}">{{ collector.findings|length }}</span></h3>
+
+            <div class="tab-content">
+                <p class="text-muted">
+                    The checks of the <code>nelmio:security:check</code> command, run on the configuration of the environment
+                    this request ran in. Production often differs: run <code>bin/console nelmio:security:check --env=prod</code> for it.
+                </p>
+
+                {% if collector.findings is empty %}
+                    <div class="empty">
+                        <p>The configuration meets the baseline.</p>
+                    </div>
+                {% else %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Level</th>
+                                <th scope="col">Finding</th>
+                                <th scope="col">Recommendation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for finding in collector.findings %}
+                                <tr>
+                                    <td>
+                                        {% if finding.level == 'info' %}
+                                            <span class="text-muted">info</span>
+                                        {% else %}
+                                            <span class="label status-{{ finding.level }}">{{ finding.level }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ finding.message }}<br><span class="text-muted text-small">{{ finding.id }}</span></td>
+                                    <td>{{ finding.recommendation }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

@@ -18,6 +18,7 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputer;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
+use Nelmio\SecurityBundle\DataCollector\NelmioSecurityDataCollector;
 use Nelmio\SecurityBundle\DependencyInjection\NelmioSecurityExtension;
 use Nelmio\SecurityBundle\EventListener\ClickjackingListener;
 use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
@@ -395,6 +396,50 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertIsArray($config);
         $this->assertSame(['names' => ['remember_me'], 'hash_algo' => 'sha256', 'legacy_hash_algo' => null, 'separator' => '.'], $config['signed_cookie']);
         // Escaped, so that the container does not read it as a parameter
+        $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
+        $this->assertSame(['https://example.com/a%%20b'], $config['csp']['enforce']['img-src']);
+    }
+
+    public function testTheDataCollectorReceivesTheConfiguration(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([[
+            'signed_cookie' => ['names' => ['remember_me'], 'secret' => 's3cr3t', 'hash_algo' => 'sha256'],
+            'csp' => [
+                'hosts' => ['example.com'],
+                'content_types' => ['text/html'],
+                'enforce' => ['img-src' => ['https://example.com/a%20b']],
+            ],
+            'forced_ssl' => ['enabled' => true],
+            'referrer_policy' => ['enabled' => true],
+        ]], $container);
+
+        $this->assertServiceIdClass($container, 'nelmio_security.data_collector', NelmioSecurityDataCollector::class);
+        $definition = $container->getDefinition('nelmio_security.data_collector');
+        $this->assertSame([['id' => 'nelmio_security', 'template' => '@NelmioSecurity/Collector/nelmio_security.html.twig']], $definition->getTag('data_collector'));
+
+        $this->assertSame([
+            'features' => [
+                'csp' => true,
+                // forced_ssl without hsts_max_age sends no Strict-Transport-Security header
+                'forced_ssl.hsts_max_age' => false,
+                'clickjacking' => false,
+                'content_type.nosniff' => false,
+                'referrer_policy' => true,
+                'permissions_policy' => false,
+                'cross_origin_isolation' => false,
+                'reporting_endpoints' => false,
+                'xss_protection' => false,
+                'signed_cookie' => true,
+            ],
+            'csp' => ['hosts' => ['example.com'], 'content_types' => ['text/html'], 'request_matcher' => null],
+            'signed_cookies' => ['remember_me'],
+        ], $definition->getArgument(0));
+
+        $config = $definition->getArgument(1);
+        $this->assertIsArray($config);
+        $this->assertSame(['names' => ['remember_me'], 'hash_algo' => 'sha256', 'legacy_hash_algo' => null, 'separator' => '.'], $config['signed_cookie']);
         $this->assertIsArray($config['csp']);
         $this->assertIsArray($config['csp']['enforce']);
         $this->assertSame(['https://example.com/a%%20b'], $config['csp']['enforce']['img-src']);
