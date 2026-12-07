@@ -186,6 +186,17 @@ The policy contains many different directives; ``default-src``, ``script-src``,
 ``worker-src``, ``prefetch-src``, ``sandbox``, ``require-trusted-types-for``,
 ``trusted-types``, ``fenced-frame-src``, ``webrtc``.
 
+.. caution::
+
+    The ``plugin-types`` and ``prefetch-src`` directives are deprecated since 3.10 and
+    will be removed in 4.0: they are not part of the Content Security Policy
+    specification anymore. Use ``object-src`` to restrict plugins. The
+    ``unsafe-allow-redirects`` keyword is deprecated as well and will not be quoted
+    anymore in 4.0.
+
+    ``block-all-mixed-content`` is obsolete too, browsers now block or upgrade mixed
+    content on their own: prefer ``upgrade-insecure-requests``.
+
 You can provide an array of directives per content type, except for ``block-all-mixed-content``
 and ``upgrade-insecure-requests`` that only accept boolean values, and ``sandbox``
 that accepts either a boolean or a list of tokens. Empty content

@@ -236,6 +236,41 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    /**
+     * @group legacy
+     *
+     * @dataProvider provideDeprecatedDirectiveConfig
+     */
+    public function testObsoleteDirectivesAreDeprecated(string $expectedMessage, string $config): void
+    {
+        $deprecations = $this->collectDeprecations(function () use ($config): void {
+            $this->processYamlConfiguration($config);
+        });
+
+        $this->assertSame([$expectedMessage], $deprecations);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideDeprecatedDirectiveConfig(): array
+    {
+        return [
+            'plugin-types in enforce' => [
+                'Since nelmio/security-bundle 3.10.0: The "nelmio_security.csp.enforce.plugin-types" option is deprecated and will be removed in 4.0: it was removed from the Content Security Policy specification and browsers ignore it, use "object-src" to restrict plugins.',
+                "csp:\n".
+                "  enforce:\n".
+                "    plugin-types: ['application/pdf']\n",
+            ],
+            'prefetch-src in report' => [
+                'Since nelmio/security-bundle 3.10.0: The "nelmio_security.csp.report.prefetch-src" option is deprecated and will be removed in 4.0: it was removed from the Content Security Policy specification before browsers implemented it.',
+                "csp:\n".
+                "  report:\n".
+                "    prefetch-src: ['self']\n",
+            ],
+        ];
+    }
+
     public function testNoDeprecationWithoutBrowserAdaptive(): void
     {
         $deprecations = $this->collectDeprecations(function (): void {
