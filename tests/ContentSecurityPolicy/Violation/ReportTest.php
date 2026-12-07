@@ -145,4 +145,148 @@ class ReportTest extends TestCase
 
         $this->assertSame('script-src', $report->getDirective());
     }
+
+    public function testFromRequestWithReportingApiPayload(): void
+    {
+        $request = self::createReportingApiRequest([
+            [
+                'age' => 12,
+                'type' => 'csp-violation',
+                'url' => 'https://example.org/page',
+                'user_agent' => 'Reporting UA',
+                'body' => [
+                    'documentURL' => 'https://example.org/page',
+                    'referrer' => 'https://example.org/',
+                    'blockedURL' => 'https://evil.example.com/script.js',
+                    'effectiveDirective' => 'script-src-elem',
+                    'originalPolicy' => "default-src 'self'; report-to csp-endpoint",
+                    'disposition' => 'enforce',
+                    'statusCode' => 200,
+                    'sample' => 'alert(1)',
+                    'sourceFile' => 'https://example.org/page',
+                    'lineNumber' => 10,
+                    'columnNumber' => 4,
+                ],
+            ],
+        ]);
+
+        $report = Report::fromRequest($request);
+
+        $this->assertSame([
+            'document-uri' => 'https://example.org/page',
+            'referrer' => 'https://example.org/',
+            'blocked-uri' => 'https://evil.example.com/script.js',
+            'effective-directive' => 'script-src-elem',
+            'original-policy' => "default-src 'self'; report-to csp-endpoint",
+            'disposition' => 'enforce',
+            'status-code' => 200,
+            'script-sample' => 'alert(1)',
+            'source-file' => 'https://example.org/page',
+            'line-number' => 10,
+            'column-number' => 4,
+            'violated-directive' => 'script-src-elem',
+        ], $report->getData());
+        $this->assertSame('script-src-elem', $report->getDirective());
+        $this->assertSame('https://evil.example.com/script.js', $report->getUri());
+        $this->assertSame('evil.example.com', $report->getDomain());
+        $this->assertSame('https', $report->getScheme());
+        $this->assertSame('alert(1)', $report->getScriptSample());
+        $this->assertSame('Reporting UA', $report->getUserAgent());
+    }
+
+    public function testAllFromRequestWithReportingApiBatch(): void
+    {
+        $request = self::createReportingApiRequest([
+            ['type' => 'deprecation', 'body' => ['id' => 'foo']],
+            ['type' => 'csp-violation', 'body' => ['blockedURL' => 'inline', 'effectiveDirective' => 'script-src']],
+            'not a report',
+            ['type' => 'csp-violation', 'body' => 'not a body'],
+            ['type' => 'csp-violation', 'body' => ['blockedURL' => 'https://cdn.example.com/a.js', 'effectiveDirective' => 'script-src-elem']],
+        ]);
+
+        $reports = Report::allFromRequest($request);
+
+        $this->assertCount(2, $reports);
+        $this->assertSame('inline', $reports[0]->getUri());
+        $this->assertSame('script-src', $reports[0]->getDirective());
+        $this->assertSame('Batch UA', $reports[0]->getUserAgent());
+        $this->assertSame('https://cdn.example.com/a.js', $reports[1]->getUri());
+        $this->assertSame('script-src-elem', $reports[1]->getDirective());
+    }
+
+    public function testAllFromRequestWithReportingApiPayloadWithoutContentType(): void
+    {
+        $request = new Request([], [], [], [], [], [], json_encode([
+            ['type' => 'csp-violation', 'body' => ['blockedURL' => 'inline', 'effectiveDirective' => 'style-src']],
+        ], \JSON_THROW_ON_ERROR));
+
+        $reports = Report::allFromRequest($request);
+
+        $this->assertCount(1, $reports);
+        $this->assertSame('style-src', $reports[0]->getDirective());
+    }
+
+    public function testFromReportingApiBodyLeavesOutTheValuesOfTheWrongType(): void
+    {
+        $report = Report::fromReportingApiBody([
+            'blockedURL' => ['https://evil.example.com'],
+            'effectiveDirective' => 12,
+            'sourceFile' => null,
+            'lineNumber' => '10',
+            'statusCode' => 200,
+            'documentURL' => 'https://example.org/',
+            'unknown' => 'value',
+        ]);
+
+        $this->assertSame(['document-uri' => 'https://example.org/', 'status-code' => 200], $report->getData());
+        $this->assertNull($report->getDirective());
+        $this->assertNull($report->getUri());
+        $this->assertNull($report->getUserAgent());
+    }
+
+    public function testFromRequestWithReportingApiBatchWithoutCspViolation(): void
+    {
+        $this->expectException(MissingCspReportException::class);
+        $this->expectExceptionMessage('Content-Security-Policy Endpoint called without any "csp-violation" report');
+
+        Report::fromRequest(self::createReportingApiRequest([
+            ['type' => 'deprecation', 'body' => ['id' => 'foo']],
+        ]));
+    }
+
+    public function testAllFromRequestWithReportingApiBatchWithoutCspViolation(): void
+    {
+        $this->assertSame([], Report::allFromRequest(self::createReportingApiRequest([
+            ['type' => 'deprecation', 'body' => ['id' => 'foo']],
+        ])));
+    }
+
+    public function testAllFromRequestWithReportUriPayload(): void
+    {
+        $reports = Report::allFromRequest(new Request([], [], [], [], [], [], '{"csp-report":{"blocked-uri":"self","violated-directive":"script-src \'self\'"}}'));
+
+        $this->assertCount(1, $reports);
+        $this->assertSame('script-src', $reports[0]->getDirective());
+        $this->assertSame('self', $reports[0]->getUri());
+    }
+
+    public function testFromRequestWithListWhichIsNotAReportingApiPayload(): void
+    {
+        $this->expectException(MissingCspReportException::class);
+        $this->expectExceptionMessage('Content-Security-Policy Endpoint called without "csp-report" data');
+
+        Report::fromRequest(new Request([], [], [], [], [], [], '["no_csp"]'));
+    }
+
+    /**
+     * @param list<mixed> $reports
+     */
+    private static function createReportingApiRequest(array $reports): Request
+    {
+        $request = new Request([], [], [], [], [], [], json_encode($reports, \JSON_THROW_ON_ERROR));
+        $request->headers->set('Content-Type', Report::REPORTING_API_CONTENT_TYPE);
+        $request->headers->set('User-Agent', 'Batch UA');
+
+        return $request;
+    }
 }

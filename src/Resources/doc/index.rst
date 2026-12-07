@@ -435,7 +435,7 @@ automatically, the policy names are sent as is:
 
 The other Level 3 directives (``fenced-frame-src``, ``webrtc``, ``worker-src``,
 ``manifest-src``) are configured as any source list. ``report-to`` takes the name of
-a single reporting endpoint.
+a single reporting endpoint, see `Reporting`_.
 
 Strict CSP
 ~~~~~~~~~~
@@ -691,6 +691,47 @@ Declare a route for it, with the path used in ``report-uri``:
 
     The ``nelmio_security.csp_reporter_controller`` service only exists when ``csp`` is enabled. If you
     disable it in some environments, import this route only in the others, e.g. under ``when@prod``.
+
+``report-uri`` is deprecated in favor of the ``report-to`` directive, which takes the
+name of an endpoint declared in the ``Reporting-Endpoints`` header (see `Reporting API`_).
+Declare the endpoints under ``reporting_endpoints`` and the bundle sends that header:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        reporting_endpoints:
+            csp-endpoint: /my-csp-report
+        csp:
+            enforce:
+                report-to: csp-endpoint
+                default-src: ['self']
+
+The above configuration sends the following headers:
+
+.. code-block:: text
+
+    Reporting-Endpoints: csp-endpoint="/my-csp-report"
+    Content-Security-Policy: default-src 'self'; report-uri /my-csp-report; report-to csp-endpoint
+
+* An endpoint name starts with a lowercase letter and holds lowercase letters, digits,
+  ``_``, ``-``, ``.`` or ``*``. Its URL is an absolute URL or a path.
+* When ``reporting_endpoints`` is set, ``report-to`` must name one of its endpoints,
+  as must the ``report_to`` option of ``cross_origin_isolation``: the configuration is
+  refused otherwise. Leave ``reporting_endpoints`` out if your application sends the
+  ``Reporting-Endpoints`` header on its own; a response that already has this header
+  keeps it.
+* Browsers that support ``report-to`` ignore ``report-uri``, the others only know
+  ``report-uri``. So when no ``report-uri`` is configured next to ``report-to``, the URL
+  of the endpoint is also sent as ``report-uri``. Set ``report-uri`` yourself to send
+  these browsers elsewhere.
+
+The ``ContentSecurityPolicyController`` accepts both formats on the same route: the
+single report sent to ``report-uri``, and the batches of reports the Reporting API sends
+to ``report-to`` endpoints (``application/reports+json``). In a batch, only the
+``csp-violation`` reports are handled; each one goes through the filters, is dispatched
+as a ``ReportEvent`` and logged, with its fields renamed to the ``report-uri`` ones
+(``blockedURL`` becomes ``blocked-uri``, and so on).
 
 This part of the configuration helps to filter noise collected by this endpoint:
 
@@ -1438,9 +1479,9 @@ Combine Report-Only with reporting endpoint (test and monitor):
 
 .. note::
 
-    When using ``report_to``, you need to declare the Reporting API endpoints yourself
-    with the ``Reporting-Endpoints`` header (see `Reporting API`_), for instance from a listener
-    on the ``kernel.response`` event: the bundle does not send this header.
+    ``report_to`` takes the name of an endpoint declared in the ``Reporting-Endpoints``
+    header. Declare it under ``nelmio_security.reporting_endpoints`` to have the bundle
+    send that header, see the `Reporting`_ section of the Content Security Policy.
 
 The first path matching the request applies. Only the headers set for that path are sent, and
 no header is added to redirect responses.

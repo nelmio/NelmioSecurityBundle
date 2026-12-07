@@ -336,6 +336,114 @@ class ConfigurationTest extends TestCase
         );
     }
 
+    public function testReportingEndpoints(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "reporting_endpoints:\n".
+            "  csp-endpoint: /csp/report\n".
+            "  default: 'https://reports.example.org/?a=1'\n"
+        );
+
+        $this->assertSame(['csp-endpoint' => '/csp/report', 'default' => 'https://reports.example.org/?a=1'], $config['reporting_endpoints']);
+    }
+
+    public function testReportingEndpointsDefaultToNone(): void
+    {
+        $config = $this->processYamlConfiguration('csp: ~');
+
+        $this->assertSame([], $config['reporting_endpoints']);
+    }
+
+    /**
+     * @dataProvider provideInvalidReportingEndpoints
+     */
+    public function testInvalidReportingEndpoints(string $expectedMessage, string $config): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $this->processYamlConfiguration($config);
+    }
+
+    public static function provideInvalidReportingEndpoints(): array
+    {
+        return [
+            'uppercase name' => ['Invalid reporting endpoint name "CSP"', "reporting_endpoints:\n  CSP: /csp/report\n"],
+            'name with a space' => ['Invalid reporting endpoint name "csp endpoint"', "reporting_endpoints:\n  'csp endpoint': /csp/report\n"],
+            'name starting with a digit' => ['Invalid reporting endpoint name "1csp"', "reporting_endpoints:\n  1csp: /csp/report\n"],
+            'empty URL' => ['Invalid URL for the reporting endpoint "csp"', "reporting_endpoints:\n  csp: ''\n"],
+            'URL with a space' => ['Invalid URL for the reporting endpoint "csp"', "reporting_endpoints:\n  csp: '/csp report'\n"],
+            'URL with a line feed' => ['Invalid URL for the reporting endpoint "csp"', "reporting_endpoints:\n  csp: \"/csp\\nreport\"\n"],
+            'CSP reports to an undeclared endpoint' => [
+                'The reporting endpoint "other" set at "nelmio_security.csp.enforce.report-to" is not declared in "nelmio_security.reporting_endpoints". Declared endpoints: "csp-endpoint".',
+                "reporting_endpoints:\n  csp-endpoint: /csp/report\ncsp:\n  enforce:\n    report-to: other\n",
+            ],
+            'report-only CSP reports to an undeclared endpoint' => [
+                'set at "nelmio_security.csp.report.report-to"',
+                "reporting_endpoints:\n  csp-endpoint: /csp/report\ncsp:\n  report:\n    report-to: other\n",
+            ],
+            'cross-origin isolation reports to an undeclared endpoint' => [
+                'The reporting endpoint "coi" set at "nelmio_security.cross_origin_isolation.paths.^/admin.report_to" is not declared',
+                "reporting_endpoints:\n  csp-endpoint: /csp/report\ncross_origin_isolation:\n  enabled: true\n  paths:\n    '^/admin':\n      coep: require-corp\n      report_to: coi\n",
+            ],
+        ];
+    }
+
+    public function testReportToIsNotCheckedWithoutReportingEndpoints(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "csp:\n".
+            "  enforce:\n".
+            "    report-to: sent-by-the-application\n".
+            "cross_origin_isolation:\n".
+            "  enabled: true\n".
+            "  paths:\n".
+            "    '^/admin':\n".
+            "      coep: require-corp\n".
+            "      report_to: sent-by-the-application\n"
+        );
+
+        $this->assertSame('sent-by-the-application', $this->getCspValue($config, 'enforce', 'report-to'));
+        $this->assertSame([], $this->getCspValue($config, 'enforce', 'report-uri'));
+    }
+
+    public function testReportUriFallsBackToTheReportingEndpoint(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "reporting_endpoints:\n".
+            "  csp-endpoint: /csp/report\n".
+            "  coi-endpoint: /coi/report\n".
+            "csp:\n".
+            "  enforce:\n".
+            "    report-to: csp-endpoint\n".
+            "  report:\n".
+            "    report-to: csp-endpoint\n".
+            "    report-uri: /legacy/report\n".
+            "cross_origin_isolation:\n".
+            "  enabled: true\n".
+            "  paths:\n".
+            "    '^/admin':\n".
+            "      coep: require-corp\n".
+            "      report_to: coi-endpoint\n"
+        );
+
+        $this->assertSame(['/csp/report'], $this->getCspValue($config, 'enforce', 'report-uri'));
+        $this->assertSame(['/legacy/report'], $this->getCspValue($config, 'report', 'report-uri'));
+    }
+
+    public function testNoReportUriWithoutReportTo(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "reporting_endpoints:\n".
+            "  csp-endpoint: /csp/report\n".
+            "csp:\n".
+            "  enforce:\n".
+            "    default-src: [self]\n"
+        );
+
+        $this->assertSame([], $this->getCspValue($config, 'enforce', 'report-uri'));
+    }
+
     public function testReferrerPolicyInvalid(): void
     {
         $this->expectException(InvalidConfigurationException::class);
@@ -467,6 +575,21 @@ class ConfigurationTest extends TestCase
         $configDefinition = new Configuration();
 
         return $processor->processConfiguration($configDefinition, [$parsedYaml]);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return mixed
+     */
+    private function getCspValue(array $config, string $kind, string $directive)
+    {
+        $csp = $config['csp'];
+        self::assertIsArray($csp);
+        $directives = $csp[$kind];
+        self::assertIsArray($directives);
+
+        return $directives[$directive] ?? null;
     }
 
     /**
