@@ -181,25 +181,12 @@ The policy contains many different directives; ``default-src``, ``script-src``,
 ``script-src-elem``, ``script-src-attr``, ``object-src``, ``style-src``,
 ``style-src-elem``, ``style-src-attr``, ``img-src``, ``media-src``, ``frame-src``,
 ``font-src``, ``connect-src``, ``base-uri``, ``child-src``, ``form-action``,
-``frame-ancestors``, ``plugin-types``, ``block-all-mixed-content``,
-``upgrade-insecure-requests``, ``report-uri``, ``report-to``, ``manifest-src``,
-``worker-src``, ``prefetch-src``, ``sandbox``, ``require-trusted-types-for``,
+``frame-ancestors``, ``upgrade-insecure-requests``, ``report-uri``, ``report-to``,
+``manifest-src``, ``worker-src``, ``sandbox``, ``require-trusted-types-for``,
 ``trusted-types``, ``fenced-frame-src``, ``webrtc``.
 
-.. caution::
-
-    The ``plugin-types`` and ``prefetch-src`` directives are deprecated since 3.10 and
-    will be removed in 4.0: they are not part of the Content Security Policy
-    specification anymore. Use ``object-src`` to restrict plugins. The
-    ``unsafe-allow-redirects`` keyword is deprecated as well and will not be quoted
-    anymore in 4.0.
-
-    ``block-all-mixed-content`` is deprecated since 3.10 too and will be removed in 4.0:
-    it is obsolete, browsers now block or upgrade mixed content on their own. Use
-    ``upgrade-insecure-requests`` instead.
-
-You can provide an array of directives per content type, except for ``block-all-mixed-content``
-and ``upgrade-insecure-requests`` that only accept boolean values, and ``sandbox``
+You can provide an array of directives per content type, except for
+``upgrade-insecure-requests`` that only accepts a boolean value, and ``sandbox``
 that accepts either a boolean or a list of tokens. Empty content
 types will inherit from ``default-src``, specified content types will never inherit
 from ``default-src``. Please see the `Content Security Policy 1.0`_,

@@ -15,6 +15,13 @@
   declared for `browser_adaptive.parser` can be removed as well.
 * The `nelmio_security.ua_parser` and `nelmio_security.ua_parser.ua_php` services have been removed.
 * The constructor of `PolicyManager` has no argument any more.
+* The `plugin-types`, `prefetch-src` and `block-all-mixed-content` directives, deprecated in 3.10, have been
+  removed: they are not part of the Content Security Policy specification any more, or are obsolete. Remove them
+  from `csp.enforce` and `csp.report`, whatever their value: the configuration now rejects them, and
+  `DirectiveSet::setDirective()` throws an `InvalidArgumentException` for these names. Use `object-src` to
+  restrict plugins and `upgrade-insecure-requests` to deal with mixed content.
+* The `unsafe-allow-redirects` keyword is not quoted automatically any more: it belonged to the `navigate-to`
+  directive, which was removed from the specification. Remove it from your source lists.
 
 ## XSS Protection
 

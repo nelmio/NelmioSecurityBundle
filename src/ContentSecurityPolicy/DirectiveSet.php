@@ -20,8 +20,6 @@ final class DirectiveSet
     /** @internal */
     public const TYPE_SRC_LIST_NOFB = 'source-list-no-fallback';
     /** @internal */
-    public const TYPE_MEDIA_TYPE_LIST = 'media-type-list';
-    /** @internal */
     public const TYPE_ANCESTOR_SRC_LIST = 'ancestor-source-list';
     /** @internal */
     public const TYPE_URI_REFERENCE = 'uri-reference';
@@ -42,7 +40,6 @@ final class DirectiveSet
     private static array $directiveNames = [
         'default-src' => self::TYPE_SRC_LIST,
         'base-uri' => self::TYPE_SRC_LIST_NOFB,
-        'block-all-mixed-content' => self::TYPE_NO_VALUE,
         'child-src' => self::TYPE_SRC_LIST,
         'connect-src' => self::TYPE_SRC_LIST,
         'font-src' => self::TYPE_SRC_LIST,
@@ -53,7 +50,6 @@ final class DirectiveSet
         'manifest-src' => self::TYPE_SRC_LIST,
         'media-src' => self::TYPE_SRC_LIST,
         'object-src' => self::TYPE_SRC_LIST,
-        'plugin-types' => self::TYPE_MEDIA_TYPE_LIST,
         'sandbox' => self::TYPE_SANDBOX,
         'script-src' => self::TYPE_SRC_LIST,
         'script-src-attr' => self::TYPE_SRC_LIST,
@@ -64,24 +60,11 @@ final class DirectiveSet
         'upgrade-insecure-requests' => self::TYPE_NO_VALUE,
         'report-uri' => self::TYPE_URI_REFERENCE,
         'worker-src' => self::TYPE_SRC_LIST,
-        'prefetch-src' => self::TYPE_SRC_LIST,
         'report-to' => self::TYPE_REPORTING_GROUP,
         'require-trusted-types-for' => self::TYPE_TOKEN_LIST,
         'trusted-types' => self::TYPE_TOKEN_LIST,
         'fenced-frame-src' => self::TYPE_SRC_LIST,
         'webrtc' => self::TYPE_TOKEN_LIST,
-    ];
-
-    /**
-     * Directives that are not part of the Content Security Policy specification anymore,
-     * with the reason given in their deprecation message.
-     *
-     * @var array<string, string>
-     */
-    private static array $deprecatedDirectives = [
-        'plugin-types' => 'it was removed from the Content Security Policy specification and browsers ignore it, use "object-src" to restrict plugins',
-        'prefetch-src' => 'it was removed from the Content Security Policy specification before browsers implemented it',
-        'block-all-mixed-content' => 'it is obsolete and browsers block or upgrade mixed content on their own, use "upgrade-insecure-requests"',
     ];
 
     /**
@@ -152,13 +135,6 @@ final class DirectiveSet
     public function setDirective(string $name, $value): void
     {
         $this->checkDirectiveName($name);
-
-        // A directive without value is only sent when set to true, the others when not empty
-        $isSent = self::TYPE_NO_VALUE === self::$directiveNames[$name] ? true === $value : '' !== $value;
-
-        if (isset(self::$deprecatedDirectives[$name]) && $isSent) {
-            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, self::$deprecatedDirectives[$name]);
-        }
 
         $this->doSetDirective($name, $value);
     }
@@ -252,7 +228,6 @@ final class DirectiveSet
                 continue;
             }
 
-            // The deprecated directives are reported by the configuration
             $directiveSet->doSetDirective($name, $parser->parseSourceList($value, $name));
         }
 
@@ -265,18 +240,6 @@ final class DirectiveSet
     public static function getNames(): array
     {
         return self::$directiveNames;
-    }
-
-    /**
-     * Returns the deprecated directives, with the reason of their deprecation.
-     *
-     * @internal
-     *
-     * @return array<string, string>
-     */
-    public static function getDeprecatedNames(): array
-    {
-        return self::$deprecatedDirectives;
     }
 
     /**

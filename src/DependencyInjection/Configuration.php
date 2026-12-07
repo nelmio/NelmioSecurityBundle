@@ -228,16 +228,12 @@ final class Configuration implements ConfigurationInterface
                 ->defaultValue(true)
             ->end();
 
-        $deprecatedDirectives = DirectiveSet::getDeprecatedNames();
-
         foreach (DirectiveSet::getNames() as $name => $type) {
             if (DirectiveSet::TYPE_NO_VALUE === $type) {
-                $directiveNode = $children->booleanNode($name);
-                $directiveNode->defaultFalse();
-
-                if (isset($deprecatedDirectives[$name])) {
-                    $directiveNode->setDeprecated('nelmio/security-bundle', '3.10.0', \sprintf('The "%%path%%.%%node%%" option is deprecated and will be removed in 4.0: %s.', $deprecatedDirectives[$name]));
-                }
+                $children
+                    ->booleanNode($name)
+                        ->defaultFalse()
+                    ->end();
             } elseif (DirectiveSet::TYPE_SANDBOX === $type) {
                 // `sandbox: true` applies the sandbox without any allow-* token, a list of tokens relaxes it
                 $children
@@ -300,12 +296,10 @@ final class Configuration implements ConfigurationInterface
                 $children->scalarNode($name)
                     ->end();
             } else {
-                $directiveNode = $children->arrayNode($name);
-                $directiveNode->scalarPrototype()->end();
-
-                if (isset($deprecatedDirectives[$name])) {
-                    $directiveNode->setDeprecated('nelmio/security-bundle', '3.10.0', \sprintf('The "%%path%%.%%node%%" option is deprecated and will be removed in 4.0: %s.', $deprecatedDirectives[$name]));
-                }
+                $children
+                    ->arrayNode($name)
+                        ->scalarPrototype()->end()
+                    ->end();
             }
         }
 

@@ -31,31 +31,13 @@ class ContentSecurityPolicyParserTest extends TestCase
     }
 
     /**
-     * @group legacy
+     * The keyword belonged to the "navigate-to" directive, which left the specification: it was quoted until 4.0.
      */
-    public function testUnsafeAllowRedirectsKeywordIsDeprecated(): void
-    {
-        $parser = new ContentSecurityPolicyParser();
-        $result = null;
-
-        $deprecations = $this->collectDeprecations(static function () use ($parser, &$result): void {
-            $result = $parser->parseSourceList(['self', 'unsafe-allow-redirects'], 'form-action');
-        });
-
-        $this->assertSame("'self' 'unsafe-allow-redirects'", $result);
-        $this->assertSame([
-            'Since nelmio/security-bundle 3.10.0: The "unsafe-allow-redirects" CSP keyword is deprecated and will not be quoted anymore in 4.0: it belonged to the "navigate-to" directive, which was removed from the Content Security Policy specification.',
-        ], $deprecations);
-    }
-
-    public function testNoDeprecationForTheOtherKeywords(): void
+    public function testUnsafeAllowRedirectsIsNotAKeywordAnymore(): void
     {
         $parser = new ContentSecurityPolicyParser();
 
-        $this->assertSame([], $this->collectDeprecations(static function () use ($parser): void {
-            $parser->parseSourceList(['self', 'unsafe-inline', 'none', 'https://example.org/unsafe-allow-redirects'], 'script-src');
-            $parser->parseSourceList(true, 'sandbox');
-        }));
+        $this->assertSame("'self' unsafe-allow-redirects", $parser->parseSourceList(['self', 'unsafe-allow-redirects'], 'form-action'));
     }
 
     public static function keywordsProvider(): array
@@ -102,30 +84,5 @@ class ContentSecurityPolicyParserTest extends TestCase
             ['trusted-types', ['default', 'my-policy', 'allow-duplicates', 'none', '*'], "default my-policy 'allow-duplicates' 'none' *"],
             ['script-src', ['script', 'allow'], 'script allow'],
         ];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function collectDeprecations(callable $callback): array
-    {
-        $deprecations = [];
-        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
-            if (\E_USER_DEPRECATED === $type) {
-                $deprecations[] = $message;
-
-                return true;
-            }
-
-            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
-        });
-
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
     }
 }
