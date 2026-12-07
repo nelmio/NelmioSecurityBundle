@@ -29,3 +29,11 @@
   Content Security Policy that does not allow `'unsafe-inline'` scripts replaces it.
 * The `Nelmio\SecurityBundle\EventListener\XssProtectionListener` class and the
   `nelmio_security.xss_protection_listener` service have been removed.
+
+## Signed Cookies
+
+* `signed_cookie.hash_algo` keeps `sha256` as its default value, and leaving it out no longer triggers a
+  deprecation. The deprecation added in 3.4 announced a change of this default in 4.0: it does not happen, because
+  cookies are signed with HMAC-SHA256, which remains sound, and changing the default would invalidate every cookie
+  signed so far. To use another algorithm, set `hash_algo` and keep the previous one in `legacy_hash_algo` while
+  the cookies it signed expire.
