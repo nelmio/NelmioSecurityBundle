@@ -141,7 +141,15 @@ class IntegrationTest extends TestCase
             $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
             $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
             $nonceGenerator,
-            $shaComputer
+            $shaComputer,
+            true,
+            [],
+            [],
+            null,
+            null,
+            null,
+            null,
+            false
         );
 
         $cspRuntime = new CSPRuntime($listener);

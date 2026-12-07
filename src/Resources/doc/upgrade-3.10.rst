@@ -12,12 +12,6 @@ announce.
 Changes in behavior
 -------------------
 
-* Scripts and styles get two distinct nonces: ``csp_nonce('script')`` is only accepted on scripts, and
-  ``csp_nonce('style')`` only on styles. They used to share a single value. A ``<style>`` or ``<link>``
-  element carrying the script nonce is now blocked, and so is a style injected by a library that was given
-  the script nonce for both: give each element, and each library, the nonce of its kind. See
-  :doc:`/csp-inline-scripts`. Turbo is such a library: give its ``<meta name="csp-nonce">`` the style
-  nonce, as the page explains.
 * When the DebugBundle is installed, a response carrying the output of ``dump()`` is sent without a
   Content Security Policy, so that the dump can be displayed. This only happens in your development
   environment.
@@ -40,8 +34,11 @@ New features
   endpoint accepts the batches of reports of the Reporting API. See :doc:`/csp-reporting`.
 * The ``nelmio:security:check`` command reviews the configuration against a baseline of security headers.
   See :doc:`/security-check`.
+* The ``csp.nonce.shared`` option, set to ``false``, gives scripts and styles distinct nonces. See
+  :doc:`/csp-inline-scripts`.
 * The ``csp.nonce.request_headers`` option lets a response reuse the nonces the page sends back, so that
-  the pages Turbo inserts into the current document match its policy. See :doc:`/csp-inline-scripts`.
+  the pages Turbo inserts into the current document match its policy. It needs distinct nonces
+  (``csp.nonce.shared: false``). See :doc:`/csp-inline-scripts`.
 * ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` can be
   autowired: the service definition that passed ``@nelmio_security.csp_listener`` to your services is no
   longer needed.
@@ -57,6 +54,13 @@ way both work: the deprecations are listed in the profiler, in the logs, and by 
 Content Security Policy
 ~~~~~~~~~~~~~~~~~~~~~~~
 
+* Scripts and styles sharing a single nonce is deprecated: 4.0 gives them distinct nonces, and accepts
+  ``csp_nonce('script')`` on scripts and ``csp_nonce('style')`` on styles only. A response that asks for
+  both nonces triggers the deprecation. Check that each element, and each library you give a nonce, gets
+  the nonce of its kind: in 4.0 a ``<style>`` or ``<link>`` element carrying the script nonce is blocked,
+  and so is a style injected by a library that was given the script nonce. Turbo is such a library: give
+  its ``<meta name="csp-nonce">`` the style nonce. Then set ``csp.nonce.shared`` to ``false``, and remove
+  the option when you upgrade to 4.0. See :doc:`/csp-inline-scripts`.
 * The ``browser_adaptive`` option of ``csp.enforce`` and ``csp.report`` is deprecated. Remove it from your
   configuration, whatever its value: browsers ignore the directives they do not support, so every browser
   can get the whole policy.

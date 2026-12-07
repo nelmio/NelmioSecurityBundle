@@ -120,7 +120,7 @@ final class NelmioSecurityExtensionTest extends TestCase
             [
                 'csp' => [
                     'enforce' => ['default-src' => ['self']],
-                    'nonce' => ['request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']],
+                    'nonce' => ['shared' => false, 'request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']],
                 ],
             ],
         ], $container);
@@ -128,6 +128,21 @@ final class NelmioSecurityExtensionTest extends TestCase
         $definition = $container->getDefinition('nelmio_security.csp_listener');
         $this->assertSame('X-CSP-Script-Nonce', $definition->getArgument(9));
         $this->assertSame('X-CSP-Style-Nonce', $definition->getArgument(10));
+        $this->assertFalse($definition->getArgument(11));
+    }
+
+    public function testTheCspListenerSharesTheNonceByDefault(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        $this->assertTrue($container->getDefinition('nelmio_security.csp_listener')->getArgument(11));
     }
 
     public function testTheCspListenerReadsNoNonceFromTheRequestByDefault(): void

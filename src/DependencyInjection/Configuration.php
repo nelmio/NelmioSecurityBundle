@@ -52,7 +52,7 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  *         compat_headers: bool,
  *         report_logger_service: string,
  *         hash: array{algorithm: string},
- *         nonce: array{request_headers: array{script: string|null, style: string|null}},
+ *         nonce: array{shared: bool, request_headers: array{script: string|null, style: string|null}},
  *         report?: CspDirectivesConfig,
  *         enforce?: CspDirectivesConfig,
  *     },
@@ -215,7 +215,19 @@ final class Configuration implements ConfigurationInterface
                 ->end()
                 ->arrayNode('nonce')
                     ->addDefaultsIfNotSet()
+                    ->validate()
+                        ->ifTrue(static function (array $v): bool {
+                            $headers = $v['request_headers'] ?? [];
+
+                            return true === ($v['shared'] ?? true) && \is_array($headers) && (null !== ($headers['script'] ?? null) || null !== ($headers['style'] ?? null));
+                        })
+                        ->thenInvalid('The nonce request headers need distinct nonces for scripts and styles: set "shared" to false.')
+                    ->end()
                     ->children()
+                        ->booleanNode('shared')
+                            ->info('Whether scripts and styles share a single nonce, as before 3.10. Set it to false to give them distinct nonces, as 4.0 always does')
+                            ->defaultTrue()
+                        ->end()
                         ->arrayNode('request_headers')
                             ->info('The request headers a page sends its nonces back in, to have the response reuse them, as Turbo needs')
                             ->addDefaultsIfNotSet()

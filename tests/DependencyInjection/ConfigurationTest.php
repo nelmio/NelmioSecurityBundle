@@ -403,7 +403,7 @@ class ConfigurationTest extends TestCase
         $config = $this->processYamlConfiguration("csp: ~\n");
 
         $this->assertIsArray($config['csp']);
-        $this->assertSame(['request_headers' => ['script' => null, 'style' => null]], $config['csp']['nonce']);
+        $this->assertSame(['shared' => true, 'request_headers' => ['script' => null, 'style' => null]], $config['csp']['nonce']);
     }
 
     public function testCspNonceRequestHeaders(): void
@@ -411,13 +411,43 @@ class ConfigurationTest extends TestCase
         $config = $this->processYamlConfiguration(
             "csp:\n".
             "  nonce:\n".
+            "    shared: false\n".
             "    request_headers:\n".
             "      script: X-CSP-Script-Nonce\n".
             "      style: X-CSP-Style-Nonce\n"
         );
 
         $this->assertIsArray($config['csp']);
-        $this->assertSame(['request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']], $config['csp']['nonce']);
+        $this->assertSame(['shared' => false, 'request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']], $config['csp']['nonce']);
+    }
+
+    /**
+     * @dataProvider provideNonceRequestHeaders
+     *
+     * @param array{script?: string, style?: string} $requestHeaders
+     */
+    public function testCspNonceRequestHeadersNeedDistinctNonces(array $requestHeaders): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The nonce request headers need distinct nonces for scripts and styles: set "shared" to false.');
+
+        $this->processYaml([
+            'csp' => [
+                'nonce' => [
+                    'request_headers' => $requestHeaders,
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{array{script?: string, style?: string}}>
+     */
+    public static function provideNonceRequestHeaders(): iterable
+    {
+        yield 'script header' => [['script' => 'X-CSP-Script-Nonce']];
+        yield 'style header' => [['style' => 'X-CSP-Style-Nonce']];
+        yield 'both headers' => [['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']];
     }
 
     /**

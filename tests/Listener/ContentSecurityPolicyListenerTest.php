@@ -36,6 +36,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
      */
     private const SCRIPT_NONCE = 'MDEyMzQ1Njc4OWFiY2RlZg==';
     private const STYLE_NONCE = 'ZmVkY2JhOTg3NjU0MzIxMA==';
+    private const SHARED_NONCE_DEPRECATION = 'Since nelmio/security-bundle 3.10.0: Giving scripts and styles the same CSP nonce is deprecated: they get distinct nonces in 4.0. Put csp_nonce(\'script\') on scripts and csp_nonce(\'style\') on styles only, then set the "nelmio_security.csp.nonce.shared" option to false.';
 
     /**
      * @var Stub&HttpKernelInterface
@@ -293,11 +294,140 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
             $this->createDirectiveSetBuilderMock($directiveSet),
             new NonceGenerator(16),
-            $this->shaComputer
+            $this->shaComputer,
+            true,
+            [],
+            [],
+            null,
+            null,
+            null,
+            null,
+            false
         );
         $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
 
         $this->assertNotSame($listener->getNonce('script'), $listener->getNonce('style'));
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testScriptsAndStylesShareANonceByDefault(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildListenerWithDefaultNonces(['default-src' => "default.example.org 'self'"]);
+        $request = Request::create('/');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $this->assertSame('first', $listener->getNonce('script'));
+        $deprecations = $this->collectDeprecations(static function () use ($listener): void {
+            self::assertSame('first', $listener->getNonce('style'));
+            self::assertSame('first', $listener->getNonce('script'));
+            self::assertSame('first', $listener->getNonce('style'));
+        });
+
+        // once per response, when the second usage asks for the nonce
+        $this->assertSame([self::SHARED_NONCE_DEPRECATION], $deprecations);
+
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame(
+            "default-src default.example.org 'self'; script-src default.example.org 'self' 'unsafe-inline' 'nonce-first'; style-src default.example.org 'self' 'unsafe-inline' 'nonce-first'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    /**
+     * @dataProvider provideNonceUsages
+     */
+    public function testASharedNonceIsNotDeprecatedWhenOnlyOneUsageAsksForIt(string $usage): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildListenerWithDefaultNonces(['default-src' => "default.example.org 'self'"]);
+        $request = Request::create('/');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $deprecations = $this->collectDeprecations(static function () use ($listener, $usage): void {
+            self::assertSame('first', $listener->getNonce($usage));
+            self::assertSame('first', $listener->getNonce($usage));
+        });
+
+        $this->assertSame([], $deprecations);
+
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame(
+            \sprintf("default-src default.example.org 'self'; %s-src default.example.org 'self' 'unsafe-inline' 'nonce-first'", $usage),
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideNonceUsages(): iterable
+    {
+        yield 'script' => ['script'];
+        yield 'style' => ['style'];
+    }
+
+    public function testDistinctNoncesAreNotDeprecated(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        $deprecations = $this->collectDeprecations(static function () use ($listener): void {
+            self::assertSame('first', $listener->getNonce('script'));
+            self::assertSame('second', $listener->getNonce('style'));
+        });
+
+        $this->assertSame([], $deprecations);
+    }
+
+    /**
+     * @dataProvider provideNonceRequestHeaders
+     */
+    public function testASharedNonceCannotBeReadFromTheRequestHeaders(?string $scriptHeader, ?string $styleHeader): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The nonces sent back in request headers need distinct nonces for scripts and styles: the nonce cannot be shared.');
+
+        new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->nonceGenerator,
+            $this->shaComputer,
+            true,
+            [],
+            [],
+            null,
+            null,
+            $scriptHeader,
+            $styleHeader,
+            true
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string|null, string|null}>
+     */
+    public static function provideNonceRequestHeaders(): iterable
+    {
+        yield 'script header' => ['X-CSP-Script-Nonce', null];
+        yield 'style header' => [null, 'X-CSP-Style-Nonce'];
+        yield 'both headers' => ['X-CSP-Script-Nonce', 'X-CSP-Style-Nonce'];
     }
 
     public function testEachUsageKeepsItsNonceForTheWholeRequest(): void
@@ -1029,7 +1159,8 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             null,
             null,
             $scriptHeader,
-            $styleHeader
+            $styleHeader,
+            false
         );
     }
 
@@ -1062,11 +1193,55 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $builder = $this->createDirectiveSetBuilderMock($directiveSet);
         $dummyBuilder = $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager()));
 
+        // Scripts and styles get the distinct nonces of 4.0, see buildListenerWithDefaultNonces() for the shared one
         if ($reportOnly) {
-            return new ContentSecurityPolicyListener($builder, $dummyBuilder, $this->nonceGenerator, $this->shaComputer, $compatHeaders, $contentTypes);
+            return new ContentSecurityPolicyListener($builder, $dummyBuilder, $this->nonceGenerator, $this->shaComputer, $compatHeaders, $contentTypes, [], null, null, null, null, false);
         }
 
-        return new ContentSecurityPolicyListener($dummyBuilder, $builder, $this->nonceGenerator, $this->shaComputer, $compatHeaders, $contentTypes);
+        return new ContentSecurityPolicyListener($dummyBuilder, $builder, $this->nonceGenerator, $this->shaComputer, $compatHeaders, $contentTypes, [], null, null, null, null, false);
+    }
+
+    /**
+     * Builds a listener with the default arguments, so that scripts and styles share their nonce.
+     *
+     * @param array<string, string|true> $directives
+     */
+    private function buildListenerWithDefaultNonces(array $directives): ContentSecurityPolicyListener
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet->setDirectives($directives);
+
+        return new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock($directiveSet),
+            $this->nonceGenerator,
+            $this->shaComputer
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function collectDeprecations(callable $callback): array
+    {
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $callback();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
     }
 
     private function buildListenerWithDumpDataCollector(int $dumpsCount): ContentSecurityPolicyListener
