@@ -620,6 +620,10 @@ In your Twig template use the ``csp_nonce`` function to access the nonce for the
 current request and add it to the response CSP header. If you do not request a
 nonce, nonce will not be generated.
 
+Scripts and styles get two distinct nonces: ``csp_nonce('script')`` is added to ``script-src``
+and ``csp_nonce('style')`` to ``style-src``. A nonce of one kind is not accepted on the other kind
+of element, so a nonce exposed in a ``<style>`` element cannot be used to run a script.
+
 .. code-block:: html+twig
 
     <script nonce="{{ csp_nonce('script') }}">
@@ -647,7 +651,7 @@ which is autowirable::
 
         public function __invoke(): string
         {
-            // generates a nonce at first time, returns the same nonce once generated
+            // generates the script nonce at first time, returns the same nonce once generated
             return $this->listener->getNonce('script');
             // or
             // return $this->listener->getNonce('style');
@@ -685,7 +689,7 @@ With Webpack Encore, add the nonce to the tags rendered by ``encore_entry_script
         }
     }
 
-All the tags of a response get the same nonce.
+All the script tags of a response get the same nonce, and all its link tags get the style nonce.
 
 The Symfony Debug Toolbar
 ~~~~~~~~~~~~~~~~~~~~~~~~~

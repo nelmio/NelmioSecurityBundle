@@ -35,7 +35,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
      * @var list<string>
      */
     private array $hosts;
-    private ?string $_nonce = null;
     private ?string $scriptNonce = null;
     private ?string $styleNonce = null;
 
@@ -92,7 +91,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
      */
     public function reset(): void
     {
-        $this->_nonce = null;
         $this->styleNonce = null;
         $this->scriptNonce = null;
         $this->sha = null;
@@ -147,19 +145,22 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         return $this->enforceDirectiveSetBuilder->buildDirectiveSet();
     }
 
+    /**
+     * Returns the nonce of the given usage for the current response, generating it on first use.
+     * Scripts and styles get distinct nonces: a nonce exposed in a style element cannot authorize
+     * a script.
+     */
     public function getNonce(string $usage): string
     {
-        $nonce = $this->doGetNonce();
-
         if ('script' === $usage) {
-            $this->scriptNonce = $nonce;
-        } elseif ('style' === $usage) {
-            $this->styleNonce = $nonce;
-        } else {
-            throw new \InvalidArgumentException('Invalid usage provided');
+            return $this->scriptNonce ??= $this->nonceGenerator->generate();
         }
 
-        return $nonce;
+        if ('style' === $usage) {
+            return $this->styleNonce ??= $this->nonceGenerator->generate();
+        }
+
+        throw new \InvalidArgumentException('Invalid usage provided');
     }
 
     public function onKernelResponse(ResponseEvent $e): void
@@ -219,15 +220,6 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     private function hasDumpedData(): bool
     {
         return null !== $this->dumpDataCollector && $this->dumpDataCollector->getDumpsCount() > 0;
-    }
-
-    private function doGetNonce(): string
-    {
-        if (null === $this->_nonce) {
-            $this->_nonce = $this->nonceGenerator->generate();
-        }
-
-        return $this->_nonce;
     }
 
     /**
