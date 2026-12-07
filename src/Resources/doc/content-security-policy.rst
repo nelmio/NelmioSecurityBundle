@@ -175,8 +175,9 @@ to the default logger. It needs a route to be declared, see :doc:`/csp-reporting
         csp:
             report_logger_service: monolog.logger.security
 
-(Optional) Disable **compat_headers** to avoid sending X-Content-Security-Policy
-(IE10, IE11, Firefox < 23). This will mean those browsers get no CSP instructions.
+The policy is also sent in the ``X-Content-Security-Policy`` header (``X-Content-Security-Policy-Report-Only``
+for the report-only policy), which only Internet Explorer 10 and 11, and Firefox before version 23, read. The
+**compat_headers** option stops sending it when set to ``false``:
 
 .. code-block:: yaml
 
@@ -184,6 +185,12 @@ to the default logger. It needs a route to be declared, see :doc:`/csp-reporting
     nelmio_security:
         csp:
             compat_headers: false
+
+.. caution::
+
+    The ``compat_headers`` option is deprecated since 3.10 and will be removed in 4.0, which no longer
+    sends the ``X-Content-Security-Policy`` header. Remove the option from your configuration, whatever
+    its value: until 4.0 the header is sent, and current browsers ignore it.
 
 Changing the policy for some requests
 -------------------------------------

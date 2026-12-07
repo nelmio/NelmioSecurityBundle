@@ -169,9 +169,6 @@ should read the page of each feature for detailed recommendations:
                 gyroscope: []
                 magnetometer: []
 
-                # Privacy features
-                interest_cohort: []           # Disable FLoC tracking
-
                 # Payment and authentication
                 payment: ['self']
                 publickey_credentials_get: ['self']

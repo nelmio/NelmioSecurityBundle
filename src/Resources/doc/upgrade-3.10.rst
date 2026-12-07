@@ -72,6 +72,18 @@ Content Security Policy
 * The ``'unsafe-allow-redirects'`` keyword is deprecated, and will not be quoted anymore in 4.0: it
   belonged to the ``navigate-to`` directive, which left the specification. Remove it from your source
   lists.
+* The ``compat_headers`` option is deprecated: 4.0 no longer sends the ``X-Content-Security-Policy``
+  header, which only Internet Explorer 10 and 11, and Firefox before version 23, read. Remove the option
+  from your configuration, whatever its value: until 4.0 the header is sent, and current browsers ignore
+  it. The ``$compatHeaders`` argument of the ``ContentSecurityPolicyListener`` constructor is removed in
+  4.0 as well: if you build the listener yourself, the arguments that follow it move up one position.
+
+Permissions Policy
+~~~~~~~~~~~~~~~~~~
+
+* The ``interest_cohort`` directive is deprecated: it controlled FLoC, an experiment Chrome ended in
+  2021, and browsers now report it as an unrecognized feature. Remove it from your configuration,
+  whatever its value.
 
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

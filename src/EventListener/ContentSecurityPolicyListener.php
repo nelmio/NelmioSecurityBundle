@@ -63,6 +63,7 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     /**
      * @param DirectiveSetBuilderInterface|DirectiveSet $reportDirectiveSetBuilder
      * @param DirectiveSetBuilderInterface|DirectiveSet $enforceDirectiveSetBuilder
+     * @param bool                                      $compatHeaders              deprecated since 3.10, removed in 4.0 with the X-Content-Security-Policy header
      * @param list<string>                              $hosts
      * @param list<string>                              $contentTypes
      * @param string|null                               $scriptNonceRequestHeader   the request header a page sends its script nonce back in, to have it reused
