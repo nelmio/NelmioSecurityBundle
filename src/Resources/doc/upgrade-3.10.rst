@@ -23,9 +23,17 @@ Changes in behavior
   environment.
 * The report endpoint drops the violations triggered by Chrome extensions: they no longer show up in
   your logs.
-* Leaving ``signed_cookie.hash_algo`` out no longer triggers a deprecation. The deprecation, added in
-  3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays the
-  default, and the cookies signed so far stay valid.
+* Leaving ``signed_cookie.hash_algo`` out no longer triggers a deprecation, as in 3.9.1. The deprecation,
+  added in 3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays
+  the default, and the cookies signed so far stay valid.
+* ``frame-src`` is left out of the header when it equals ``child-src``, and ``worker-src`` when it equals
+  ``child-src``, or ``script-src`` when ``child-src`` is not set. Browsers fall back to these directives,
+  so the policy they apply does not change, but a test comparing the header with a string sees it change.
+* The ``'inline-speculation-rules'`` and ``'allow-duplicates'`` keywords are quoted automatically, like
+  the other keywords. Written without quotes, they used to be sent as host names, which matched nothing.
+* The report endpoint accepts the batches of reports of the Reporting API (``application/reports+json``),
+  which it used to refuse with a 400 response. If a ``report-to`` directive of yours already named it,
+  these violations now go through the filters, are dispatched and logged. See :doc:`/csp-reporting`.
 
 New features
 ------------

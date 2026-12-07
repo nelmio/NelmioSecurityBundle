@@ -136,6 +136,11 @@ which is autowirable::
 ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are autowirable as well, should you need to
 generate a nonce or a hash outside of the current response.
 
+.. versionadded:: 3.10
+
+    ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are
+    autowirable since 3.10. Like the other CSP services, they only exist when ``csp`` is enabled.
+
 With Webpack Encore, add the nonce to the tags rendered by ``encore_entry_script_tags()`` and
 ``encore_entry_link_tags()`` from a listener on its ``RenderAssetTagEvent``:
 
@@ -235,8 +240,12 @@ the response gets a new nonce. A response varies on the headers of the nonces it
 (``Vary: X-CSP-Script-Nonce, X-CSP-Style-Nonce``), so that a cache does not serve markup rendered with
 the nonces of one page to another.
 
-The Symfony Debug Toolbar
+Responses Carrying a Dump
 -------------------------
+
+.. versionadded:: 3.10
+
+    Responses carrying a dump are sent without a policy since 3.10.
 
 The output of ``dump()`` is made of inline scripts and styles, which any policy worth setting
 blocks, leaving an unstyled dump with no working toggles. When the ``DebugBundle`` is installed and

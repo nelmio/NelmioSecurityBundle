@@ -12,6 +12,10 @@ production.
 Usage
 -----
 
+.. versionadded:: 3.10
+
+    The web profiler panel was introduced in 3.10.
+
 The panel is registered when the `Symfony profiler`_ is enabled, usually by installing
 ``symfony/web-profiler-bundle`` in the development environment. Nothing is registered when the profiler is
 disabled. For each request, the "Nelmio Security" panel shows:

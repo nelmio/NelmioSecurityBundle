@@ -84,6 +84,9 @@ starts with the attacks the feature protects against.
   response, its Content Security Policy, the signed cookies and the violation reports. Protects against
   sending a misconfigured protection to production unnoticed.
 
+* :doc:`Testing </testing>`: PHPUnit assertions on the security headers of the responses of your
+  application. Protects against a change of the code or of the configuration dropping a header unnoticed.
+
 Upgrading
 ---------
 
