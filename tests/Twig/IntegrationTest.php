@@ -129,6 +129,43 @@ class IntegrationTest extends TestCase
         $this->assertSame(['script-src' => ['sha-script'], 'style-src' => ['sha-style']], $getSha($listener));
     }
 
+    public function testScriptsAndStylesGetDistinctNonces(): void
+    {
+        $nonceGenerator = $this->createStub(NonceGeneratorInterface::class);
+        $nonceGenerator->method('generate')->willReturn('script-nonce', 'style-nonce');
+        $shaComputer = $this->createStub(ShaComputerInterface::class);
+
+        $policyManager = new PolicyManager();
+
+        $listener = new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
+            $nonceGenerator,
+            $shaComputer
+        );
+
+        $cspRuntime = new CSPRuntime($listener);
+
+        $twig = new Environment(new FilesystemLoader(__DIR__.'/templates'));
+        $twig->addExtension(new NelmioCSPTwigExtension($shaComputer));
+        $loader = $this->createMock(RuntimeLoaderInterface::class);
+        $loader->method('load')->willReturnMap([
+            [CSPRuntime::class, $cspRuntime],
+        ]);
+        $twig->addRuntimeLoader($loader);
+
+        $listener->onKernelRequest(new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            Request::create('/'),
+            HttpKernelInterface::MAIN_REQUEST
+        ));
+
+        $this->assertSame('<script nonce="script-nonce"></script>
+<style nonce="style-nonce"></style>
+<script nonce="script-nonce"></script>
+', $twig->render('test-nonce.twig'));
+    }
+
     private function createDirectiveSetBuilderMock(DirectiveSet $directiveSet): DirectiveSetBuilderInterface
     {
         $mock = $this->createMock(DirectiveSetBuilderInterface::class);

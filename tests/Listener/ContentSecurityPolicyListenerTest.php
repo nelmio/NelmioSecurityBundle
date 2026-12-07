@@ -16,6 +16,7 @@ namespace Nelmio\SecurityBundle\Tests\Listener;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ConfigurationDirectiveSetBuilder;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
@@ -59,11 +60,12 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             ->willReturn('sha-style');
     }
 
-    public function tesInvalidArgumentException(): void
+    public function testInvalidArgumentException(): void
     {
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
 
         $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid usage provided');
 
         $listener->getNonce('prout');
     }
@@ -183,7 +185,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         // a first request asks for nonces, then fails before its response reaches the listener
         $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
         $this->assertSame('first', $listener->getNonce('script'));
-        $this->assertSame('first', $listener->getNonce('style'));
+        $this->assertSame('second', $listener->getNonce('style'));
 
         $response = $this->callListener($listener, '/', true);
 
@@ -197,7 +199,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     {
         $this->nonceGenerator
             ->method('generate')
-            ->willReturn('first', 'second');
+            ->willReturn('first', 'second', 'third');
 
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
 
@@ -207,7 +209,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $response = $this->callListener($listener, '/', true, 'text/html', [], 1);
 
         $this->assertSame(
-            "default-src default.example.org 'self'; script-src default.example.org 'self' 'unsafe-inline' 'nonce-second'; style-src default.example.org 'self' 'unsafe-inline' 'nonce-second'",
+            "default-src default.example.org 'self'; script-src default.example.org 'self' 'unsafe-inline' 'nonce-second'; style-src default.example.org 'self' 'unsafe-inline' 'nonce-third'",
             $response->headers->get('Content-Security-Policy')
         );
     }
@@ -216,7 +218,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     {
         $this->nonceGenerator
             ->method('generate')
-            ->willReturn('first', 'second');
+            ->willReturn('first', 'second', 'third');
 
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
 
@@ -235,7 +237,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             "default-src default.example.org 'self'",
             $response->headers->get('Content-Security-Policy')
         );
-        $this->assertSame('second', $listener->getNonce('script'));
+        $this->assertSame('third', $listener->getNonce('script'));
     }
 
     public function testASubRequestKeepsTheNonceOfTheMainRequest(): void
@@ -262,6 +264,138 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             "default-src default.example.org 'self'; script-src default.example.org 'self' 'unsafe-inline' 'nonce-first'",
             $response->headers->get('Content-Security-Policy')
         );
+    }
+
+    public function testScriptsAndStylesGetDistinctNonces(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        $this->assertSame('first', $listener->getNonce('script'));
+        $this->assertSame('second', $listener->getNonce('style'));
+    }
+
+    public function testScriptsAndStylesGetDistinctNoncesFromTheDefaultGenerator(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet->setDirectives(['default-src' => "'self'"]);
+        $listener = new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock($directiveSet),
+            new NonceGenerator(16),
+            $this->shaComputer
+        );
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        $this->assertNotSame($listener->getNonce('script'), $listener->getNonce('style'));
+    }
+
+    public function testEachUsageKeepsItsNonceForTheWholeRequest(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second', 'third');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        // the first usage asked for gets the first nonce, whichever it is
+        $this->assertSame('first', $listener->getNonce('style'));
+        $this->assertSame('second', $listener->getNonce('script'));
+        $this->assertSame('first', $listener->getNonce('style'));
+        $this->assertSame('second', $listener->getNonce('script'));
+    }
+
+    public function testEachDirectiveGetsTheNonceOfItsUsage(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('script-nonce', 'style-nonce');
+
+        $listener = $this->buildSimpleListener([
+            'default-src' => "'self'",
+            'script-src' => "'self'",
+            'script-src-elem' => "'self' cdn.example.org",
+            'script-src-attr' => "'none'",
+            'style-src-elem' => "'self' fonts.example.org",
+        ]);
+        $response = $this->callListener($listener, '/', true, 'text/html', [], 1);
+
+        $this->assertSame(
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'nonce-script-nonce'; script-src-elem 'self' cdn.example.org 'unsafe-inline' 'nonce-script-nonce'; script-src-attr 'none'; style-src-elem 'self' fonts.example.org 'unsafe-inline' 'nonce-style-nonce'; style-src 'self' 'unsafe-inline' 'nonce-style-nonce'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    public function testOnlyTheUsageAskedForGetsANonce(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+        $request = Request::create('/');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+        $this->assertSame('first', $listener->getNonce('style'));
+
+        $response = new Response();
+        $response->headers->set('Content-Type', 'text/html');
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame(
+            "default-src default.example.org 'self'; style-src default.example.org 'self' 'unsafe-inline' 'nonce-first'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    public function testASubRequestKeepsBothNoncesOfTheMainRequest(): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second', 'third', 'fourth');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+        $this->assertSame('first', $listener->getNonce('script'));
+        $this->assertSame('second', $listener->getNonce('style'));
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/fragment'), false));
+        $this->assertSame('first', $listener->getNonce('script'));
+        $this->assertSame('second', $listener->getNonce('style'));
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/fragment'), false, new Response()));
+
+        $response = new Response();
+        $response->headers->set('Content-Type', 'text/html');
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+
+        $this->assertSame(
+            "default-src default.example.org 'self'; script-src default.example.org 'self' 'unsafe-inline' 'nonce-first'; style-src default.example.org 'self' 'unsafe-inline' 'nonce-second'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    public function testAnInvalidUsageDoesNotGenerateANonce(): void
+    {
+        $nonceGenerator = $this->createMock(NonceGeneratorInterface::class);
+        $nonceGenerator->expects($this->never())->method('generate');
+
+        $listener = new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $nonceGenerator,
+            $this->shaComputer
+        );
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid usage provided');
+
+        $listener->getNonce('scripts');
     }
 
     public function testWithContentTypeRestriction(): void
