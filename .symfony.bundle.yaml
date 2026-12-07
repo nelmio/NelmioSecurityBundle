@@ -1,8 +1,7 @@
 branches:
-    - master
+    - 3.10.x
 maintained_branches:
-    - master
-current_branch: master
-dev_branch: master
+    - 3.10.x
+current_branch: 3.10.x
+dev_branch: 3.10.x
 doc_dir: src/Resources/doc/
-dev_branch_alias: 3.x
