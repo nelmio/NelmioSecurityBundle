@@ -81,6 +81,7 @@ Upgrading
 ---------
 
 * :doc:`Upgrading from 3.9 to 3.10 </upgrade-3.10>`
+* :doc:`Upgrading from 3.10 to 4.0 </upgrade-4.0>`
 
 Maximum Security Configuration
 ------------------------------

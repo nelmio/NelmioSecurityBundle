@@ -101,7 +101,7 @@ pipeline. [The documentation][docs] lists the checks and the options.
 
 ## Upgrading
 
-[The documentation][docs] has a page for each upgrade, from 3.9 to 3.10 onwards. The changes of
+[The documentation][docs] has a page for each upgrade, from 3.9 to 3.10 and from 3.10 to 4.0. The changes of
 each tag are described in the [GitHub releases][releases].
 
 ## License
