@@ -68,17 +68,7 @@ final class FlexibleSslListener
             $longestExpire = max($longestExpire, $cookie->getExpiresTime());
             if (!$cookie->isSecure()) {
                 // force existing cookies (remember-me most likely) to be secure
-                $response->headers->setCookie(new Cookie(
-                    $cookie->getName(),
-                    $cookie->getValue(),
-                    $cookie->getExpiresTime(),
-                    $cookie->getPath(),
-                    $cookie->getDomain(),
-                    true,
-                    $cookie->isHttpOnly(),
-                    $cookie->isRaw(),
-                    $cookie->getSameSite()
-                ));
+                $response->headers->setCookie($cookie->withSecure(true));
             }
         }
 
@@ -99,6 +89,11 @@ final class FlexibleSslListener
 
         // force session cookie to be secure
         $params = session_get_cookie_params();
+        // keep the configured policy: forcing "lax" would weaken a session cookie configured as "strict"
+        $sameSite = strtolower($params['samesite']);
+        if (!\in_array($sameSite, [Cookie::SAMESITE_STRICT, Cookie::SAMESITE_NONE], true)) {
+            $sameSite = Cookie::SAMESITE_LAX;
+        }
         $response->headers->setCookie(new Cookie(
             session_name(),
             session_id(),
@@ -108,7 +103,7 @@ final class FlexibleSslListener
             true,
             $params['httponly'],
             false,
-            Cookie::SAMESITE_LAX
+            $sameSite
         ));
     }
 

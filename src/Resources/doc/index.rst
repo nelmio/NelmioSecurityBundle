@@ -402,6 +402,10 @@ The NelmioSecurityBundle can be configured to only send directives that can be
 understood by the browser. This reduces noise provided via the report URI.
 This is a direct port of what has been done in `Twitter SecureHeaders library`_.
 
+Only directives that the browser never enforced are left out. Safari, the clients that are not recognized and the
+requests without a ``User-Agent`` header receive the whole policy: browsers ignore the directives they do not know,
+while leaving one out weakens the policy.
+
 Use the ``enabled`` key to enable it:
 
 .. code-block:: yaml
@@ -739,6 +743,11 @@ You can also of course only deny a few critical URLs, while leaving the rest alo
 
 An optional ``content_types`` key lets you restrict the X-Frame-Options header
 only on some HTTP response given their content type.
+
+.. note::
+
+    The ``paths`` patterns are matched against the path of the request, without its query string: the query string
+    is chosen by whoever builds the link to your page, and must not decide which rule applies.
 
 External Redirects Detection
 ----------------------------
