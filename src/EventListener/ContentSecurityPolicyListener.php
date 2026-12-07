@@ -26,6 +26,11 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictableListener
 {
+    /**
+     * A nonce source as the CSP grammar defines it (base64 or base64url), of at least 128 bits.
+     */
+    private const NONCE_PATTERN = '#^[A-Za-z0-9+/_-]{22,128}={0,2}$#D';
+
     private DirectiveSetBuilderInterface $reportDirectiveSetBuilder;
     private DirectiveSetBuilderInterface $enforceDirectiveSetBuilder;
     private bool $compatHeaders;
@@ -45,10 +50,20 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     private ShaComputerInterface $shaComputer;
     private ?RequestMatcherInterface $requestMatcher;
     private ?DumpDataCollector $dumpDataCollector;
+    private ?string $scriptNonceRequestHeader;
+    private ?string $styleNonceRequestHeader;
+
+    /**
+     * The nonces the page sent back in the request headers, once validated.
+     */
+    private ?string $requestScriptNonce = null;
+    private ?string $requestStyleNonce = null;
 
     /**
      * @param list<string> $hosts
      * @param list<string> $contentTypes
+     * @param string|null  $scriptNonceRequestHeader the request header a page sends its script nonce back in, to have it reused
+     * @param string|null  $styleNonceRequestHeader  the request header a page sends its style nonce back in, to have it reused
      */
     public function __construct(
         DirectiveSetBuilderInterface $reportDirectiveSetBuilder,
@@ -59,8 +74,14 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         array $hosts = [],
         array $contentTypes = [],
         ?RequestMatcherInterface $requestMatcher = null,
-        ?DumpDataCollector $dumpDataCollector = null
+        ?DumpDataCollector $dumpDataCollector = null,
+        ?string $scriptNonceRequestHeader = null,
+        ?string $styleNonceRequestHeader = null
     ) {
+        if (null !== $scriptNonceRequestHeader && null !== $styleNonceRequestHeader && 0 === strcasecmp($scriptNonceRequestHeader, $styleNonceRequestHeader)) {
+            throw new \InvalidArgumentException('Scripts and styles need two distinct nonce request headers.');
+        }
+
         parent::__construct($contentTypes);
         $this->reportDirectiveSetBuilder = $reportDirectiveSetBuilder;
         $this->enforceDirectiveSetBuilder = $enforceDirectiveSetBuilder;
@@ -70,6 +91,8 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         $this->shaComputer = $shaComputer;
         $this->requestMatcher = $requestMatcher;
         $this->dumpDataCollector = $dumpDataCollector;
+        $this->scriptNonceRequestHeader = $scriptNonceRequestHeader;
+        $this->styleNonceRequestHeader = $styleNonceRequestHeader;
     }
 
     public function onKernelRequest(RequestEvent $e): void
@@ -81,6 +104,9 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         // the previous request may have ended without a response reaching this listener
         $this->reset();
         $this->sha = [];
+
+        $this->requestScriptNonce = $this->readRequestNonce($e->getRequest(), $this->scriptNonceRequestHeader);
+        $this->requestStyleNonce = $this->readRequestNonce($e->getRequest(), $this->styleNonceRequestHeader);
     }
 
     /**
@@ -90,6 +116,8 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     {
         $this->styleNonce = null;
         $this->scriptNonce = null;
+        $this->requestScriptNonce = null;
+        $this->requestStyleNonce = null;
         $this->sha = null;
     }
 
@@ -127,18 +155,19 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     }
 
     /**
-     * Returns the nonce of the given usage for the current response, generating it on first use.
+     * Returns the nonce of the given usage for the current response, generating it on first use,
+     * unless the page sent it back in the request header of that usage.
      * Scripts and styles get distinct nonces: a nonce exposed in a style element cannot authorize
      * a script.
      */
     public function getNonce(string $usage): string
     {
         if ('script' === $usage) {
-            return $this->scriptNonce ??= $this->nonceGenerator->generate();
+            return $this->scriptNonce ??= $this->requestScriptNonce ?? $this->nonceGenerator->generate();
         }
 
         if ('style' === $usage) {
-            return $this->styleNonce ??= $this->nonceGenerator->generate();
+            return $this->styleNonce ??= $this->requestStyleNonce ?? $this->nonceGenerator->generate();
         }
 
         throw new \InvalidArgumentException('Invalid usage provided');
@@ -157,6 +186,14 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             $this->reset();
 
             return;
+        }
+
+        // the nonces in the markup depend on the request headers: a cache must not hand them to another client
+        if (null !== $this->scriptNonceRequestHeader && null !== $this->scriptNonce) {
+            $response->setVary($this->scriptNonceRequestHeader, false);
+        }
+        if (null !== $this->styleNonceRequestHeader && null !== $this->styleNonce) {
+            $response->setVary($this->styleNonceRequestHeader, false);
         }
 
         if (null !== $this->requestMatcher) {
@@ -191,6 +228,22 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             KernelEvents::REQUEST => ['onKernelRequest', 512],
             KernelEvents::RESPONSE => 'onKernelResponse',
         ];
+    }
+
+    /**
+     * Returns the nonce the page sent back in the given header, so that the markup of the response
+     * matches the policy of the page it is inserted in. The value goes into the policy and into the
+     * markup: anything but a nonce is ignored.
+     */
+    private function readRequestNonce(Request $request, ?string $header): ?string
+    {
+        if (null === $header) {
+            return null;
+        }
+
+        $nonce = $request->headers->get($header);
+
+        return null !== $nonce && 1 === preg_match(self::NONCE_PATTERN, $nonce) ? $nonce : null;
     }
 
     /**

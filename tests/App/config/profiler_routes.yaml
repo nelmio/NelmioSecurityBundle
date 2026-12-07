@@ -1,0 +1,4 @@
+signed_cookie:
+  path: /signed-cookie
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\SignedCookieAction

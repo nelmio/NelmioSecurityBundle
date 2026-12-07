@@ -16,7 +16,8 @@ Changes in behavior
   ``csp_nonce('style')`` only on styles. They used to share a single value. A ``<style>`` or ``<link>``
   element carrying the script nonce is now blocked, and so is a style injected by a library that was given
   the script nonce for both: give each element, and each library, the nonce of its kind. See
-  :doc:`/csp-inline-scripts`.
+  :doc:`/csp-inline-scripts`. Turbo is such a library: give its ``<meta name="csp-nonce">`` the style
+  nonce, as the page explains.
 * When the DebugBundle is installed, a response carrying the output of ``dump()`` is sent without a
   Content Security Policy, so that the dump can be displayed. This only happens in your development
   environment.
@@ -39,9 +40,13 @@ New features
   endpoint accepts the batches of reports of the Reporting API. See :doc:`/csp-reporting`.
 * The ``nelmio:security:check`` command reviews the configuration against a baseline of security headers.
   See :doc:`/security-check`.
+* The ``csp.nonce.request_headers`` option lets a response reuse the nonces the page sends back, so that
+  the pages Turbo inserts into the current document match its policy. See :doc:`/csp-inline-scripts`.
 * ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` can be
   autowired: the service definition that passed ``@nelmio_security.csp_listener`` to your services is no
   longer needed.
+* A panel of the Symfony profiler shows the security headers, with an indicative grade, the Content
+  Security Policy, the signed cookies and the violation reports of each request. See :doc:`/web-profiler`.
 
 Deprecations
 ------------

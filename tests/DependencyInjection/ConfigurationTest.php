@@ -343,6 +343,84 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    public function testCspNonceRequestHeadersDefaultToNone(): void
+    {
+        $config = $this->processYamlConfiguration("csp: ~\n");
+
+        $this->assertIsArray($config['csp']);
+        $this->assertSame(['request_headers' => ['script' => null, 'style' => null]], $config['csp']['nonce']);
+    }
+
+    public function testCspNonceRequestHeaders(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "csp:\n".
+            "  nonce:\n".
+            "    request_headers:\n".
+            "      script: X-CSP-Script-Nonce\n".
+            "      style: X-CSP-Style-Nonce\n"
+        );
+
+        $this->assertIsArray($config['csp']);
+        $this->assertSame(['request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']], $config['csp']['nonce']);
+    }
+
+    /**
+     * @dataProvider provideSameHeaderNames
+     */
+    public function testCspNonceRequestHeadersMustDiffer(string $scriptHeader, string $styleHeader): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Scripts and styles have distinct nonces: give them two distinct request headers.');
+
+        $this->processYaml([
+            'csp' => [
+                'nonce' => [
+                    'request_headers' => ['script' => $scriptHeader, 'style' => $styleHeader],
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideSameHeaderNames(): iterable
+    {
+        yield 'same case' => ['X-CSP-Nonce', 'X-CSP-Nonce'];
+        yield 'different case' => ['X-CSP-Nonce', 'x-csp-nonce'];
+    }
+
+    /**
+     * @dataProvider provideInvalidHeaderNames
+     */
+    public function testCspNonceRequestHeaderMustBeAHeaderName(string $usage, string $headerName): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('is not a valid HTTP header name.');
+
+        $this->processYaml([
+            'csp' => [
+                'nonce' => [
+                    'request_headers' => [$usage => $headerName],
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideInvalidHeaderNames(): iterable
+    {
+        foreach (['script', 'style'] as $usage) {
+            yield $usage.': empty' => [$usage, ''];
+            yield $usage.': a space' => [$usage, 'X CSP Nonce'];
+            yield $usage.': a colon' => [$usage, 'X-CSP-Nonce:'];
+            yield $usage.': a trailing new line' => [$usage, "X-CSP-Nonce\n"];
+        }
+    }
+
     public function testNoDeprecationWithoutBrowserAdaptive(): void
     {
         $deprecations = $this->collectDeprecations(function (): void {

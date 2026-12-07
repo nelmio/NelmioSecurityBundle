@@ -38,6 +38,7 @@
         "symfony/console": "^7.4 || ^8.0",
         "symfony/phpunit-bridge": "^7.4 || ^8.0",
         "symfony/twig-bundle": "^7.4 || ^8.0",
+        "symfony/web-profiler-bundle": "^7.4 || ^8.0",
         "twig/twig": "^3.0"
     },
     "suggest": {
