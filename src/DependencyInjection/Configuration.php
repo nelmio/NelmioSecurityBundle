@@ -62,8 +62,6 @@ final class Configuration implements ConfigurationInterface
 
                 ->append($this->getContentTypeNode())
 
-                ->append($this->getXssProtectionNode())
-
                 ->append($this->addCspNode())
 
                 ->append($this->addReferrerPolicyNode())
@@ -345,20 +343,6 @@ final class Configuration implements ConfigurationInterface
                 ->arrayNode('allow_list')
                     ->scalarPrototype()->end()
                 ->end()
-            ->end();
-
-        return $node;
-    }
-
-    private function getXssProtectionNode(): ArrayNodeDefinition
-    {
-        $node = new ArrayNodeDefinition('xss_protection');
-        $node->setDeprecated('nelmio/security-bundle', '3.4.0', 'The "%node%" option is deprecated, use Content Security Policy without allowing "unsafe-inline" scripts instead.');
-        $node
-            ->children()
-                ->booleanNode('enabled')->defaultFalse()->end()
-                ->booleanNode('mode_block')->defaultFalse()->end()
-                ->scalarNode('report_uri')->defaultNull()->end()
             ->end();
 
         return $node;

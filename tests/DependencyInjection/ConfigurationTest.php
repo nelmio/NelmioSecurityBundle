@@ -330,22 +330,15 @@ class ConfigurationTest extends TestCase
         );
     }
 
-    /**
-     * @group legacy
-     */
-    public function testLegacyXssProtection(): void
+    public function testXssProtectionIsNoLongerAnOption(): void
     {
-        $config = $this->processYamlConfiguration(
-            "xss_protection:\n".
-            "  enabled: true\n".
-            "  mode_block: true\n".
-            "  report_uri: https://report.com/endpoint\n"
-        );
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Unrecognized option "xss_protection" under "nelmio_security"');
 
-        $this->assertIsArray($config['xss_protection']);
-        $this->assertTrue($config['xss_protection']['enabled']);
-        $this->assertTrue($config['xss_protection']['mode_block']);
-        $this->assertSame('https://report.com/endpoint', $config['xss_protection']['report_uri']);
+        $this->processYamlConfiguration(
+            "xss_protection:\n".
+            "  enabled: true\n"
+        );
     }
 
     public function testPermissionsPolicyWithValidConfiguration(): void

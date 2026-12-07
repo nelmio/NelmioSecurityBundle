@@ -31,7 +31,6 @@ Read [the documentation][docs] for the details and the configuration of each one
 | **Referrer Policy** | Adds the `Referrer-Policy` header to control the `Referer` sent with requests and navigations from your site. |
 | **Permissions Policy** | Adds the `Permissions-Policy` header to control which browser features and APIs (camera, geolocation, etc.) can be used. |
 | **Cross-Origin Isolation** | Adds the `Cross-Origin-Embedder-Policy`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` headers, per URL, with a report-only mode. |
-| **XSS Protection** (deprecated) | Sets the legacy `X-XSS-Protection` header for old browsers. |
 
 ## Testing the security headers of your application
 
