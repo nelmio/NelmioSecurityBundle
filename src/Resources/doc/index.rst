@@ -932,7 +932,7 @@ content type headers. This requires using `a non-standard nosniff header from Mi
             nosniff: true
 
 XSS Protection (DEPRECATED)
---------------------------
+---------------------------
 
 .. caution::
 
