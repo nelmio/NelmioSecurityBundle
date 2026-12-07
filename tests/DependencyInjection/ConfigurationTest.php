@@ -731,7 +731,7 @@ class ConfigurationTest extends TestCase
             "    microphone: []\n".
             "    geolocation: ['*']\n".
             "    encrypted_media: ['self', 'https://trusted-cdn.com']\n".
-            "    interest_cohort: []\n"
+            "    usb: []\n"
         );
 
         $this->assertIsArray($config['permissions_policy']);
@@ -739,13 +739,56 @@ class ConfigurationTest extends TestCase
         $this->assertTrue($config['permissions_policy']['enabled']);
         $this->assertIsArray($config['permissions_policy']['policies']);
 
-        /** @var array{camera: string[], microphone: string[], geolocation: string[], encrypted_media: string[], interest_cohort: string[]} $policies */
+        /** @var array{camera: string[], microphone: string[], geolocation: string[], encrypted_media: string[], usb: string[]} $policies */
         $policies = $config['permissions_policy']['policies'];
         $this->assertSame(['self'], $policies['camera']);
         $this->assertSame([], $policies['microphone']);
         $this->assertSame(['*'], $policies['geolocation']);
         $this->assertSame(['self', 'https://trusted-cdn.com'], $policies['encrypted_media']);
-        $this->assertSame([], $policies['interest_cohort']);
+        $this->assertSame([], $policies['usb']);
+    }
+
+    /**
+     * The option is deprecated whatever its value: it will be rejected once removed in 4.0.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideInterestCohortConfig
+     */
+    public function testInterestCohortIsDeprecated(string $config): void
+    {
+        $deprecations = $this->collectDeprecations(function () use ($config): void {
+            $this->processYamlConfiguration($config);
+        });
+
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.10.0: The "nelmio_security.permissions_policy.policies.interest_cohort" option is deprecated and will be removed in 4.0: it controlled FLoC, an experiment Chrome ended in 2021, and browsers now report it as an unrecognized feature.',
+        ], $deprecations);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideInterestCohortConfig(): array
+    {
+        return [
+            'disabled' => ["permissions_policy:\n  policies:\n    interest_cohort: []\n"],
+            'default allowlist' => ["permissions_policy:\n  policies:\n    interest_cohort: default\n"],
+        ];
+    }
+
+    public function testOtherPermissionsPoliciesAreNotDeprecated(): void
+    {
+        $deprecations = $this->collectDeprecations(function (): void {
+            $this->processYamlConfiguration(
+                "permissions_policy:\n".
+                "  policies:\n".
+                "    browsing_topics: []\n".
+                "    camera: []\n"
+            );
+        });
+
+        $this->assertSame([], $deprecations);
     }
 
     public function testPermissionsPolicyWithEmptyPolicies(): void

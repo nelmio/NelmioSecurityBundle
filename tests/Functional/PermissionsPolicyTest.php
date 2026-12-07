@@ -23,6 +23,6 @@ final class PermissionsPolicyTest extends WebTestCase
 
         $client->request('GET', '/');
 
-        $this->assertResponseHeaderSame('permissions-policy', 'camera=(), microphone=(self), geolocation=(*), fullscreen=(self "https://trusted-domain.com"), interest-cohort=()');
+        $this->assertResponseHeaderSame('permissions-policy', 'camera=(), microphone=(self), geolocation=(*), fullscreen=(self "https://trusted-domain.com"), usb=()');
     }
 }

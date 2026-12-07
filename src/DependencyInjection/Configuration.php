@@ -748,36 +748,42 @@ final class Configuration implements ConfigurationInterface
                 ->arrayNode('policies')
                     ->children();
 
+        $deprecatedDirectives = Mapping::deprecated();
+
         foreach (Mapping::all() as $directive => $values) {
             $configKey = str_replace('-', '_', $directive);
 
-            $policiesNode
-                ->variableNode($configKey)
-                    ->defaultNull()
-                    ->validate()
-                        ->ifTrue(static function ($values): bool {
-                            if (null === $values || 'default' === $values || [] === $values) {
+            $policyNode = $policiesNode->variableNode($configKey);
+
+            if (isset($deprecatedDirectives[$directive])) {
+                $policyNode->setDeprecated('nelmio/security-bundle', '3.10.0', \sprintf('The "%%path%%.%%node%%" option is deprecated and will be removed in 4.0: %s.', $deprecatedDirectives[$directive]));
+            }
+
+            $policyNode
+                ->defaultNull()
+                ->validate()
+                    ->ifTrue(static function ($values): bool {
+                        if (null === $values || 'default' === $values || [] === $values) {
+                            return false;
+                        }
+
+                        if (!\is_array($values)) {
+                            return true;
+                        }
+
+                        foreach ($values as $value) {
+                            if (\in_array($value, Mapping::ALLOWED_VALUES, true)) {
                                 return false;
                             }
 
-                            if (!\is_array($values)) {
-                                return true;
+                            if (\is_string($value) && 0 !== preg_match('/^https?:\/\//', $value)) {
+                                return false;
                             }
+                        }
 
-                            foreach ($values as $value) {
-                                if (\in_array($value, Mapping::ALLOWED_VALUES, true)) {
-                                    return false;
-                                }
-
-                                if (\is_string($value) && 0 !== preg_match('/^https?:\/\//', $value)) {
-                                    return false;
-                                }
-                            }
-
-                            return true;
-                        })
-                        ->thenInvalid('Possible header values are *, self, src or a valid url starting with https:// got: %s')
-                    ->end()
+                        return true;
+                    })
+                    ->thenInvalid('Possible header values are *, self, src or a valid url starting with https:// got: %s')
                 ->end();
         }
 

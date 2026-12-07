@@ -95,6 +95,19 @@ final class Mapping
     }
 
     /**
+     * Returns the directives that browsers do not support any more, with the reason given in their
+     * deprecation message.
+     *
+     * @return array<string, string>
+     */
+    public static function deprecated(): array
+    {
+        return [
+            'interest-cohort' => 'it controlled FLoC, an experiment Chrome ended in 2021, and browsers now report it as an unrecognized feature',
+        ];
+    }
+
+    /**
      * @return array<self::VALUE_*>
      */
     public static function get(string $directive): array

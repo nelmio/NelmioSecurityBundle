@@ -78,6 +78,13 @@ Content Security Policy
   it. The ``$compatHeaders`` argument of the ``ContentSecurityPolicyListener`` constructor is removed in
   4.0 as well: if you build the listener yourself, the arguments that follow it move up one position.
 
+Permissions Policy
+~~~~~~~~~~~~~~~~~~
+
+* The ``interest_cohort`` directive is deprecated: it controlled FLoC, an experiment Chrome ended in
+  2021, and browsers now report it as an unrecognized feature. Remove it from your configuration,
+  whatever its value.
+
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
