@@ -100,6 +100,10 @@ default, as before 3.10, scripts and styles share a single nonce: both calls ret
 nonce exposed in a ``<style>`` element can be used to run a script. Give them distinct nonces with the
 ``shared`` option:
 
+.. versionadded:: 3.10
+
+    The ``shared`` option was introduced in 3.10.
+
 .. code-block:: yaml
 
     # config/packages/nelmio_security.yaml
@@ -192,6 +196,10 @@ All the script tags of a response get the same nonce, and all its link tags get 
 
 Reusing the nonces across Turbo visits
 --------------------------------------
+
+.. versionadded:: 3.10
+
+    The ``request_headers`` option was introduced in 3.10.
 
 Turbo Drive and Turbo Frames fetch the next page and insert it into the current document. The policy of
 a document does not change once it is loaded, so the scripts and styles of the inserted page must carry
