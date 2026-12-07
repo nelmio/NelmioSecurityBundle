@@ -56,12 +56,19 @@ final class DataCollectorTest extends WebTestCase
         $client->enableProfiler();
         $client->request('GET', '/');
         $token = $this->getProfile($client)->getToken();
+        $grade = $this->getCollector($client)->getAnalysis()['grade'];
+        // Without Strict-Transport-Security nor X-Frame-Options
+        $this->assertNotNull($grade);
+        $this->assertStringNotContainsString('A', $grade);
 
         $client->request('GET', '/_profiler/'.$token.'?panel='.NelmioSecurityDataCollector::NAME);
 
         $this->assertResponseIsSuccessful();
         $content = (string) $client->getResponse()->getContent();
         $this->assertStringContainsString('<h2>Nelmio Security</h2>', $content);
+        $this->assertStringContainsString('Headers grade (indicative)', $content);
+        $this->assertStringContainsString('The grade is indicative.', $content);
+        $this->assertStringContainsString('<th>Strict-Transport-Security</th>', $content);
         $this->assertStringContainsString('frame-src', $content);
         $this->assertStringContainsString('nelmio-security-source-unsafe">&#039;unsafe-inline&#039;</span>', $content);
         $this->assertStringContainsString('Configuration review', $content);
@@ -69,7 +76,10 @@ final class DataCollectorTest extends WebTestCase
         $client->request('GET', '/_wdt/'.$token);
 
         $this->assertResponseIsSuccessful();
-        $this->assertStringContainsString('sf-toolbar-block-nelmio_security', (string) $client->getResponse()->getContent());
+        $content = (string) $client->getResponse()->getContent();
+        // The grade is indicative: it does not color the toolbar item
+        $this->assertStringContainsString('sf-toolbar-block-nelmio_security sf-toolbar-status-normal', $content);
+        $this->assertStringContainsString('>'.$grade.'</span>', $content);
     }
 
     public function testTheProfilerShowsTheViolationReports(): void

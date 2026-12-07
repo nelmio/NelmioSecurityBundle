@@ -23,13 +23,37 @@ namespace Nelmio\SecurityBundle\DataCollector;
  * @phpstan-type ViolationReport array{directive: string|null, blocked_uri: string|null, document_uri: string|null, source_file: string|null, line: int|null, column: int|null, sample: string|null, disposition: string|null, dismissed: bool}
  * @phpstan-type FindingData array{id: string, level: string, message: string, recommendation: string}
  *
+ * @phpstan-import-type RawHeader from ResponseAnalyzer
+ * @phpstan-import-type CookieFlags from ResponseAnalyzer
+ *
  * @internal
  */
 final class SecuritySnapshot
 {
     public bool $mainRequest = true;
+    public bool $secure = false;
+    public bool $redirect = false;
     public string $host = '';
     public ?string $contentType = null;
+
+    /**
+     * Whether PHP adds an X-Powered-By header to the response (expose_php).
+     */
+    public bool $exposePhp = false;
+
+    /**
+     * Every header of the response, without Set-Cookie.
+     *
+     * @var list<RawHeader>
+     */
+    public array $rawHeaders = [];
+
+    /**
+     * The attributes of the cookies of the response, without their value.
+     *
+     * @var list<CookieFlags>
+     */
+    public array $cookies = [];
 
     /**
      * Whether each option sending a header is turned on.

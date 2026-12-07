@@ -45,8 +45,8 @@ New features
 * ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` can be
   autowired: the service definition that passed ``@nelmio_security.csp_listener`` to your services is no
   longer needed.
-* A panel of the Symfony profiler shows the security headers, the Content Security Policy, the signed
-  cookies and the violation reports of each request. See :doc:`/web-profiler`.
+* A panel of the Symfony profiler shows the security headers, with an indicative grade, the Content
+  Security Policy, the signed cookies and the violation reports of each request. See :doc:`/web-profiler`.
 
 Deprecations
 ------------

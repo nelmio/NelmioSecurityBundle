@@ -252,6 +252,52 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $this->assertSame([], $collector->getRejectedCookies());
     }
 
+    public function testItGradesTheResponse(): void
+    {
+        $response = new Response();
+        $response->headers->set('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
+
+        $collector = $this->collect(Request::create('http://example.com/'), $response, self::settings(['csp' => true, 'forced_ssl.hsts_max_age' => true]));
+        $analysis = $collector->getAnalysis();
+
+        $this->assertSame('B', $analysis['grade']);
+        $this->assertSame(
+            ['Strict-Transport-Security' => 'https_only', 'Content-Security-Policy' => 'present', 'X-Frame-Options' => 'present', 'X-Content-Type-Options' => 'present', 'Referrer-Policy' => 'present', 'Permissions-Policy' => 'missing'],
+            array_column($analysis['headers'], 'state', 'name')
+        );
+        $this->assertContains(['name' => 'Referrer-Policy', 'value' => 'no-referrer'], $collector->getRawHeaders());
+        $this->assertSame('not_sent', $collector->getHeaderState('strict-transport-security')['state'] ?? null);
+        $this->assertNull($collector->getHeaderState('Server'));
+    }
+
+    public function testTheGradeReadsTheCookiesOnceTheListenersSetThem(): void
+    {
+        $response = new Response();
+        $collector = new NelmioSecurityDataCollector(self::settings(), []);
+        $collector->collect(Request::create('https://example.com/'), $response);
+        $this->assertSame([], $collector->getCookies());
+        $this->assertSame([], self::cookieWarnings($collector));
+
+        $response->headers->setCookie(Cookie::create('session', 'value', 0, '/', null, false, true, false, null));
+        $response->headers->clearCookie('old');
+        $collector->lateCollect();
+
+        $this->assertSame([
+            ['name' => 'session', 'secure' => false, 'http_only' => true, 'same_site' => null, 'cleared' => false],
+            ['name' => 'old', 'secure' => false, 'http_only' => true, 'same_site' => null, 'cleared' => true],
+        ], $collector->getCookies());
+        $this->assertSame(['warning Set-Cookie: session', 'info Set-Cookie: session'], self::cookieWarnings($collector));
+    }
+
+    public function testRedirectsAreNotGraded(): void
+    {
+        $collector = $this->collect(Request::create('/'), new RedirectResponse('/elsewhere'));
+
+        $this->assertNull($collector->getAnalysis()['grade']);
+    }
+
     public function testItKeepsOnlyTheDataWhenSerialized(): void
     {
         $response = new Response();
@@ -265,6 +311,7 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $this->assertInstanceOf(NelmioSecurityDataCollector::class, $copy);
         $this->assertSame('enforced', $copy->getCspMode());
         $this->assertSame($collector->getHeaders(), $copy->getHeaders());
+        $this->assertSame($collector->getAnalysis(), $copy->getAnalysis());
     }
 
     public function testReset(): void
@@ -277,6 +324,7 @@ final class NelmioSecurityDataCollectorTest extends TestCase
 
         $this->assertSame('none', $collector->getCspMode());
         $this->assertSame([], $collector->getHeaders());
+        $this->assertSame([], $collector->getRawHeaders());
         $this->assertSame([], $collector->getFindings());
         $this->assertNull($collector->getReports());
     }
@@ -390,6 +438,21 @@ final class NelmioSecurityDataCollectorTest extends TestCase
             'csp' => $csp ?? ['hosts' => [], 'content_types' => [], 'request_matcher' => null],
             'signed_cookies' => $signedCookies,
         ];
+    }
+
+    /**
+     * @return list<string> the cookie warnings, as "level header"
+     */
+    private static function cookieWarnings(NelmioSecurityDataCollector $collector): array
+    {
+        $warnings = [];
+        foreach ($collector->getAnalysis()['warnings'] as $warning) {
+            if (0 === strpos($warning['header'], 'Set-Cookie')) {
+                $warnings[] = $warning['level'].' '.$warning['header'];
+            }
+        }
+
+        return $warnings;
     }
 
     /**

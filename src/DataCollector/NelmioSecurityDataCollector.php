@@ -27,10 +27,10 @@ use Symfony\Component\HttpKernel\DataCollector\DumpDataCollector;
 use Symfony\Component\HttpKernel\DataCollector\LateDataCollectorInterface;
 
 /**
- * Shows in the web profiler what the bundle did for a request: the security
- * headers of the response, the Content Security Policy it carries, the signed
- * cookies, the CSP violation reports the request delivered, and the review of
- * the configuration that the nelmio:security:check command runs.
+ * Shows in the web profiler what the bundle did for a request: a graded review
+ * of the security headers of the response, the Content Security Policy it
+ * carries, the signed cookies, the CSP violation reports the request delivered,
+ * and the review of the configuration that the nelmio:security:check command runs.
  *
  * @phpstan-type Settings array{
  *     features: array<string, bool>,
@@ -43,6 +43,9 @@ use Symfony\Component\HttpKernel\DataCollector\LateDataCollectorInterface;
  * @phpstan-import-type HeaderState from SecuritySnapshot
  * @phpstan-import-type ViolationReport from SecuritySnapshot
  * @phpstan-import-type FindingData from SecuritySnapshot
+ * @phpstan-import-type RawHeader from ResponseAnalyzer
+ * @phpstan-import-type CookieFlags from ResponseAnalyzer
+ * @phpstan-import-type Analysis from ResponseAnalyzer
  *
  * @internal
  */
@@ -104,6 +107,11 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
     private ?Response $response = null;
 
     /**
+     * @var Analysis|null
+     */
+    private ?array $analysis = null;
+
+    /**
      * @param array<mixed> $config the processed configuration of the bundle, without the secret of the signed cookies
      *
      * @phpstan-param Settings $settings
@@ -130,8 +138,13 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
 
         $snapshot = new SecuritySnapshot();
         $snapshot->mainRequest = $mainRequest;
+        $snapshot->secure = $request->isSecure();
+        $snapshot->redirect = $response->isRedirection();
         $snapshot->host = $request->getHost();
         $snapshot->contentType = $response->headers->get('Content-Type');
+        $snapshot->exposePhp = filter_var(\ini_get('expose_php'), \FILTER_VALIDATE_BOOLEAN);
+        $snapshot->rawHeaders = self::collectRawHeaders($response);
+        $snapshot->cookies = self::collectCookies($response);
         $snapshot->features = $this->settings['features'];
         $snapshot->cspRestrictions = $this->settings['csp'];
         $snapshot->headers = $this->collectHeaders($request, $response, $mainRequest);
@@ -152,6 +165,7 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
 
         $this->data = ['snapshot' => $snapshot];
         $this->response = $mainRequest ? $response : null;
+        $this->analysis = null;
     }
 
     /**
@@ -171,8 +185,12 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
             }
         }
 
-        $this->getSnapshot()->issuedCookies = array_keys($issued);
+        $snapshot = $this->getSnapshot();
+        $snapshot->issuedCookies = array_keys($issued);
+        // The session and signed cookies are only set now
+        $snapshot->cookies = self::collectCookies($this->response);
         $this->response = null;
+        $this->analysis = null;
     }
 
     public function getName(): string
@@ -184,6 +202,61 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
     {
         $this->data = [];
         $this->response = null;
+        $this->analysis = null;
+    }
+
+    /**
+     * The grade of the security headers of the response, and their weaknesses.
+     *
+     * @return Analysis
+     */
+    public function getAnalysis(): array
+    {
+        if (null === $this->analysis) {
+            $snapshot = $this->getSnapshot();
+            $this->analysis = (new ResponseAnalyzer())->analyze(
+                $snapshot->rawHeaders,
+                $snapshot->cookies,
+                $snapshot->secure,
+                $snapshot->redirect,
+                $snapshot->features['forced_ssl.hsts_max_age'] ?? false,
+                $snapshot->exposePhp
+            );
+        }
+
+        return $this->analysis;
+    }
+
+    /**
+     * @return list<RawHeader>
+     */
+    public function getRawHeaders(): array
+    {
+        return $this->getSnapshot()->rawHeaders;
+    }
+
+    /**
+     * @return list<CookieFlags>
+     */
+    public function getCookies(): array
+    {
+        return $this->getSnapshot()->cookies;
+    }
+
+    /**
+     * What the bundle did with the given header, null when the bundle does not send it.
+     *
+     * @return HeaderState|null
+     */
+    public function getHeaderState(string $name): ?array
+    {
+        foreach ($this->getHeaders() as $header) {
+            if (0 === strcasecmp($header['name'], $name)) {
+                return $header;
+            }
+        }
+
+        return null;
     }
 
     public function isMainRequest(): bool
@@ -356,6 +429,42 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         $snapshot = $this->data['snapshot'] ?? null;
 
         return $snapshot instanceof SecuritySnapshot ? $snapshot : new SecuritySnapshot();
+    }
+
+    /**
+     * @return list<RawHeader>
+     */
+    private static function collectRawHeaders(Response $response): array
+    {
+        $headers = [];
+        foreach ($response->headers->allPreserveCaseWithoutCookies() as $name => $values) {
+            foreach (\is_array($values) ? $values : [] as $value) {
+                if (\is_string($value)) {
+                    $headers[] = ['name' => (string) $name, 'value' => $value];
+                }
+            }
+        }
+
+        return $headers;
+    }
+
+    /**
+     * @return list<CookieFlags>
+     */
+    private static function collectCookies(Response $response): array
+    {
+        $cookies = [];
+        foreach ($response->headers->getCookies() as $cookie) {
+            $cookies[] = [
+                'name' => $cookie->getName(),
+                'secure' => $cookie->isSecure(),
+                'http_only' => $cookie->isHttpOnly(),
+                'same_site' => $cookie->getSameSite(),
+                'cleared' => $cookie->isCleared(),
+            ];
+        }
+
+        return $cookies;
     }
 
     /**

@@ -31,22 +31,84 @@
         #collector-content table.nelmio-security-directives tbody th {
             width: 220px;
         }
+        #collector-content .nelmio-security-grade {
+            display: inline-block;
+            min-width: 1.6em;
+            text-align: center;
+            font-weight: bold;
+        }
+        #collector-content .nelmio-security-grade-good { color: var(--color-success, #15803d); }
+        #collector-content .nelmio-security-grade-fair { color: var(--color-warning, #a16207); }
+        #collector-content .nelmio-security-grade-poor { color: var(--color-error, #b91c1c); }
+        #collector-content .nelmio-security-pills {
+            margin: 0 0 1.5em;
+        }
+        #collector-content .nelmio-security-pill {
+            display: inline-block;
+            margin: 0 6px 6px 0;
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        #collector-content .nelmio-security-pill-present {
+            background: var(--badge-success-background, #dcfce7);
+            color: var(--badge-success-color, #15803d);
+        }
+        #collector-content .nelmio-security-pill-https_only {
+            background: var(--badge-success-background, #dcfce7);
+            color: var(--badge-success-color, #15803d);
+            outline: 1px dashed currentColor;
+        }
+        #collector-content .nelmio-security-pill-missing {
+            background: var(--badge-danger-background, #fee2e2);
+            color: var(--badge-danger-color, #b91c1c);
+        }
+        #collector-content .nelmio-security-known {
+            font-weight: bold;
+        }
     </style>
 {% endblock %}
 
 {% block toolbar %}
+    {% set analysis = collector.analysis %}
+    {% set grade = analysis.grade %}
+    {% set grade_color = grade is null ? '' : (grade starts with 'A' ? 'green' : (grade in ['B', 'C'] ? 'yellow' : 'red')) %}
     {% set csp_mode = collector.cspMode %}
     {% set csp_missing = csp_mode == 'none' and collector.isFeatureEnabled('csp') and collector.mainRequest %}
     {% set rejected_cookies = collector.rejectedCookies|length %}
+    {# The grade is indicative: it colors its own badge, never the toolbar item #}
     {% set status_color = csp_missing or rejected_cookies > 0 ? 'yellow' : '' %}
 
     {% set icon %}
         {{ source('@NelmioSecurity/Icon/shield.svg') }}
-        <span class="sf-toolbar-value">{{ collector.sentHeaders|length }}</span>
-        <span class="sf-toolbar-label">headers</span>
+        {% if grade is null %}
+            <span class="sf-toolbar-value">{{ collector.sentHeaders|length }}</span>
+            <span class="sf-toolbar-label">headers</span>
+        {% else %}
+            <span class="sf-toolbar-status sf-toolbar-status-{{ grade_color }}">{{ grade }}</span>
+        {% endif %}
     {% endset %}
 
     {% set text %}
+        <div class="sf-toolbar-info-piece">
+            <b>Headers grade (indicative)</b>
+            {% if grade is null %}
+                <span>{{ collector.sentHeaders|length }} sent (redirects are not graded)</span>
+            {% else %}
+                <span class="sf-toolbar-status sf-toolbar-status-{{ grade_color }}">{{ grade }}</span>
+                {% set missing_headers = analysis.headers|filter(header => header.state == 'missing') %}
+                {% if missing_headers is not empty %}
+                    <span>missing: {{ missing_headers|map(header => header.name)|join(', ') }}</span>
+                {% elseif analysis.capped %}
+                    <span>capped at A by the warnings</span>
+                {% endif %}
+            {% endif %}
+        </div>
+        {% set serious_warnings = analysis.warnings|filter(warning => warning.level != 'info') %}
+        <div class="sf-toolbar-info-piece">
+            <b>Warnings</b>
+            <span class="sf-toolbar-status sf-toolbar-status-{{ serious_warnings is not empty ? 'yellow' }}">{{ serious_warnings|length }}</span>
+        </div>
         <div class="sf-toolbar-info-piece">
             <b>Content Security Policy</b>
             {% if csp_mode == 'none' %}
@@ -57,18 +119,10 @@
         </div>
         {% if csp_mode != 'none' %}
             <div class="sf-toolbar-info-piece">
-                <b>Nonces</b>
-                <span class="sf-toolbar-status">{{ collector.signatures('nonce')|length }}</span>
-            </div>
-            <div class="sf-toolbar-info-piece">
-                <b>Hashes</b>
-                <span class="sf-toolbar-status">{{ collector.signatures('hash')|length }}</span>
+                <b>Nonces / hashes</b>
+                <span>{{ collector.signatures('nonce')|length }} / {{ collector.signatures('hash')|length }}</span>
             </div>
         {% endif %}
-        <div class="sf-toolbar-info-piece">
-            <b>Security headers</b>
-            <span class="sf-toolbar-status">{{ collector.sentHeaders|length }}</span>
-        </div>
         {% if collector.isFeatureEnabled('signed_cookie') %}
             <div class="sf-toolbar-info-piece">
                 <b>Signed cookies</b>
@@ -90,6 +144,7 @@
 
 {% block menu %}
     {% set reports = collector.reports %}
+    {% set grade = collector.analysis.grade %}
     {% set csp_missing = collector.cspMode == 'none' and collector.isFeatureEnabled('csp') and collector.mainRequest %}
     {% set menu_status = reports is not null and reports.items|length > 0 ? 'error' : (csp_missing or collector.rejectedCookies|length > 0 ? 'warning' : '') %}
     <span class="label label-status-{{ menu_status }}">
@@ -98,6 +153,10 @@
         {% if reports is not null and reports.items|length > 0 %}
             <span class="count">
                 <span>{{ reports.items|length }}</span>
+            </span>
+        {% elseif grade is not null %}
+            <span class="count">
+                <span>{{ grade }}</span>
             </span>
         {% endif %}
     </span>
@@ -116,7 +175,20 @@
         </div>
     {% endif %}
 
+    {% set analysis = collector.analysis %}
+    {% set grade = analysis.grade %}
+    {% set grade_class = grade is null ? '' : (grade starts with 'A' ? 'good' : (grade in ['B', 'C'] ? 'fair' : 'poor')) %}
+    {% set serious_warnings = analysis.warnings|filter(warning => warning.level != 'info') %}
+
     <div class="metrics">
+        <div class="metric">
+            <span class="value"><span class="nelmio-security-grade nelmio-security-grade-{{ grade_class }}">{{ grade|default('-') }}</span></span>
+            <span class="label">Headers grade (indicative)</span>
+        </div>
+        <div class="metric">
+            <span class="value">{{ serious_warnings|length }}</span>
+            <span class="label">Warnings</span>
+        </div>
         <div class="metric">
             <span class="value">{{ csp_mode == 'none' ? 'none' : csp_mode|replace({'+': ' + '}) }}</span>
             <span class="label">Content Security Policy</span>
@@ -128,10 +200,6 @@
         <div class="metric">
             <span class="value">{{ collector.signatures('hash')|length }}</span>
             <span class="label">Hashes</span>
-        </div>
-        <div class="metric">
-            <span class="value">{{ collector.sentHeaders|length }}</span>
-            <span class="label">Security headers</span>
         </div>
         {% if collector.isFeatureEnabled('signed_cookie') %}
             <div class="metric">
@@ -200,9 +268,122 @@
         {% endif %}
 
         <div class="tab {{ reports is null ? 'active' }}">
-            <h3 class="tab-title">Response headers <span class="badge">{{ collector.sentHeaders|length }}</span></h3>
+            <h3 class="tab-title">Security headers <span class="badge">{{ grade|default('-') }}</span></h3>
 
             <div class="tab-content">
+                <p class="text-muted">
+                    The grade is indicative. It applies rules close to those of <a href="https://securityheaders.com/" rel="noopener noreferrer">securityheaders.com</a>
+                    to the response as the application sent it, in the environment of this request: the web server, a proxy or a CDN can add, change or remove headers,
+                    and production often runs with another configuration. It reviews headers only, not the application.
+                    Check the deployed site with securityheaders.com or the developer tools of the browser.
+                </p>
+
+                {% if grade is null %}
+                    <div class="empty">
+                        <p>Redirects are not graded: open the profile of the page they lead to.</p>
+                    </div>
+                {% endif %}
+
+                <div class="nelmio-security-pills">
+                    {% for header in analysis.headers %}
+                        <span class="nelmio-security-pill nelmio-security-pill-{{ header.state }}" title="{{ header.state == 'https_only' ? header.note : header.state }}">{{ header.name }}</span>
+                    {% endfor %}
+                </div>
+
+                {% if analysis.capped %}
+                    <p><strong>Grade capped at A:</strong> every header is sent, with the weaknesses listed under Warnings.</p>
+                {% endif %}
+
+                {% set missing_headers = analysis.headers|filter(header => header.state == 'missing') %}
+                {% if missing_headers is not empty %}
+                    <h3>Missing headers</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Header</th>
+                                <th scope="col">What it does</th>
+                                <th scope="col">With this bundle</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for header in missing_headers %}
+                                {% set bundle_state = collector.headerState(header.name) %}
+                                <tr>
+                                    <th>{{ header.name }}</th>
+                                    <td>{{ header.description }}</td>
+                                    <td>
+                                        {% if bundle_state and bundle_state.state == 'not_sent' %}
+                                            Configured, not sent for this response.{% if bundle_state.hint %} {{ bundle_state.hint }}{% endif %}
+                                        {% else %}
+                                            Configure <code>nelmio_security.{{ header.option }}</code>.
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+
+                <h3>Warnings</h3>
+                {% if analysis.warnings is empty %}
+                    <div class="empty">
+                        <p>No weakness found in the headers of the response.</p>
+                    </div>
+                {% else %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Level</th>
+                                <th scope="col">Header</th>
+                                <th scope="col">Warning</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for warning in analysis.warnings %}
+                                <tr>
+                                    <td>
+                                        {% if warning.level == 'info' %}
+                                            <span class="text-muted">info</span>
+                                        {% else %}
+                                            <span class="label status-{{ warning.level }}">{{ warning.level }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <th>{{ warning.header }}</th>
+                                    <td>{{ warning.message }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+
+                <h3>Upcoming headers</h3>
+                <p class="text-muted">Not graded yet. Together, they isolate the page from other origins.</p>
+                <table>
+                    <tbody>
+                        {% for header in analysis.upcoming %}
+                            {% set bundle_state = collector.headerState(header.name) %}
+                            <tr>
+                                <th>{{ header.name }}</th>
+                                <td>
+                                    {% if header.state == 'present' %}
+                                        <code class="nelmio-security-header-value">{{ header.value }}</code>
+                                    {% elseif bundle_state and bundle_state.state == 'not_sent' %}
+                                        Not sent. {{ bundle_state.hint }}
+                                    {% else %}
+                                        Not sent: configure <code>nelmio_security.{{ header.option }}</code>.
+                                    {% endif %}
+                                    <br><span class="text-muted text-small">{{ header.description }}</span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <h3>Raw headers</h3>
+                {% set descriptions = {} %}
+                {% for header in analysis.headers|merge(analysis.upcoming) %}
+                    {% set descriptions = descriptions|merge({(header.name|lower): header}) %}
+                {% endfor %}
                 <table>
                     <thead>
                         <tr>
@@ -211,19 +392,21 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for header in collector.headers %}
+                        {% for header in collector.rawHeaders %}
+                            {% set known = descriptions[header.name|lower] ?? null %}
                             <tr>
-                                <th>{{ header.name }}</th>
+                                <th class="{{ known ? 'nelmio-security-known' }}">{{ header.name }}</th>
                                 <td>
-                                    {% if header.state == 'sent' %}
-                                        {% for value in header.values %}
-                                            <code class="nelmio-security-header-value">{{ value }}</code>
-                                        {% endfor %}
-                                    {% elseif header.state == 'not_sent' %}
-                                        Not sent.{% if header.hint %} {{ header.hint }}{% endif %}
-                                    {% else %}
-                                        <span class="text-muted">Not configured (<code>nelmio_security.{{ header.feature }}</code>)</span>
-                                    {% endif %}
+                                    <code class="nelmio-security-header-value">{{ header.value }}</code>
+                                    {% if known %}<span class="text-muted text-small">{{ known.description }}</span>{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        {% for cookie in collector.cookies %}
+                            <tr>
+                                <th>Set-Cookie</th>
+                                <td>
+                                    <code class="nelmio-security-header-value">{{ cookie.name }}=…{{ cookie.cleared ? ' (cleared)' }}{{ cookie.secure ? '; Secure' }}{{ cookie.http_only ? '; HttpOnly' }}{{ cookie.same_site ? '; SameSite=' ~ cookie.same_site }}</code>
                                 </td>
                             </tr>
                         {% endfor %}
