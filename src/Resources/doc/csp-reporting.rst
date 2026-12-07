@@ -94,7 +94,7 @@ This part of the configuration helps to filter noise collected by this endpoint:
                     domains: true
                     # Filter false positive reports given a scheme list
                     schemes: true
-                    # Filter false positive reports given known browser bugs
+                    # Filter false positive reports given known browser bugs and extensions
                     browser_bugs: true
                     # Filter false positive reports given known injected scripts
                     injected_scripts: true

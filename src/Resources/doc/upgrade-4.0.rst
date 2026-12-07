@@ -15,7 +15,8 @@ Requirements
 * Symfony 7.4 or 8.x is required: support for Symfony 5.4 and 6.4 has been dropped.
 * The Twig integration (the ``cspscript`` and ``cspstyle`` tags and the ``csp_nonce()`` function) requires
   Twig 3.21 or newer, the version Symfony 7.4 requires.
-* ``ua-parser/uap-php`` 3.10 or newer is required.
+* The bundle no longer requires ``ua-parser/uap-php``. If your application uses it, require it in its
+  ``composer.json``.
 * The bundle no longer requires ``symfony/yaml`` and ``symfony/security-csrf``, which it does not use. If your
   application uses them, for instance for its YAML configuration files, require them in its ``composer.json``.
   ``symfony/security-core`` is no longer required directly either, but still comes with
@@ -34,6 +35,10 @@ Content Security Policy
   ``PsrCacheUAFamilyParser``. A parser declared for ``browser_adaptive.parser`` can be removed as well.
 * The ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services have been removed.
 * The constructor of ``PolicyManager`` has no argument any more.
+* The ``nelmio_security.ua_parser.ua_php.provider`` service has been removed, and the constructor of
+  ``BrowserBugsNoiseDetector`` has no argument any more: passing a user agent parser, deprecated since
+  3.10, is no longer possible. The ``browser_bugs`` filter no longer recognizes the false positives of
+  Firefox 48 and older, as in 3.10 without a parser.
 * The ``plugin-types``, ``prefetch-src`` and ``block-all-mixed-content`` directives have been removed:
   they are not part of the Content Security Policy specification any more, or are obsolete. Remove them
   from ``csp.enforce`` and ``csp.report``, whatever their value: the configuration now rejects them, and
