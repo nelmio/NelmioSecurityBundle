@@ -307,10 +307,15 @@ class ConfigurationTest extends TestCase
     public function testPermissionsPolicyWithScalarValueIsRejectedWithoutWarning(): void
     {
         $warnings = [];
-        set_error_handler(static function (int $type, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
+        // only warnings matter here: dependencies may trigger deprecations of their own
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$warnings, &$previousHandler): bool {
+            if (\E_WARNING === $type) {
+                $warnings[] = $message;
 
-            return true;
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
         });
 
         try {

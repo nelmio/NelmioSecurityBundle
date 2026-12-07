@@ -263,8 +263,13 @@ final class NelmioSecurityExtensionTest extends TestCase
     {
         $container = new ContainerBuilder();
 
-        set_error_handler(static function (int $type, string $message): bool {
-            throw new \ErrorException($message, 0, $type);
+        // only warnings matter here: dependencies may trigger deprecations of their own
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$previousHandler): bool {
+            if (\E_WARNING === $type) {
+                throw new \ErrorException($message, 0, $type, $file, $line);
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
         });
 
         try {
