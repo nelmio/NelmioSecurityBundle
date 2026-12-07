@@ -318,6 +318,10 @@ The NelmioSecurityBundle can be configured to only send directives that can be
 understood by the browser. This reduces noise provided via the report URI.
 This is a direct port of what has been done in `Twitter SecureHeaders library`_.
 
+Only directives that the browser never enforced are left out. Safari, the clients that are not recognized and the
+requests without a ``User-Agent`` header receive the whole policy: browsers ignore the directives they do not know,
+while leaving one out weakens the policy.
+
 Use the ``enabled`` key to enable it:
 
 .. code-block:: yaml

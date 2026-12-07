@@ -19,12 +19,6 @@ parameters:
 			path: src/ContentSecurityPolicy/DirectiveSet.php
 
 		-
-			message: '#^Method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:\:getFirefoxDirectives\(\) should return list\<string\> but returns array\<int\<0, max\>, string\>\.$#'
-			identifier: return.type
-			count: 1
-			path: src/ContentSecurityPolicy/PolicyManager.php
-
-		-
 			message: '#^Parameter \#1 \$data of class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\Violation\\Report constructor expects array\{document\-uri\?\: string, referrer\?\: string, blocked\-uri\?\: string, effective\-directive\?\: string, violated\-directive\?\: string, original\-policy\?\: string, disposition\?\: string, status\-code\?\: int, \.\.\.\}, non\-empty\-array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
