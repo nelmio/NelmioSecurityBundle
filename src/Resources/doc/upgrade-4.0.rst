@@ -13,6 +13,10 @@ Requirements
 
 * PHP 8.4 or newer is required.
 * Symfony 7.4 or 8.x is required: support for Symfony 5.4 and 6.4 has been dropped.
+* The Twig integration (the ``cspscript`` and ``cspstyle`` tags and the ``csp_nonce()`` function) requires
+  Twig 3.21 or newer, the version Symfony 7.4 requires.
+* The constructor of ``Nelmio\SecurityBundle\Twig\Node\CSPNode`` no longer takes the tag as third argument:
+  Twig sets the tag of the node itself since version 3.12. This only matters if you build this node yourself.
 
 Content Security Policy
 -----------------------

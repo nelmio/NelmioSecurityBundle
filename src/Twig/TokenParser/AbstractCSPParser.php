@@ -46,7 +46,7 @@ abstract class AbstractCSPParser extends AbstractTokenParser
             $sha = $this->computeSha($body->getAttribute('data'));
         }
 
-        return new CSPNode($body, $lineno, $this->tag, $this->directive, $sha);
+        return new CSPNode($body, $lineno, $this->directive, $sha);
     }
 
     public function decideCSPScriptEnd(Token $token): bool

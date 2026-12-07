@@ -39,7 +39,10 @@
         "symfony/phpunit-bridge": "^7.4 || ^8.0",
         "symfony/twig-bundle": "^7.4 || ^8.0",
         "symfony/web-profiler-bundle": "^7.4 || ^8.0",
-        "twig/twig": "^3.0"
+        "twig/twig": "^3.21"
+    },
+    "conflict": {
+        "twig/twig": "<3.21"
     },
     "suggest": {
         "symfony/console": "To review the security configuration with the nelmio:security:check command"
