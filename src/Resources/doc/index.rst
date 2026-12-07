@@ -634,6 +634,11 @@ You can also of course only deny a few critical URLs, while leaving the rest alo
 An optional ``content_types`` key lets you restrict the X-Frame-Options header
 only on some HTTP response given their content type.
 
+.. note::
+
+    The ``paths`` patterns are matched against the path of the request, without its query string: the query string
+    is chosen by whoever builds the link to your page, and must not decide which rule applies.
+
 External Redirects Detection
 ----------------------------
 

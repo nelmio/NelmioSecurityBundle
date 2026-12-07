@@ -91,12 +91,78 @@ class ClickjackingListenerTest extends ListenerTestCase
             ['', 'DENY'],
             ['/', 'DENY'],
             ['/test', 'DENY'],
-            ['/path?test&foo=bar&another', null],
-            ['/path?foo=bar', null],
+            // the query string is not matched: the '^.*\?[^\?]*foo=bar' rule does not apply
+            ['/path?test&foo=bar&another', 'DENY'],
+            ['/path?foo=bar', 'DENY'],
             ['/frames/foo', null],
             ['/this/allow', 'ALLOW-FROM http://biz.domain.com'],
             ['/sub/frames/foo', 'SAMEORIGIN'],
         ];
+    }
+
+    /**
+     * The query string is chosen by whoever builds the link: it must not select the rule.
+     *
+     * @dataProvider provideQueryStrings
+     *
+     * @param array<string, array<string, string>> $paths
+     */
+    public function testQueryStringDoesNotSelectTheRule(array $paths, string $uri, ?string $expected): void
+    {
+        $response = $this->callListener(new ClickjackingListener($paths), $uri, true);
+
+        $this->assertSame($expected, $response->headers->get('X-Frame-Options'));
+    }
+
+    public static function provideQueryStrings(): iterable
+    {
+        $allowEmbed = ['/embed/' => ['header' => 'ALLOW'], '^/.*' => ['header' => 'DENY']];
+        yield 'ALLOW rule reached through a parameter value' => [$allowEmbed, '/admin/delete?x=/embed/', 'DENY'];
+        yield 'ALLOW rule reached through a parameter name' => [$allowEmbed, '/admin/delete?/embed/', 'DENY'];
+        yield 'ALLOW rule reached through an encoded query' => [$allowEmbed, '/admin/delete?x=1&y=%2F&z=/embed/#', 'DENY'];
+
+        $sameOriginFrames = ['/frames/' => ['header' => 'SAMEORIGIN'], '^/.*' => ['header' => 'DENY']];
+        yield 'weaker rule reached through the query string' => [$sameOriginFrames, '/secret?next=/frames/', 'DENY'];
+
+        $queryRule = ['^.*\?[^\?]*foo=bar' => ['header' => 'ALLOW'], '^/.*' => ['header' => 'DENY']];
+        yield 'rule written against the query string' => [$queryRule, '/path?foo=bar', 'DENY'];
+
+        $exactWidget = ['^/widget$' => ['header' => 'ALLOW'], '^/.*' => ['header' => 'DENY']];
+        yield 'query string does not defeat an anchored rule' => [$exactWidget, '/widget?utm_source=mail', null];
+    }
+
+    /**
+     * @dataProvider providePathsWithoutAmbiguity
+     *
+     * @param array<string, array<string, string>> $paths
+     */
+    public function testPathStillSelectsTheRule(array $paths, string $uri, ?string $expected): void
+    {
+        $response = $this->callListener(new ClickjackingListener($paths), $uri, true);
+
+        $this->assertSame($expected, $response->headers->get('X-Frame-Options'));
+    }
+
+    public static function providePathsWithoutAmbiguity(): iterable
+    {
+        $allowEmbed = ['/embed/' => ['header' => 'ALLOW'], '^/.*' => ['header' => 'DENY']];
+        yield [$allowEmbed, '/embed/video', null];
+        yield [$allowEmbed, '/embed/video?autoplay=1', null];
+        yield [$allowEmbed, '/shop/embed/video', null];
+        yield [$allowEmbed, '/admin/delete', 'DENY'];
+        yield [$allowEmbed, '/admin/delete?confirm=1', 'DENY'];
+        yield [$allowEmbed, '/', 'DENY'];
+        yield [$allowEmbed, '/?', 'DENY'];
+        yield [$allowEmbed, '', 'DENY'];
+
+        $exactWidget = ['^/widget$' => ['header' => 'ALLOW'], '^/.*' => ['header' => 'DENY']];
+        yield [$exactWidget, '/widget', null];
+        yield [$exactWidget, '/widgets', 'DENY'];
+        yield [$exactWidget, '/WIDGET', null];
+
+        yield [['^/message/write' => ['header' => 'DENY']], '/message/write?to=1', 'DENY'];
+        yield [['^/message/write' => ['header' => 'DENY']], '/message/read?next=/message/write', null];
+        yield [['^/local/' => ['header' => 'SAMEORIGIN']], '/local/page?x=1', 'SAMEORIGIN'];
     }
 
     public function testClickjackingSkipsSubReqs(): void
