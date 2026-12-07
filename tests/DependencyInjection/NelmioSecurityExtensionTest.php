@@ -73,7 +73,7 @@ final class NelmioSecurityExtensionTest extends TestCase
                 return true;
             }
 
-            return $previousHandler ? $previousHandler($type, $message, '', 0) : false;
+            return null !== $previousHandler && false !== $previousHandler($type, $message, '', 0);
         });
 
         try {

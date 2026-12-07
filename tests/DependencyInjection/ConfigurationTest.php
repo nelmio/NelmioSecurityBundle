@@ -34,6 +34,8 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['report']);
+        $this->assertIsArray($config['csp']['enforce']);
         $this->assertIsArray($config['csp']['report']['script-src']);
         $this->assertIsArray($config['csp']['enforce']['script-src']);
         $this->assertSame(['self'], $config['csp']['report']['script-src']);
@@ -49,6 +51,7 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
         $this->assertIsArray($config['csp']['enforce']['report-uri']);
         $this->assertSame(['/csp/report'], $config['csp']['enforce']['report-uri']);
     }
@@ -63,6 +66,7 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
         $this->assertIsArray($config['csp']['enforce']['report-uri']);
         $this->assertSame(['/csp/report'], $config['csp']['enforce']['report-uri']);
     }
@@ -78,6 +82,7 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
         $this->assertIsArray($config['csp']['enforce']['report-uri']);
         $this->assertSame(['/csp/report1', '/csp/report2'], $config['csp']['enforce']['report-uri']);
     }
@@ -172,16 +177,22 @@ class ConfigurationTest extends TestCase
 
         $this->assertIsArray($config['cross_origin_isolation']);
         $this->assertIsArray($config['cross_origin_isolation']['paths']);
-        $this->assertArrayHasKey('^/admin', $config['cross_origin_isolation']['paths']);
-        $this->assertSame('credentialless', $config['cross_origin_isolation']['paths']['^/admin']['coep']);
-        $this->assertFalse($config['cross_origin_isolation']['paths']['^/admin']['report_only']);
-        $this->assertNull($config['cross_origin_isolation']['paths']['^/admin']['report_to']);
-        $this->assertSame('same-origin-allow-popups', $config['cross_origin_isolation']['paths']['^/admin']['coop']);
-        $this->assertSame('same-origin', $config['cross_origin_isolation']['paths']['^/admin']['corp']);
-        $this->assertArrayHasKey('^/.*', $config['cross_origin_isolation']['paths']);
-        $this->assertSame('unsafe-none', $config['cross_origin_isolation']['paths']['^/.*']['coep']);
-        $this->assertSame('unsafe-none', $config['cross_origin_isolation']['paths']['^/.*']['coop']);
-        $this->assertSame('same-site', $config['cross_origin_isolation']['paths']['^/.*']['corp']);
+        $this->assertSame([
+            '^/admin' => [
+                'coep' => 'credentialless',
+                'coop' => 'same-origin-allow-popups',
+                'corp' => 'same-origin',
+                'report_only' => false,
+                'report_to' => null,
+            ],
+            '^/.*' => [
+                'coep' => 'unsafe-none',
+                'coop' => 'unsafe-none',
+                'corp' => 'same-site',
+                'report_only' => false,
+                'report_to' => null,
+            ],
+        ], $config['cross_origin_isolation']['paths']);
     }
 
     public function testCrossOriginIsolationDisabled(): void
@@ -401,19 +412,20 @@ class ConfigurationTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return mixed[]
      */
     private function processYamlConfiguration(string $config): array
     {
-        $parser = new Parser();
+        $parsedYaml = (new Parser())->parse($config);
+        $this->assertIsArray($parsedYaml);
 
-        return $this->processYaml($parser->parse($config));
+        return $this->processYaml($parsedYaml);
     }
 
     /**
      * @param mixed[] $parsedYaml
      *
-     * @return array<string, mixed>
+     * @return mixed[]
      */
     private function processYaml(array $parsedYaml): array
     {

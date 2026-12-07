@@ -151,7 +151,7 @@ class ExternalRedirectListenerTest extends ListenerTestCase
     /**
      * @dataProvider provideRedirectAllowedListFailing
      *
-     * @param string[] $allowList
+     * @param list<string> $allowList
      */
     public function testRedirectDoesNotSkipNonAllowedDomains(array $allowList, string $domain): void
     {
@@ -175,7 +175,7 @@ class ExternalRedirectListenerTest extends ListenerTestCase
     /**
      * @dataProvider provideRedirectAllowedListPassing
      *
-     * @param string[] $allowList
+     * @param list<string> $allowList
      */
     public function testRedirectSkipsAllowedDomains(array $allowList, string $domain): void
     {
