@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\EventListener;
 
+use Nelmio\SecurityBundle\Signer\CookieSignerInterface;
 use Nelmio\SecurityBundle\Signer\SignerInterface;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -51,9 +52,10 @@ final class SignedCookieListener
         $names = true === $this->signedCookieNames ? $request->cookies->keys() : $this->signedCookieNames;
         foreach ($names as $name) {
             if ($request->cookies->has($name)) {
-                $cookie = $request->cookies->get($name, '');
-                if ($this->signer->verifySignedValue($cookie)) {
-                    $request->cookies->set($name, $this->signer->getVerifiedRawValue($cookie));
+                $name = (string) $name;
+                $value = $this->verify($name, (string) $request->cookies->get($name, ''));
+                if (null !== $value) {
+                    $request->cookies->set($name, $value);
                 } else {
                     $request->cookies->remove($name);
                 }
@@ -74,7 +76,7 @@ final class SignedCookieListener
                 $response->headers->removeCookie($cookie->getName(), $cookie->getPath(), $cookie->getDomain());
                 $signedCookie = new Cookie(
                     $cookie->getName(),
-                    $this->signer->getSignedValue((string) $cookie->getValue()),
+                    $this->sign($cookie->getName(), (string) $cookie->getValue()),
                     $cookie->getExpiresTime(),
                     $cookie->getPath(),
                     $cookie->getDomain(),
@@ -86,5 +88,27 @@ final class SignedCookieListener
                 $response->headers->setCookie($signedCookie);
             }
         }
+    }
+
+    private function sign(string $name, string $value): string
+    {
+        if ($this->signer instanceof CookieSignerInterface) {
+            return $this->signer->signCookie($name, $value);
+        }
+
+        return $this->signer->getSignedValue($value);
+    }
+
+    private function verify(string $name, string $signedValue): ?string
+    {
+        if ($this->signer instanceof CookieSignerInterface) {
+            return $this->signer->verifyCookie($name, $signedValue);
+        }
+
+        if (!$this->signer->verifySignedValue($signedValue)) {
+            return null;
+        }
+
+        return $this->signer->getVerifiedRawValue($signedValue);
     }
 }

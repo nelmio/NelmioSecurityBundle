@@ -310,6 +310,10 @@ final class Configuration implements ConfigurationInterface
                     ->info('Fallback algorithm to allow for frictionless hash algorithm upgrades. Use with caution and as a temporary measure as it allows for downgrade attacks.')
                 ->end()
                 ->scalarNode('separator')->defaultValue('.')->end()
+                ->booleanNode('accept_legacy_signatures')
+                    ->defaultFalse()
+                    ->info('Still accept the cookies signed before signatures were bound to the cookie name and computed with a derived key. Use as a temporary measure: such a signed value is accepted for any signed cookie.')
+                ->end()
             ->end();
 
         return $node;

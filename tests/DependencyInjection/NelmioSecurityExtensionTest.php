@@ -55,9 +55,26 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.hash_algo', 'hash');
         $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.legacy_hash_algo', 'legacy_hash');
         $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.separator', 'value_separator');
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.accept_legacy_signatures', false);
 
         $this->assertServiceIdClass($container, 'nelmio_security.signed_cookie_listener', SignedCookieListener::class);
         $this->assertServiceIdClass($container, 'nelmio_security.signer', Signer::class);
+    }
+
+    public function testLoadSignedCookieAcceptingLegacySignatures(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'signed_cookie' => [
+                    'hash_algo' => 'sha256',
+                    'accept_legacy_signatures' => true,
+                ],
+            ],
+        ], $container);
+
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.accept_legacy_signatures', true);
+        $this->assertSame('%nelmio_security.signer.accept_legacy_signatures%', $container->getDefinition('nelmio_security.signer')->getArgument(4));
     }
 
     public function testSignedCookieHashAlgorithmDefaultsToSha256(): void

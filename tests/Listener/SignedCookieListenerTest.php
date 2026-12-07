@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\SignedCookieListener;
 use Nelmio\SecurityBundle\Signer;
+use Nelmio\SecurityBundle\Signer\SignerInterface;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
@@ -33,7 +34,8 @@ class SignedCookieListenerTest extends ListenerTestCase
 
     protected function setUp(): void
     {
-        $this->signer = new Signer('secret', 'sha1', 'md5');
+        // the cookies read in these tests were signed in the format used before key derivation
+        $this->signer = new Signer('secret', 'sha1', 'md5', '.', true);
         $this->kernel = $this->createStub(HttpKernelInterface::class);
     }
 
@@ -103,9 +105,9 @@ class SignedCookieListenerTest extends ListenerTestCase
         return [
             [[], [], []],
             [[], ['foo' => 'bar'], ['foo' => 'bar']],
-            [['foo'], ['foo' => 'bar'], ['foo' => 'bar.ca3756f81d3728a023bdc8a622c0906f373b795e']],
-            [['*'], ['foo' => 'bar'], ['foo' => 'bar.ca3756f81d3728a023bdc8a622c0906f373b795e']],
-            [['*'], ['foo' => null], ['foo' => '.25af6174a0fcecc4d346680a72b7ce644b9a88e8']],
+            [['foo'], ['foo' => 'bar'], ['foo' => 'bar.5eda3d2fba3636e58fca33c974bd784a39547612']],
+            [['*'], ['foo' => 'bar'], ['foo' => 'bar.5eda3d2fba3636e58fca33c974bd784a39547612']],
+            [['*'], ['foo' => null], ['foo' => '.f864de0d8cd3b21411ea16a248f94e19fc8cf163']],
         ];
     }
 
@@ -133,5 +135,123 @@ class SignedCookieListenerTest extends ListenerTestCase
 
         $cookies = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY);
         $this->assertSame('bar', $cookies['']['/']['foo']->getValue());
+    }
+
+    public function testWrittenSignatureIsDerivedFromTheCookieName(): void
+    {
+        $signedValue = $this->writeCookie(new Signer('secret', 'sha1'), 'foo', 'bar');
+
+        $this->assertNotSame('bar.'.hash_hmac('sha1', 'bar', 'secret'), $signedValue);
+
+        // pins the format: changing it invalidates every cookie signed so far
+        $key = hash_hmac('sha256', 'nelmio_security.signed_cookie:foo', 'secret', true);
+        $this->assertSame('bar.'.hash_hmac('sha1', 'bar', $key), $signedValue);
+    }
+
+    public function testSignedValueCannotBeMovedToAnotherCookie(): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $signedValue = $this->writeCookie($signer, 'theme', 'admin');
+
+        $this->assertSame(['theme' => 'admin'], $this->readCookies($signer, ['theme' => $signedValue]));
+        $this->assertSame([], $this->readCookies($signer, ['role' => $signedValue]));
+    }
+
+    public function testCookieSignedWithThePlainSecretIsRemovedByDefault(): void
+    {
+        $signer = new Signer('secret', 'sha1');
+
+        $this->assertSame([], $this->readCookies($signer, ['foo' => 'bar.'.hash_hmac('sha1', 'bar', 'secret')]));
+    }
+
+    public function testCookieSignedWithThePlainSecretIsKeptWhenEnabled(): void
+    {
+        $signer = new Signer('secret', 'sha1', null, '.', true);
+
+        $this->assertSame(['foo' => 'bar'], $this->readCookies($signer, ['foo' => 'bar.'.hash_hmac('sha1', 'bar', 'secret')]));
+        $this->assertSame([], $this->readCookies($signer, ['foo' => 'baz.'.hash_hmac('sha1', 'bar', 'secret')]));
+    }
+
+    /**
+     * @dataProvider provideRoundTripValues
+     */
+    public function testWrittenCookieIsReadBack(?string $value, string $expected): void
+    {
+        $signer = new Signer('secret', 'sha256');
+
+        $signedValue = $this->writeCookie($signer, 'foo', $value);
+
+        $this->assertSame(['foo' => $expected, 'unsigned' => 'kept'], $this->readCookies($signer, ['foo' => $signedValue, 'unsigned' => 'kept'], ['foo']));
+        $this->assertSame(['foo' => $expected], $this->readCookies($signer, ['foo' => $signedValue]));
+    }
+
+    public static function provideRoundTripValues(): array
+    {
+        return [
+            ['bar', 'bar'],
+            ['with.separator', 'with.separator'],
+            ['', ''],
+            [null, ''],
+        ];
+    }
+
+    public function testCustomSignerIsStillSupported(): void
+    {
+        $signer = new class implements SignerInterface {
+            public function getSignedValue(string $value, ?string $signature = null): string
+            {
+                return $value.'|'.($signature ?? strrev($value));
+            }
+
+            public function verifySignedValue(string $signedValue): bool
+            {
+                $parts = explode('|', $signedValue);
+
+                return 2 === \count($parts) && $parts[1] === strrev($parts[0]);
+            }
+
+            public function getVerifiedRawValue(string $signedValue): string
+            {
+                return explode('|', $signedValue)[0];
+            }
+        };
+
+        $listener = new SignedCookieListener($signer, ['*']);
+
+        $response = new Response();
+        $response->headers->setCookie(Cookie::create('foo', 'bar'));
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+        $this->assertSame('bar|rab', $response->headers->getCookies()[0]->getValue());
+
+        $request = Request::create('/', 'GET', [], ['foo' => 'bar|rab', 'forged' => 'bar|bar']);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+        $this->assertSame(['foo' => 'bar'], $request->cookies->all());
+    }
+
+    private function writeCookie(Signer $signer, string $name, ?string $value): string
+    {
+        $listener = new SignedCookieListener($signer, ['*']);
+        $response = new Response();
+        $response->headers->setCookie(Cookie::create($name, $value));
+
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+
+        return (string) $response->headers->getCookies()[0]->getValue();
+    }
+
+    /**
+     * @param array<string, string> $cookies
+     * @param list<string>          $signedCookieNames
+     *
+     * @return array<string, mixed>
+     */
+    private function readCookies(Signer $signer, array $cookies, array $signedCookieNames = ['*']): array
+    {
+        $listener = new SignedCookieListener($signer, $signedCookieNames);
+        $request = Request::create('/', 'GET', [], $cookies);
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        return $request->cookies->all();
     }
 }

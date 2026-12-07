@@ -78,3 +78,30 @@ to `sha256` and `hash_algo` to `sha3-256`.
 
     The `legacy_hash_algo` option can expose your application to downgrade attacks and should only be used temporarily
     for backward compatibility.
+
+Signature Format
+----------------
+
+The signature of a cookie is computed with a key derived from the secret and from the name of the cookie. A signed
+value is therefore only valid for the cookie it was issued for, and it cannot be reused as a signature by another
+component relying on the same secret (``kernel.secret`` by default). The secret must not be empty.
+
+Cookies signed by older versions of this bundle used the secret directly and were not bound to their name: they are
+no longer accepted, which means they are dropped once after upgrading. To keep accepting them during a transition
+period, enable ``accept_legacy_signatures``. New cookies are always signed with the current format.
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        signed_cookie:
+            accept_legacy_signatures: true
+
+.. caution::
+
+    While ``accept_legacy_signatures`` is enabled, a value signed in the old format is accepted for any signed cookie.
+    Disable it once the old cookies have expired.
+
+If you replace the ``nelmio_security.signer`` service with your own, implement
+``Nelmio\SecurityBundle\Signer\CookieSignerInterface`` in addition to ``SignerInterface`` to have the cookie name
+taken into account; otherwise the listener falls back to ``SignerInterface``, which does not know the cookie name.
