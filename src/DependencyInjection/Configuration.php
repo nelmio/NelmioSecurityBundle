@@ -49,6 +49,11 @@ final class Configuration implements ConfigurationInterface
                 })
                 ->thenInvalid('"forced_ssl" and "flexible_ssl" can not be used together')
             ->end()
+            ->validate()
+                ->always(static function (array $v): array {
+                    return self::resolveReportingEndpoints($v);
+                })
+            ->end()
             ->children()
                 ->append($this->getSignedCookiesNode())
 
@@ -71,6 +76,8 @@ final class Configuration implements ConfigurationInterface
                 ->append($this->addPermissionsPolicyNode())
 
                 ->append($this->addCrossOriginIsolationNodes())
+
+                ->append($this->addReportingEndpointsNode())
             ->end()
         ->end();
 
@@ -422,6 +429,98 @@ final class Configuration implements ConfigurationInterface
             ->end();
 
         return $node;
+    }
+
+    private function addReportingEndpointsNode(): ArrayNodeDefinition
+    {
+        $node = new ArrayNodeDefinition('reporting_endpoints');
+
+        $node
+            ->info('Reporting API endpoints sent in the Reporting-Endpoints header, as "name: URL". The CSP "report-to" directive and the cross-origin isolation "report_to" option refer to them by name.')
+            ->example(['csp-endpoint' => '/csp/report'])
+            ->normalizeKeys(false)
+            ->useAttributeAsKey('name')
+            ->scalarPrototype()->end()
+            ->validate()
+                ->always(static function (array $endpoints): array {
+                    foreach ($endpoints as $name => $url) {
+                        // The name is the key of a structured field dictionary
+                        if (1 !== preg_match('/^[a-z*][a-z0-9_\-.*]*$/D', (string) $name)) {
+                            throw new \InvalidArgumentException(\sprintf('Invalid reporting endpoint name "%s": it must start with a lowercase letter or "*" and hold only lowercase letters, digits, "_", "-", "." or "*".', $name));
+                        }
+
+                        if (!\is_string($url) || 1 !== preg_match('/^[\x21-\x7E]+$/D', $url)) {
+                            throw new \InvalidArgumentException(\sprintf('Invalid URL for the reporting endpoint "%s": it must be a non-empty string of printable ASCII characters, without space.', $name));
+                        }
+                    }
+
+                    return $endpoints;
+                })
+            ->end();
+
+        return $node;
+    }
+
+    /**
+     * Checks that the endpoints the policies report to are declared, and gives the CSP
+     * a report-uri fallback for the browsers that do not support the report-to directive.
+     *
+     * Nothing is checked when no endpoint is configured: the application may send
+     * the Reporting-Endpoints header on its own.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @phpstan-param array{
+     *     reporting_endpoints?: array<string, string>,
+     *     csp?: array{enforce?: array<string, mixed>, report?: array<string, mixed>},
+     *     cross_origin_isolation?: array{paths?: array<string, array<string, mixed>>},
+     *     ...
+     * } $config
+     *
+     * @return array<string, mixed>
+     */
+    private static function resolveReportingEndpoints(array $config): array
+    {
+        $endpoints = $config['reporting_endpoints'] ?? [];
+
+        if ([] === $endpoints) {
+            return $config;
+        }
+
+        foreach (['enforce', 'report'] as $kind) {
+            $name = $config['csp'][$kind]['report-to'] ?? null;
+
+            if (null === $name) {
+                continue;
+            }
+
+            $url = self::getReportingEndpointUrl($endpoints, $name, \sprintf('csp.%s.report-to', $kind));
+
+            if ([] === ($config['csp'][$kind]['report-uri'] ?? [])) {
+                $config['csp'][$kind]['report-uri'] = [$url];
+            }
+        }
+
+        foreach ($config['cross_origin_isolation']['paths'] ?? [] as $pattern => $options) {
+            if (isset($options['report_to'])) {
+                self::getReportingEndpointUrl($endpoints, $options['report_to'], \sprintf('cross_origin_isolation.paths.%s.report_to', $pattern));
+            }
+        }
+
+        return $config;
+    }
+
+    /**
+     * @param array<string, string> $endpoints
+     * @param mixed                 $name
+     */
+    private static function getReportingEndpointUrl(array $endpoints, $name, string $path): string
+    {
+        if (!\is_string($name) || !isset($endpoints[$name])) {
+            throw new \InvalidArgumentException(\sprintf('The reporting endpoint "%s" set at "nelmio_security.%s" is not declared in "nelmio_security.reporting_endpoints". Declared endpoints: "%s".', \is_scalar($name) ? $name : \gettype($name), $path, implode('", "', array_keys($endpoints))));
+        }
+
+        return $endpoints[$name];
     }
 
     private function addCrossOriginIsolationNodes(): ArrayNodeDefinition
