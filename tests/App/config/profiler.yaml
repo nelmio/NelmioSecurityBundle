@@ -1,0 +1,12 @@
+framework:
+  profiler:
+    enabled: true
+    collect: false
+
+web_profiler:
+  toolbar: true
+
+nelmio_security:
+  signed_cookie:
+    names: ['signed_name']
+    hash_algo: sha256

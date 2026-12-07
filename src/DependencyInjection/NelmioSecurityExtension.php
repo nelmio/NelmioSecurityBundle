@@ -194,15 +194,61 @@ final class NelmioSecurityExtension extends Extension
                 ->replaceArgument(0, $config['reporting_endpoints']);
         }
 
+        $loader->load('data_collector.php');
+        $container->getDefinition('nelmio_security.data_collector')
+            ->replaceArgument(0, $container->getParameterBag()->escapeValue($this->getProfilerSettings($container, $config)));
+
+        // The secret is not needed, and would otherwise be dumped with the services reviewing the configuration
+        unset($config['signed_cookie']['secret']);
+        $reviewedConfig = $container->getParameterBag()->escapeValue($config);
+
+        $container->getDefinition('nelmio_security.data_collector')
+            ->replaceArgument(1, $reviewedConfig);
+
         if (class_exists(Command::class)) {
             $loader->load('security_check.php');
 
-            // The secret is not needed, and would otherwise be dumped with the command
-            unset($config['signed_cookie']['secret']);
-
             $container->getDefinition('nelmio_security.security_check_command')
-                ->replaceArgument(0, $container->getParameterBag()->escapeValue($config));
+                ->replaceArgument(0, $reviewedConfig);
         }
+    }
+
+    /**
+     * What the web profiler needs to know of the configuration: which option
+     * turns on each header, and what restricts the Content Security Policy.
+     *
+     * @phpstan-param NelmioSecurityConfig $config
+     *
+     * @return array{
+     *     features: array<string, bool>,
+     *     csp: array{hosts: list<string>, content_types: list<string>, request_matcher: string|null},
+     *     signed_cookies: list<string>,
+     * }
+     */
+    private function getProfilerSettings(ContainerBuilder $container, array $config): array
+    {
+        $cspEnabled = $this->isConfigEnabled($container, $config['csp']);
+
+        return [
+            'features' => [
+                'csp' => $cspEnabled,
+                'forced_ssl.hsts_max_age' => $this->isConfigEnabled($container, $config['forced_ssl']) && $config['forced_ssl']['hsts_max_age'] > 0,
+                'clickjacking' => isset($config['clickjacking']) && [] !== $config['clickjacking'],
+                'content_type.nosniff' => isset($config['content_type']) && $config['content_type']['nosniff'],
+                'referrer_policy' => $this->isConfigEnabled($container, $config['referrer_policy']),
+                'permissions_policy' => $this->isConfigEnabled($container, $config['permissions_policy']),
+                'cross_origin_isolation' => $this->isConfigEnabled($container, $config['cross_origin_isolation']),
+                'reporting_endpoints' => [] !== $config['reporting_endpoints'],
+                'xss_protection' => isset($config['xss_protection']) && [] !== $config['xss_protection'],
+                'signed_cookie' => isset($config['signed_cookie']['names']) && [] !== $config['signed_cookie']['names'],
+            ],
+            'csp' => [
+                'hosts' => $cspEnabled ? $config['csp']['hosts'] : [],
+                'content_types' => $cspEnabled ? $config['csp']['content_types'] : [],
+                'request_matcher' => $cspEnabled ? $config['csp']['request_matcher'] : null,
+            ],
+            'signed_cookies' => $config['signed_cookie']['names'] ?? [],
+        ];
     }
 
     /**
