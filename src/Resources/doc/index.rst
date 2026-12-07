@@ -6,6 +6,8 @@ The NelmioSecurityBundle provides additional security features for your Symfony 
 Installation
 ------------
 
+The bundle requires PHP 7.4 or newer and Symfony 5.4, 6.3, 6.4, 7.x or 8.x.
+
 Require the ``nelmio/security-bundle`` package in your composer.json and update
 your dependencies:
 
@@ -75,6 +77,10 @@ starts with the attacks the feature protects against.
   ``Cross-Origin-Opener-Policy`` and ``Cross-Origin-Resource-Policy`` headers. Protects against other sites
   reaching your windows and reading your resources, through tabnabbing, cross-site leaks and Spectre-type
   attacks.
+
+* :doc:`Testing the Security Headers </testing>`: PHPUnit assertions that check the security headers of
+  your responses in your functional tests. Protects against a change that silently drops or weakens a
+  header.
 
 Maximum Security Configuration
 ------------------------------
