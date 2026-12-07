@@ -84,6 +84,21 @@ use Nelmio\SecurityBundle\Test\Constraint\ResponseHasCrossOriginResourcePolicy;
 static::assertThat($client->getResponse(), new ResponseHasCrossOriginResourcePolicy('same-origin'));
 ```
 
+## Checking the configuration
+
+When `symfony/console` is installed, the `nelmio:security:check` command reviews the
+configuration of the bundle and of the session cookie against the baseline of security
+headers: HSTS, `nosniff`, framing, `Referrer-Policy`, `Permissions-Policy`, Content Security
+Policy, `Cross-Origin-Resource-Policy` and the attributes of the session cookie.
+
+```bash
+php bin/console nelmio:security:check
+```
+
+It reads the configuration only. Skip with `--ignore` the checks of the headers that the web
+server, a proxy or a CDN sets. The command fails on warnings by default, so it can run in a CI
+pipeline. [The documentation][docs] lists the checks and the options.
+
 ## Upgrading
 
 Changes are described in the [GitHub releases][releases], one entry per tag.
