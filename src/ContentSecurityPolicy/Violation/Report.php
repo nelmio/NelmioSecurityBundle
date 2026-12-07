@@ -23,6 +23,18 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class Report
 {
+    private const STRING_FIELDS = [
+        'document-uri',
+        'referrer',
+        'blocked-uri',
+        'effective-directive',
+        'violated-directive',
+        'original-policy',
+        'disposition',
+        'script-sample',
+        'source-file',
+    ];
+
     /**
      * @var array<string, int|string>
      *
@@ -169,6 +181,12 @@ final class Report
 
         if (!\is_array($report) || [] === $report) {
             return new self();
+        }
+
+        foreach (self::STRING_FIELDS as $field) {
+            if (isset($report[$field]) && !\is_string($report[$field])) {
+                throw new InvalidPayloadException(\sprintf('Content-Security-Policy Endpoint called with an invalid "%s" value', $field), 400);
+            }
         }
 
         $effective = $report['effective-directive'] ?? null;
