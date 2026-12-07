@@ -60,20 +60,17 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertServiceIdClass($container, 'nelmio_security.signer', Signer::class);
     }
 
-    /**
-     * @group legacy
-     */
-    public function testDeprecatedSignedCookieDefaultAlgorithm(): void
+    public function testSignedCookieHashAlgorithmDefaultsToSha256(): void
     {
         $deprecations = [];
-        $previousHandler = set_error_handler(static function (int $type, string $message) use (&$deprecations, &$previousHandler): bool {
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
             if (\E_USER_DEPRECATED === $type) {
                 $deprecations[] = $message;
 
                 return true;
             }
 
-            return null !== $previousHandler && false !== $previousHandler($type, $message, '', 0);
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
         });
 
         try {
@@ -83,17 +80,12 @@ final class NelmioSecurityExtensionTest extends TestCase
                     'signed_cookie' => [],
                 ],
             ], $container);
-
-            $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.hash_algo', 'sha256');
-
-            $this->assertCount(1, $deprecations, 'Expected exactly one deprecation');
-            $this->assertStringContainsString(
-                'The default value for `signed_cookie.hash_algo` is deprecated',
-                $deprecations[0]
-            );
         } finally {
             restore_error_handler();
         }
+
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.hash_algo', 'sha256');
+        $this->assertSame([], $deprecations);
     }
 
     public function testTheCspListenerIsResetBetweenRequests(): void
