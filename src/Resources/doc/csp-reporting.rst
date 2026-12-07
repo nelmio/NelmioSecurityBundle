@@ -41,11 +41,6 @@ Declare a route for it, with the path used in ``report-uri``:
 name of an endpoint declared in the ``Reporting-Endpoints`` header (see `Reporting API`_).
 Declare the endpoints under ``reporting_endpoints`` and the bundle sends that header:
 
-.. versionadded:: 3.10
-
-    The ``reporting_endpoints`` option, and the support of the reports of the Reporting API, were
-    introduced in 3.10.
-
 .. code-block:: yaml
 
     # config/packages/nelmio_security.yaml

@@ -136,12 +136,8 @@ which is autowirable::
     }
 
 ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are autowirable as well, should you need to
-generate a nonce or a hash outside of the current response.
-
-.. versionadded:: 3.10
-
-    ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are
-    autowirable since 3.10. Like the other CSP services, they only exist when ``csp`` is enabled.
+generate a nonce or a hash outside of the current response. Like the other CSP services, these three only
+exist when ``csp`` is enabled.
 
 With Webpack Encore, add the nonce to the tags rendered by ``encore_entry_script_tags()`` and
 ``encore_entry_link_tags()`` from a listener on its ``RenderAssetTagEvent``:
@@ -175,10 +171,6 @@ All the script tags of a response get the same nonce, and all its link tags get 
 
 Reusing the nonces across Turbo visits
 --------------------------------------
-
-.. versionadded:: 3.10
-
-    The ``request_headers`` option was introduced in 3.10.
 
 Turbo Drive and Turbo Frames fetch the next page and insert it into the current document. The policy of
 a document does not change once it is loaded, so the scripts and styles of the inserted page must carry
@@ -251,10 +243,6 @@ the nonces of one page to another.
 
 Responses Carrying a Dump
 -------------------------
-
-.. versionadded:: 3.10
-
-    Responses carrying a dump are sent without a policy since 3.10.
 
 The output of ``dump()`` is made of inline scripts and styles, which any policy worth setting
 blocks, leaving an unstyled dump with no working toggles. When the ``DebugBundle`` is installed and

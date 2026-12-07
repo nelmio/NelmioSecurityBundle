@@ -18,7 +18,6 @@
     ],
     "require": {
         "php": "^8.4",
-        "symfony/deprecation-contracts": "^3.0",
         "symfony/framework-bundle": "^7.4 || ^8.0",
         "symfony/http-kernel": "^7.4 || ^8.0",
         "symfony/security-http": "^7.4 || ^8.0"

@@ -257,12 +257,6 @@ replaces the ``hosts`` and ``content_types`` options.
 CSP Level 3 directives
 ----------------------
 
-.. versionadded:: 3.10
-
-    The ``script-src-elem``, ``script-src-attr``, ``style-src-elem``, ``style-src-attr``, ``sandbox``,
-    ``require-trusted-types-for``, ``trusted-types``, ``fenced-frame-src`` and ``webrtc`` directives were
-    introduced in 3.10.
-
 `Content Security Policy 3.0`_ splits ``script-src`` and ``style-src`` into more
 granular directives: ``script-src-elem`` / ``style-src-elem`` govern ``<script>``
 and ``<style>`` elements (and external resources), while ``script-src-attr`` /
