@@ -5,6 +5,8 @@
          backupGlobals="false"
          colors="true"
          failOnRisky="true"
+         failOnPhpunitDeprecation="true"
+         failOnPhpunitNotice="true"
          bootstrap="tests/autoload.php"
 >
     <testsuites>

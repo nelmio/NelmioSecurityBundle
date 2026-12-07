@@ -67,7 +67,7 @@ class ClickjackingListenerTest extends ListenerTestCase
         $this->assertNull($response->headers->get('X-Frame-Options'));
     }
 
-    #[DataProvider('provideClickjackingMatches')]
+    #[DataProvider('provideClickjackingPaths')]
     public function testClickjackingWithAlreadyDefinedHeader(string $path): void
     {
         $request = Request::create($path);
@@ -80,6 +80,9 @@ class ClickjackingListenerTest extends ListenerTestCase
         $this->assertSame('ALLOW', $response->headers->get('X-Frame-Options'));
     }
 
+    /**
+     * @return list<array{string, string|null}>
+     */
     public static function provideClickjackingMatches(): array
     {
         return [
@@ -93,6 +96,16 @@ class ClickjackingListenerTest extends ListenerTestCase
             ['/this/allow', 'ALLOW-FROM http://biz.domain.com'],
             ['/sub/frames/foo', 'SAMEORIGIN'],
         ];
+    }
+
+    /**
+     * @return iterable<array{string}>
+     */
+    public static function provideClickjackingPaths(): iterable
+    {
+        foreach (self::provideClickjackingMatches() as [$path]) {
+            yield [$path];
+        }
     }
 
     /**

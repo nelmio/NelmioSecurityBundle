@@ -26,7 +26,7 @@ class ReportTest extends TestCase
     public function testFromRequestWithoutData(): void
     {
         $this->expectException(NoDataException::class);
-        $this->expectExceptionMessage('Content-Security-Policy Endpoint called without data');
+        $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called without data');
 
         Report::fromRequest(new Request());
     }
@@ -34,7 +34,7 @@ class ReportTest extends TestCase
     public function testFromRequestWithoutReportKey(): void
     {
         $this->expectException(MissingCspReportException::class);
-        $this->expectExceptionMessage('Content-Security-Policy Endpoint called without "csp-report" data');
+        $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called without "csp-report" data');
 
         Report::fromRequest(new Request([], [], [], [], [], [], '{}'));
     }
@@ -42,7 +42,7 @@ class ReportTest extends TestCase
     public function testFromRequestWithInvalidJSON(): void
     {
         $this->expectException(InvalidPayloadException::class);
-        $this->expectExceptionMessage('Content-Security-Policy Endpoint called with invalid JSON data');
+        $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called with invalid JSON data');
 
         Report::fromRequest(new Request([], [], [], [], [], [], 'yolo'));
     }
@@ -70,7 +70,7 @@ class ReportTest extends TestCase
     public function testFromRequestRefusesAFieldOfTheWrongType(string $field, $value): void
     {
         $this->expectException(InvalidPayloadException::class);
-        $this->expectExceptionMessage(\sprintf('Content-Security-Policy Endpoint called with an invalid "%s" value', $field));
+        $this->expectExceptionMessageIsOrContains(\sprintf('Content-Security-Policy Endpoint called with an invalid "%s" value', $field));
         $this->expectExceptionCode(400);
 
         Report::fromRequest(new Request([], [], [], [], [], [], json_encode([
@@ -247,7 +247,7 @@ class ReportTest extends TestCase
     public function testFromRequestWithReportingApiBatchWithoutCspViolation(): void
     {
         $this->expectException(MissingCspReportException::class);
-        $this->expectExceptionMessage('Content-Security-Policy Endpoint called without any "csp-violation" report');
+        $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called without any "csp-violation" report');
 
         Report::fromRequest(self::createReportingApiRequest([
             ['type' => 'deprecation', 'body' => ['id' => 'foo']],
@@ -273,7 +273,7 @@ class ReportTest extends TestCase
     public function testFromRequestWithListWhichIsNotAReportingApiPayload(): void
     {
         $this->expectException(MissingCspReportException::class);
-        $this->expectExceptionMessage('Content-Security-Policy Endpoint called without "csp-report" data');
+        $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called without "csp-report" data');
 
         Report::fromRequest(new Request([], [], [], [], [], [], '["no_csp"]'));
     }

@@ -21,7 +21,6 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -48,7 +47,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     private $nonceGenerator;
 
     /**
-     * @var MockObject&ShaComputerInterface
+     * @var Stub&ShaComputerInterface
      */
     private $shaComputer;
 
@@ -57,7 +56,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $this->kernel = $this->createStub(HttpKernelInterface::class);
         $this->nonceGenerator = $this->createStub(NonceGeneratorInterface::class);
 
-        $this->shaComputer = $this->createMock(ShaComputerInterface::class);
+        $this->shaComputer = $this->createStub(ShaComputerInterface::class);
         $this->shaComputer
             ->method('computeForScript')
             ->willReturn('sha-script');
@@ -71,7 +70,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid usage provided');
+        $this->expectExceptionMessageIsOrContains('Invalid usage provided');
 
         $listener->getNonce('prout');
     }
@@ -399,7 +398,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid usage provided');
+        $this->expectExceptionMessageIsOrContains('Invalid usage provided');
 
         $listener->getNonce('scripts');
     }
@@ -942,7 +941,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     public function testScriptsAndStylesCannotShareARequestHeader(string $scriptHeader, string $styleHeader): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Scripts and styles need two distinct nonce request headers.');
+        $this->expectExceptionMessageIsOrContains('Scripts and styles need two distinct nonce request headers.');
 
         $this->buildListenerWithNonceRequestHeaders($scriptHeader, $styleHeader);
     }
@@ -1017,7 +1016,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $directiveSet = new DirectiveSet(new PolicyManager());
         $directiveSet->setDirectives(['default-src' => "default.example.org 'self'"]);
 
-        $dumpDataCollector = $this->createMock(DumpDataCollector::class);
+        $dumpDataCollector = $this->createStub(DumpDataCollector::class);
         $dumpDataCollector
             ->method('getDumpsCount')
             ->willReturn($dumpsCount);
@@ -1037,10 +1036,10 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
     private function createDirectiveSetBuilderMock(DirectiveSet $directiveSet): DirectiveSetBuilderInterface
     {
-        $mock = $this->createMock(DirectiveSetBuilderInterface::class);
-        $mock->method('buildDirectiveSet')->willReturn($directiveSet);
+        $stub = $this->createStub(DirectiveSetBuilderInterface::class);
+        $stub->method('buildDirectiveSet')->willReturn($directiveSet);
 
-        return $mock;
+        return $stub;
     }
 
     /**

@@ -29,7 +29,7 @@ class ForcedSslListenerTest extends ListenerTestCase
         $this->assertSame($result, $response->headers->get('Strict-Transport-Security'));
     }
 
-    #[DataProvider('provideHstsHeaders')]
+    #[DataProvider('provideHstsOptions')]
     public function testHstsHeadersNotSetForNonSecureRequest(int $hstsMaxAge, bool $hstsSubdomains, bool $hstsPreload): void
     {
         $listener = new ForcedSslListener($hstsMaxAge, $hstsSubdomains, $hstsPreload);
@@ -38,6 +38,9 @@ class ForcedSslListenerTest extends ListenerTestCase
         $this->assertNull($response->headers->get('Strict-Transport-Security'));
     }
 
+    /**
+     * @return list<array{int, bool, bool, string}>
+     */
     public static function provideHstsHeaders(): array
     {
         return [
@@ -48,6 +51,16 @@ class ForcedSslListenerTest extends ListenerTestCase
             [3600, true, true, 'max-age=3600; includeSubDomains; preload'],
             [3600, false, true, 'max-age=3600; preload'],
         ];
+    }
+
+    /**
+     * @return iterable<array{int, bool, bool}>
+     */
+    public static function provideHstsOptions(): iterable
+    {
+        foreach (self::provideHstsHeaders() as [$hstsMaxAge, $hstsSubdomains, $hstsPreload]) {
+            yield [$hstsMaxAge, $hstsSubdomains, $hstsPreload];
+        }
     }
 
     public function testForcedSslSkipsSubReqs(): void

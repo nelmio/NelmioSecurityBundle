@@ -56,7 +56,7 @@ class IntegrationTest extends TestCase
 
         $twig = new Environment(new FilesystemLoader(__DIR__.'/templates'));
         $twig->addExtension(new NelmioCSPTwigExtension($shaComputer));
-        $loader = $this->createMock(RuntimeLoaderInterface::class);
+        $loader = $this->createStub(RuntimeLoaderInterface::class);
         $loader->method('load')->willReturnMap([
             [CSPRuntime::class, $cspRuntime],
         ]);
@@ -105,7 +105,7 @@ class IntegrationTest extends TestCase
 
         $twig = new Environment(new FilesystemLoader(__DIR__.'/templates'));
         $twig->addExtension(new NelmioCSPTwigExtension($shaComputer));
-        $loader = $this->createMock(RuntimeLoaderInterface::class);
+        $loader = $this->createStub(RuntimeLoaderInterface::class);
         $loader->method('load')->willReturnMap([
             [CSPRuntime::class, $cspRuntime],
         ]);
@@ -148,7 +148,7 @@ class IntegrationTest extends TestCase
 
         $twig = new Environment(new FilesystemLoader(__DIR__.'/templates'));
         $twig->addExtension(new NelmioCSPTwigExtension($shaComputer));
-        $loader = $this->createMock(RuntimeLoaderInterface::class);
+        $loader = $this->createStub(RuntimeLoaderInterface::class);
         $loader->method('load')->willReturnMap([
             [CSPRuntime::class, $cspRuntime],
         ]);
@@ -168,9 +168,9 @@ class IntegrationTest extends TestCase
 
     private function createDirectiveSetBuilderMock(DirectiveSet $directiveSet): DirectiveSetBuilderInterface
     {
-        $mock = $this->createMock(DirectiveSetBuilderInterface::class);
-        $mock->method('buildDirectiveSet')->willReturn($directiveSet);
+        $stub = $this->createStub(DirectiveSetBuilderInterface::class);
+        $stub->method('buildDirectiveSet')->willReturn($directiveSet);
 
-        return $mock;
+        return $stub;
     }
 }

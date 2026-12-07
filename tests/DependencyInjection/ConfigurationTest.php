@@ -222,7 +222,7 @@ class ConfigurationTest extends TestCase
     public function testCspRejectsInvalidDirectiveValues(string $expectedMessage, string $kind, string $directive, array $values): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIsOrContains($expectedMessage);
 
         $this->processYaml(['csp' => [$kind => [$directive => $values]]]);
     }
@@ -257,7 +257,7 @@ class ConfigurationTest extends TestCase
     public function testBrowserAdaptiveIsRejected(string $expectedMessage, string $config): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIsOrContains($expectedMessage);
 
         $this->processYamlConfiguration($config);
     }
@@ -302,7 +302,7 @@ class ConfigurationTest extends TestCase
     public function testObsoleteDirectivesAreRejected(string $expectedMessage, string $config): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIsOrContains($expectedMessage);
 
         $this->processYamlConfiguration($config);
     }
@@ -366,7 +366,7 @@ class ConfigurationTest extends TestCase
     public function testCspNonceRequestHeadersMustDiffer(string $scriptHeader, string $styleHeader): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Scripts and styles have distinct nonces: give them two distinct request headers.');
+        $this->expectExceptionMessageIsOrContains('Scripts and styles have distinct nonces: give them two distinct request headers.');
 
         $this->processYaml([
             'csp' => [
@@ -390,7 +390,7 @@ class ConfigurationTest extends TestCase
     public function testCspNonceRequestHeaderMustBeAHeaderName(string $usage, string $headerName): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('is not a valid HTTP header name.');
+        $this->expectExceptionMessageIsOrContains('is not a valid HTTP header name.');
 
         $this->processYaml([
             'csp' => [
@@ -511,7 +511,7 @@ class ConfigurationTest extends TestCase
     public function testCrossOriginIsolationWithEmptyPaths(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('The path "nelmio_security.cross_origin_isolation.paths" should have at least 1 element(s) defined.');
+        $this->expectExceptionMessageIsOrContains('The path "nelmio_security.cross_origin_isolation.paths" should have at least 1 element(s) defined.');
 
         $this->processYamlConfiguration(
             "cross_origin_isolation:\n".
@@ -542,7 +542,7 @@ class ConfigurationTest extends TestCase
     public function testInvalidReportingEndpoints(string $expectedMessage, string $config): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIsOrContains($expectedMessage);
 
         $this->processYamlConfiguration($config);
     }
@@ -642,7 +642,7 @@ class ConfigurationTest extends TestCase
     public function testXssProtectionIsNoLongerAnOption(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Unrecognized option "xss_protection" under "nelmio_security"');
+        $this->expectExceptionMessageIsOrContains('Unrecognized option "xss_protection" under "nelmio_security"');
 
         $this->processYamlConfiguration(
             "xss_protection:\n".
@@ -693,7 +693,7 @@ class ConfigurationTest extends TestCase
     public function testPermissionsPolicyWithInvalidValue(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Possible header values are *, self, src or a valid url starting with https://');
+        $this->expectExceptionMessageIsOrContains('Possible header values are *, self, src or a valid url starting with https://');
 
         $this->processYamlConfiguration(
             "permissions_policy:\n".
@@ -706,7 +706,7 @@ class ConfigurationTest extends TestCase
     public function testPermissionsPolicyWithNonStringValueInList(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Possible header values are *, self, src or a valid url starting with https://');
+        $this->expectExceptionMessageIsOrContains('Possible header values are *, self, src or a valid url starting with https://');
 
         $this->processYamlConfiguration(
             "permissions_policy:\n".
@@ -761,7 +761,7 @@ class ConfigurationTest extends TestCase
     public function testClickjackingRejectsNonStringHeader(string $yaml): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url]');
+        $this->expectExceptionMessageIsOrContains('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url]');
 
         $this->processYamlConfiguration($yaml);
     }

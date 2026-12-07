@@ -683,7 +683,7 @@ class DirectiveSetTest extends TestCase
         $directiveSet = new DirectiveSet(new PolicyManager());
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('The CSP directive "script-src" requires a value.');
+        $this->expectExceptionMessageIsOrContains('The CSP directive "script-src" requires a value.');
 
         $directiveSet->setDirective('script-src', true);
     }
@@ -702,7 +702,7 @@ class DirectiveSetTest extends TestCase
         $directiveSet = new DirectiveSet(new PolicyManager());
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown CSP directive name: navigate-to');
+        $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: navigate-to');
 
         $directiveSet->setDirective('navigate-to', "'self'");
     }
@@ -718,7 +718,7 @@ class DirectiveSetTest extends TestCase
         $directiveSet = new DirectiveSet(new PolicyManager());
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown CSP directive name: '.$name);
+        $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: '.$name);
 
         $directiveSet->setDirective($name, $value);
     }

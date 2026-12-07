@@ -125,7 +125,7 @@ final class NelmioSecurityDataCollectorTest extends TestCase
     #[DataProvider('provideMissingPolicies')]
     public function testItExplainsAMissingPolicy(string $expected, Response $response, array $restrictions, int $dumps = 0): void
     {
-        $dumpDataCollector = $this->createMock(DumpDataCollector::class);
+        $dumpDataCollector = $this->createStub(DumpDataCollector::class);
         $dumpDataCollector->method('getDumpsCount')->willReturn($dumps);
 
         $collector = $this->collect(

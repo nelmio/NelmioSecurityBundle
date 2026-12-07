@@ -280,8 +280,8 @@ class FlexibleSslListenerTest extends ListenerTestCase
     public function testSecureLogout(): void
     {
         $response = new RedirectResponse('https://foo');
-        $request = $this->getMockBuilder(Request::class)->getMock();
-        $token = $this->getMockBuilder(TokenInterface::class)->getMock();
+        $request = $this->createStub(Request::class);
+        $token = $this->createStub(TokenInterface::class);
 
         $logoutEvent = new LogoutEvent($request, $token);
         $logoutEvent->setResponse($response);
@@ -295,8 +295,8 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $unsecuredLogoutListener = new FlexibleSslListener('auth', true, $this->dispatcher);
 
         $response = new RedirectResponse('https://foo');
-        $request = $this->getMockBuilder(Request::class)->getMock();
-        $token = $this->getMockBuilder(TokenInterface::class)->getMock();
+        $request = $this->createStub(Request::class);
+        $token = $this->createStub(TokenInterface::class);
 
         $logoutEvent = new LogoutEvent($request, $token);
         $logoutEvent->setResponse($response);
