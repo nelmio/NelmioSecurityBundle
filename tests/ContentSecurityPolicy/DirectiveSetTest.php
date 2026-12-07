@@ -758,6 +758,24 @@ class DirectiveSetTest extends TestCase
     }
 
     /**
+     * @group legacy
+     */
+    public function testSettingBlockAllMixedContentIsDeprecated(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
+            $directiveSet->setDirective('block-all-mixed-content', true);
+        });
+
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.10.0: The "block-all-mixed-content" CSP directive is deprecated and will be removed in 4.0: it is obsolete and browsers block or upgrade mixed content on their own, use "upgrade-insecure-requests".',
+        ], $deprecations);
+        // The directive is still sent until its removal
+        $this->assertSame('block-all-mixed-content', $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
      * @return array<string, array{string, string, string}>
      */
     public static function provideDeprecatedDirectives(): array
@@ -790,6 +808,8 @@ class DirectiveSetTest extends TestCase
         $this->assertSame([], $this->collectDeprecations(static function () use ($directiveSet): void {
             $directiveSet->setDirective('plugin-types', '');
             $directiveSet->setDirective('prefetch-src', '');
+            $directiveSet->setDirective('block-all-mixed-content', '');
+            $directiveSet->setDirective('upgrade-insecure-requests', true);
             $directiveSet->getDirective('plugin-types');
             $directiveSet->setDirective('object-src', "'none'");
         }));
@@ -808,12 +828,13 @@ class DirectiveSetTest extends TestCase
                 'level1_fallback' => false,
                 'plugin-types' => ['application/pdf'],
                 'prefetch-src' => ['self'],
+                'block-all-mixed-content' => true,
             ]], 'enforce');
         });
 
         $this->assertSame([], $deprecations);
         $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
-        $this->assertSame("plugin-types application/pdf; prefetch-src 'self'", $directiveSet->buildHeaderValue(new Request()));
+        $this->assertSame("block-all-mixed-content; plugin-types application/pdf; prefetch-src 'self'", $directiveSet->buildHeaderValue(new Request()));
     }
 
     /**

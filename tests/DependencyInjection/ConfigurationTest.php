@@ -34,6 +34,8 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['report']);
+        $this->assertIsArray($config['csp']['enforce']);
         $this->assertIsArray($config['csp']['report']['script-src']);
         $this->assertIsArray($config['csp']['enforce']['script-src']);
         $this->assertSame(['self'], $config['csp']['report']['script-src']);
@@ -49,6 +51,7 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
         $this->assertIsArray($config['csp']['enforce']['report-uri']);
         $this->assertSame(['/csp/report'], $config['csp']['enforce']['report-uri']);
     }
@@ -63,6 +66,7 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
         $this->assertIsArray($config['csp']['enforce']['report-uri']);
         $this->assertSame(['/csp/report'], $config['csp']['enforce']['report-uri']);
     }
@@ -78,6 +82,7 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['enforce']);
         $this->assertIsArray($config['csp']['enforce']['report-uri']);
         $this->assertSame(['/csp/report1', '/csp/report2'], $config['csp']['enforce']['report-uri']);
     }
@@ -89,16 +94,15 @@ class ConfigurationTest extends TestCase
             "  report:\n".
             "    script-src:\n".
             "      - 'self'\n".
-            "    upgrade-insecure-requests: false\n".
-            "    block-all-mixed-content: true\n"
+            "    upgrade-insecure-requests: true\n"
         );
 
         $this->assertIsArray($config['csp']);
         $this->assertIsArray($config['csp']['report']);
         $this->assertIsArray($config['csp']['report']['script-src']);
         $this->assertSame(['self'], $config['csp']['report']['script-src']);
-        $this->assertFalse($config['csp']['report']['upgrade-insecure-requests']);
-        $this->assertTrue($config['csp']['report']['block-all-mixed-content']);
+        $this->assertTrue($config['csp']['report']['upgrade-insecure-requests']);
+        $this->assertFalse($config['csp']['report']['block-all-mixed-content']);
     }
 
     public function testCspWithLevel3Directives(): void
@@ -325,6 +329,12 @@ class ConfigurationTest extends TestCase
                 "  report:\n".
                 "    prefetch-src: ['self']\n",
             ],
+            'block-all-mixed-content in enforce' => [
+                'Since nelmio/security-bundle 3.10.0: The "nelmio_security.csp.enforce.block-all-mixed-content" option is deprecated and will be removed in 4.0: it is obsolete and browsers block or upgrade mixed content on their own, use "upgrade-insecure-requests".',
+                "csp:\n".
+                "  enforce:\n".
+                "    block-all-mixed-content: true\n",
+            ],
         ];
     }
 
@@ -393,16 +403,22 @@ class ConfigurationTest extends TestCase
 
         $this->assertIsArray($config['cross_origin_isolation']);
         $this->assertIsArray($config['cross_origin_isolation']['paths']);
-        $this->assertArrayHasKey('^/admin', $config['cross_origin_isolation']['paths']);
-        $this->assertSame('credentialless', $config['cross_origin_isolation']['paths']['^/admin']['coep']);
-        $this->assertFalse($config['cross_origin_isolation']['paths']['^/admin']['report_only']);
-        $this->assertNull($config['cross_origin_isolation']['paths']['^/admin']['report_to']);
-        $this->assertSame('same-origin-allow-popups', $config['cross_origin_isolation']['paths']['^/admin']['coop']);
-        $this->assertSame('same-origin', $config['cross_origin_isolation']['paths']['^/admin']['corp']);
-        $this->assertArrayHasKey('^/.*', $config['cross_origin_isolation']['paths']);
-        $this->assertSame('unsafe-none', $config['cross_origin_isolation']['paths']['^/.*']['coep']);
-        $this->assertSame('unsafe-none', $config['cross_origin_isolation']['paths']['^/.*']['coop']);
-        $this->assertSame('same-site', $config['cross_origin_isolation']['paths']['^/.*']['corp']);
+        $this->assertSame([
+            '^/admin' => [
+                'coep' => 'credentialless',
+                'coop' => 'same-origin-allow-popups',
+                'corp' => 'same-origin',
+                'report_only' => false,
+                'report_to' => null,
+            ],
+            '^/.*' => [
+                'coep' => 'unsafe-none',
+                'coop' => 'unsafe-none',
+                'corp' => 'same-site',
+                'report_only' => false,
+                'report_to' => null,
+            ],
+        ], $config['cross_origin_isolation']['paths']);
     }
 
     public function testCrossOriginIsolationDisabled(): void
@@ -613,6 +629,89 @@ class ConfigurationTest extends TestCase
         );
     }
 
+    public function testPermissionsPolicyWithNonStringValueInList(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Possible header values are *, self, src or a valid url starting with https://');
+
+        $this->processYamlConfiguration(
+            "permissions_policy:\n".
+            "  enabled: true\n".
+            "  policies:\n".
+            "    camera: [123]\n"
+        );
+    }
+
+    public function testPermissionsPolicyWithScalarValueIsRejectedWithoutWarning(): void
+    {
+        $warnings = [];
+        // only warnings matter here: dependencies may trigger deprecations of their own
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$warnings, &$previousHandler): bool {
+            if (\E_WARNING === $type) {
+                $warnings[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $this->processYamlConfiguration(
+                "permissions_policy:\n".
+                "  enabled: true\n".
+                "  policies:\n".
+                "    camera: self\n"
+            );
+            $this->fail('An InvalidConfigurationException was expected.');
+        } catch (InvalidConfigurationException $e) {
+            $this->assertStringContainsString('Possible header values are *, self, src or a valid url starting with https://', $e->getMessage());
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $warnings);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideNonStringClickjackingHeaders(): iterable
+    {
+        yield 'integer header' => ["clickjacking:\n  paths:\n    '^/': { header: 123 }\n"];
+        yield 'integer shorthand' => ["clickjacking:\n  paths:\n    '^/': 123\n"];
+        yield 'boolean header' => ["clickjacking:\n  paths:\n    '^/': { header: true }\n"];
+    }
+
+    /**
+     * @dataProvider provideNonStringClickjackingHeaders
+     */
+    public function testClickjackingRejectsNonStringHeader(string $yaml): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url]');
+
+        $this->processYamlConfiguration($yaml);
+    }
+
+    public function testClickjackingNormalizesHeaderCase(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "clickjacking:\n".
+            "  paths:\n".
+            "    '^/a': sameorigin\n".
+            "    '^/b': { header: 'ALLOW-FROM https://example.com' }\n".
+            "    '^/c': ''\n"
+        );
+
+        $this->assertIsArray($config['clickjacking']);
+        $this->assertSame([
+            '^/a' => ['header' => 'SAMEORIGIN'],
+            '^/b' => ['header' => 'ALLOW-FROM https://example.com'],
+            '^/c' => ['header' => 'DENY'],
+        ], $config['clickjacking']['paths']);
+    }
+
     public function testPermissionsPolicyWithAllValidValues(): void
     {
         $config = $this->processYamlConfiguration(
@@ -640,19 +739,20 @@ class ConfigurationTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return mixed[]
      */
     private function processYamlConfiguration(string $config): array
     {
-        $parser = new Parser();
+        $parsedYaml = (new Parser())->parse($config);
+        $this->assertIsArray($parsedYaml);
 
-        return $this->processYaml($parser->parse($config));
+        return $this->processYaml($parsedYaml);
     }
 
     /**
      * @param mixed[] $parsedYaml
      *
-     * @return array<string, mixed>
+     * @return mixed[]
      */
     private function processYaml(array $parsedYaml): array
     {
@@ -663,7 +763,7 @@ class ConfigurationTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param mixed[] $config
      *
      * @return mixed
      */

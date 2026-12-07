@@ -31,36 +31,6 @@ parameters:
 			path: src/ContentSecurityPolicy/Violation/Report.php
 
 		-
-			message: '#^Parameter \#1 \$name of class Symfony\\Component\\HttpFoundation\\Cookie constructor expects string, string\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/EventListener/FlexibleSslListener.php
-
-		-
-			message: '#^Cannot access offset ''report\-uri'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
-			path: tests/DependencyInjection/ConfigurationTest.php
-
-		-
-			message: '#^Cannot access offset ''script\-src'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: tests/DependencyInjection/ConfigurationTest.php
-
-		-
-			message: '#^Parameter \#1 \$parsedYaml of method Nelmio\\SecurityBundle\\Tests\\DependencyInjection\\ConfigurationTest\:\:processYaml\(\) expects array\<mixed\>, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: tests/DependencyInjection/ConfigurationTest.php
-
-		-
-			message: '#^Only booleans are allowed in a ternary operator condition, \(callable\)\|null given\.$#'
-			identifier: ternary.condNotBoolean
-			count: 1
-			path: tests/DependencyInjection/NelmioSecurityExtensionTest.php
-
-		-
 			message: '''
 				#^Call to deprecated method getEnforcement\(\) of class Nelmio\\SecurityBundle\\EventListener\\ContentSecurityPolicyListener\:
 				Use `nelmio_security\.directive_set_builder\.enforce` instead\.$#
@@ -77,10 +47,4 @@ parameters:
 			identifier: method.deprecated
 			count: 1
 			path: tests/Listener/ContentSecurityPolicyListenerTest.php
-
-		-
-			message: '#^Parameter \#4 \$targetValidator of class Nelmio\\SecurityBundle\\EventListener\\ExternalRedirectListener constructor expects list\<string\>\|Nelmio\\SecurityBundle\\ExternalRedirect\\TargetValidator\|string\|null, array\<string\> given\.$#'
-			identifier: argument.type
-			count: 2
-			path: tests/Listener/ExternalRedirectListenerTest.php
 
