@@ -88,8 +88,12 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $this->assertFalse($event->hasResponse());
     }
 
+    /**
+     * @runInSeparateProcess
+     */
     public function testPostLoginKernelResponse(): void
     {
+        session_id('0123456789abcdef');
         $request = Request::create('https://localhost/');
 
         $response = new Response();
@@ -176,6 +180,7 @@ class FlexibleSslListenerTest extends ListenerTestCase
     public function testPostLoginKernelResponseKeepsTheSameSiteOfTheSessionCookie(string $configured, string $expected): void
     {
         $this->assertNotFalse(ini_set('session.cookie_samesite', $configured));
+        session_id('0123456789abcdef');
 
         $response = new Response();
         $event = $this->createResponseEventWithKernel($this->kernel, Request::create('https://localhost/'), true, $response);
@@ -196,6 +201,65 @@ class FlexibleSslListenerTest extends ListenerTestCase
             'Lax is kept' => ['Lax', Cookie::SAMESITE_LAX],
             'Lax when not configured' => ['', Cookie::SAMESITE_LAX],
         ];
+    }
+
+    /**
+     * @runInSeparateProcess
+     */
+    public function testPostLoginKernelResponseDoesNotSendASessionCookieWithoutSession(): void
+    {
+        $this->assertSame('', session_id());
+
+        $response = new Response();
+        $event = $this->createResponseEventWithKernel($this->kernel, Request::create('https://localhost/'), true, $response);
+        $this->listener->onPostLoginKernelResponse($event);
+
+        $sessionName = session_name();
+        $this->assertIsString($sessionName);
+        $cookies = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'];
+        $this->assertArrayNotHasKey($sessionName, $cookies);
+        $this->assertSame('1', $cookies['auth']->getValue());
+    }
+
+    /**
+     * @runInSeparateProcess
+     */
+    public function testPostLoginKernelResponseKeepsTheLifetimeOfTheSessionCookie(): void
+    {
+        $this->assertNotFalse(ini_set('session.cookie_lifetime', '3600'));
+        session_id('0123456789abcdef');
+
+        $before = time();
+        $response = new Response();
+        $event = $this->createResponseEventWithKernel($this->kernel, Request::create('https://localhost/'), true, $response);
+        $this->listener->onPostLoginKernelResponse($event);
+
+        $sessionName = session_name();
+        $this->assertIsString($sessionName);
+        $cookie = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'][$sessionName];
+        $this->assertSame('0123456789abcdef', $cookie->getValue());
+        $this->assertGreaterThanOrEqual($before + 3600, $cookie->getExpiresTime());
+        $this->assertLessThanOrEqual(time() + 3600, $cookie->getExpiresTime());
+        $this->assertTrue($cookie->isSecure());
+    }
+
+    /**
+     * @runInSeparateProcess
+     */
+    public function testPostLoginKernelResponseKeepsASessionCookieWithoutLifetimeUntilTheBrowserCloses(): void
+    {
+        $this->assertNotFalse(ini_set('session.cookie_lifetime', '0'));
+        session_id('0123456789abcdef');
+
+        $response = new Response();
+        $event = $this->createResponseEventWithKernel($this->kernel, Request::create('https://localhost/'), true, $response);
+        $this->listener->onPostLoginKernelResponse($event);
+
+        $sessionName = session_name();
+        $this->assertIsString($sessionName);
+        $cookie = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'][$sessionName];
+        $this->assertSame('0123456789abcdef', $cookie->getValue());
+        $this->assertSame(0, $cookie->getExpiresTime());
     }
 
     public function testKernelRequestSkipsSubReqs(): void
