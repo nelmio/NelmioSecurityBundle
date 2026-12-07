@@ -17,6 +17,7 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\ConfigurationDirectiveSetBuilder
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\FileLocator;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
@@ -198,6 +199,16 @@ final class NelmioSecurityExtension extends Extension
             $loader->load('reporting_endpoints.php');
             $container->getDefinition('nelmio_security.reporting_endpoints_listener')
                 ->replaceArgument(0, $config['reporting_endpoints']);
+        }
+
+        if (class_exists(Command::class)) {
+            $loader->load('security_check.php');
+
+            // The secret is not needed, and would otherwise be dumped with the command
+            unset($config['signed_cookie']['secret']);
+
+            $container->getDefinition('nelmio_security.security_check_command')
+                ->replaceArgument(0, $container->getParameterBag()->escapeValue($config));
         }
     }
 
