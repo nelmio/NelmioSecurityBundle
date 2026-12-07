@@ -28,7 +28,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             ->tag('kernel.event_listener', [
                 'event' => 'kernel.request',
                 'method' => 'onKernelRequest',
-                'priority' => 20000,
+                // after the signed cookie listener (10000), so that a signed "auth" cookie is read once verified
+                'priority' => 9000,
             ])
             ->tag('kernel.event_listener', [
                 'event' => 'security.interactive_login',

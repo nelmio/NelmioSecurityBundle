@@ -131,6 +131,73 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $this->assertTrue($cookies['']['/']['unsecure']->isSecure());
     }
 
+    public function testPostLoginKernelResponseKeepsAttributesOfCookiesForcedSecure(): void
+    {
+        $response = new Response();
+        $response->headers->setCookie(Cookie::create('embedded', 'a b', 100, '/app', 'example.org', false, false, true, Cookie::SAMESITE_NONE));
+
+        $event = $this->createResponseEventWithKernel($this->kernel, Request::create('https://localhost/'), true, $response);
+        $this->listener->onPostLoginKernelResponse($event);
+
+        $cookie = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['example.org']['/app']['embedded'];
+        $this->assertTrue($cookie->isSecure());
+        $this->assertSame('a b', $cookie->getValue());
+        $this->assertSame(100, $cookie->getExpiresTime());
+        $this->assertFalse($cookie->isHttpOnly());
+        $this->assertTrue($cookie->isRaw());
+        $this->assertSame(Cookie::SAMESITE_NONE, $cookie->getSameSite());
+    }
+
+    public function testPostLoginKernelResponseKeepsPartitionedCookiesPartitioned(): void
+    {
+        if (!(new \ReflectionClass(Cookie::class))->hasMethod('withPartitioned')) {
+            $this->markTestSkipped('Requires symfony/http-foundation 6.4 or newer.');
+        }
+
+        $response = new Response();
+        $response->headers->setCookie(Cookie::create('embedded', 'value', 0, '/', null, false, true, false, Cookie::SAMESITE_NONE)->withPartitioned());
+        $response->headers->setCookie(Cookie::create('plain', 'value', 0, '/', null, false));
+
+        $event = $this->createResponseEventWithKernel($this->kernel, Request::create('https://localhost/'), true, $response);
+        $this->listener->onPostLoginKernelResponse($event);
+
+        $cookies = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'];
+        $this->assertTrue($cookies['embedded']->isSecure());
+        $this->assertTrue($cookies['embedded']->isPartitioned());
+        $this->assertTrue($cookies['plain']->isSecure());
+        $this->assertFalse($cookies['plain']->isPartitioned());
+    }
+
+    /**
+     * @dataProvider provideSessionSameSite
+     *
+     * @runInSeparateProcess
+     */
+    public function testPostLoginKernelResponseKeepsTheSameSiteOfTheSessionCookie(string $configured, string $expected): void
+    {
+        $this->assertNotFalse(ini_set('session.cookie_samesite', $configured));
+
+        $response = new Response();
+        $event = $this->createResponseEventWithKernel($this->kernel, Request::create('https://localhost/'), true, $response);
+        $this->listener->onPostLoginKernelResponse($event);
+
+        $sessionName = session_name();
+        $this->assertIsString($sessionName);
+        $cookie = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'][$sessionName];
+        $this->assertSame($expected, $cookie->getSameSite());
+        $this->assertTrue($cookie->isSecure());
+    }
+
+    public static function provideSessionSameSite(): array
+    {
+        return [
+            'Strict is not downgraded' => ['Strict', Cookie::SAMESITE_STRICT],
+            'None is kept' => ['None', Cookie::SAMESITE_NONE],
+            'Lax is kept' => ['Lax', Cookie::SAMESITE_LAX],
+            'Lax when not configured' => ['', Cookie::SAMESITE_LAX],
+        ];
+    }
+
     public function testKernelRequestSkipsSubReqs(): void
     {
         $request = Request::create('http://localhost/');
