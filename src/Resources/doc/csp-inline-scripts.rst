@@ -95,9 +95,28 @@ In your Twig template use the ``csp_nonce`` function to access the nonce for the
 current request and add it to the response CSP header. If you do not request a
 nonce, nonce will not be generated.
 
-Scripts and styles get two distinct nonces: ``csp_nonce('script')`` is added to ``script-src``
-and ``csp_nonce('style')`` to ``style-src``. A nonce of one kind is not accepted on the other kind
-of element, so a nonce exposed in a ``<style>`` element cannot be used to run a script.
+``csp_nonce('script')`` is added to ``script-src`` and ``csp_nonce('style')`` to ``style-src``. By
+default, as before 3.10, scripts and styles share a single nonce: both calls return the same value, so a
+nonce exposed in a ``<style>`` element can be used to run a script. Give them distinct nonces with the
+``shared`` option:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            nonce:
+                shared: false
+
+A nonce of one kind is then not accepted on the other kind of element. Before you set the option, check
+that each element carries the nonce of its kind, and that each library you give a nonce gets the right
+one: a library that puts the nonce it was given on the styles it injects needs the style nonce.
+
+.. caution::
+
+    Sharing the nonce is deprecated since 3.10: 4.0 always gives scripts and styles distinct nonces, and
+    removes the ``shared`` option. A response that asks for both nonces while they are shared triggers a
+    deprecation.
 
 .. code-block:: html+twig
 
@@ -181,9 +200,14 @@ Have the responses reuse the nonces the page sends back in two request headers:
     nelmio_security:
         csp:
             nonce:
+                shared: false
                 request_headers:
                     script: X-CSP-Script-Nonce
                     style: X-CSP-Style-Nonce
+
+No header is read by default. Each one is optional: a usage without a header gets a new nonce for each
+response. The two headers must be valid header names, and differ from each other. They need distinct
+nonces for scripts and styles: the configuration refuses them unless ``shared`` is ``false``.
 
 Turbo puts the nonce of ``<meta name="csp-nonce">`` on the stylesheet of its progress bar, and on the
 scripts that carry no nonce of their own: give it the style nonce, and keep the script nonce in a second
