@@ -117,8 +117,6 @@ should read on the next sections for detailed recommendations:
             content_types: []
             enforce:
                 level1_fallback: false
-                browser_adaptive:
-                    enabled: false
                 report-uri: '%router.request_context.base_url%/my-csp-report'
                 default-src:
                     - 'none'
@@ -246,10 +244,6 @@ options are no longer used.
             enforce:
                 # see full description below
                 level1_fallback: true
-                # only send directives supported by the browser, defaults to false
-                # this is a port of https://github.com/twitter/secureheaders/blob/83a564a235c8be1a8a3901373dbc769da32f6ed7/lib/secure_headers/headers/policy_management.rb#L97
-                browser_adaptive:
-                    enabled: false
                 report-uri: '%router.request_context.base_url%/my-csp-report'
                 default-src: [ 'self' ]
                 frame-src: [ 'https://www.youtube.com' ]
@@ -265,10 +259,6 @@ options are no longer used.
             report:
                 # see full description below
                 level1_fallback: true
-                # only send directives supported by the browser, defaults to false
-                # this is a port of https://github.com/twitter/secureheaders/blob/83a564a235c8be1a8a3901373dbc769da32f6ed7/lib/secure_headers/headers/policy_management.rb#L97
-                browser_adaptive:
-                    enabled: true
                 report-uri: '%router.request_context.base_url%/my-csp-report'
                 script-src:
                     - 'self'
@@ -395,8 +385,14 @@ sources are ignored by browsers supporting Level 3.
 
     <script nonce="{{ csp_nonce('script') }}" src="{{ asset('app.js') }}"></script>
 
-Using browser adaptive directives
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Using browser adaptive directives (DEPRECATED)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. caution::
+
+    The ``browser_adaptive`` option is deprecated since 3.10 and will be removed in 4.0.
+    Browsers ignore the directives they do not support, so the full policy can be sent to
+    all of them. Remove the option from your configuration, whatever its value.
 
 The NelmioSecurityBundle can be configured to only send directives that can be
 understood by the browser. This reduces noise provided via the report URI.

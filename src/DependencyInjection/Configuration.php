@@ -177,6 +177,7 @@ final class Configuration implements ConfigurationInterface
 
         $children
             ->arrayNode('browser_adaptive')
+                ->setDeprecated('nelmio/security-bundle', '3.10.0', 'The "%path%.%node%" option is deprecated and will be removed in 4.0: browsers ignore the CSP directives they do not support.')
                 ->canBeEnabled()
                 ->info('Do not send directives that browser do not support')
                 ->addDefaultsIfNotSet()

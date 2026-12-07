@@ -171,6 +171,9 @@ class ConfigurationTest extends TestCase
         );
     }
 
+    /**
+     * @group legacy
+     */
     public function testBrowserAdaptiveArray(): void
     {
         $config = $this->processYamlConfiguration(
@@ -190,6 +193,62 @@ class ConfigurationTest extends TestCase
         $this->assertIsArray($config['csp']['report']['browser_adaptive']);
         $this->assertTrue($config['csp']['report']['browser_adaptive']['enabled']);
         $this->assertSame('service_name', $config['csp']['report']['browser_adaptive']['parser']);
+    }
+
+    /**
+     * The option is deprecated whatever its value: it will be rejected once removed in 4.0.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideBrowserAdaptiveConfig
+     */
+    public function testBrowserAdaptiveIsDeprecated(string $expectedPath, string $config): void
+    {
+        $deprecations = $this->collectDeprecations(function () use ($config): void {
+            $this->processYamlConfiguration($config);
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: The "%s" option is deprecated and will be removed in 4.0: browsers ignore the CSP directives they do not support.', $expectedPath),
+        ], $deprecations);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideBrowserAdaptiveConfig(): array
+    {
+        return [
+            'enabled in enforce' => [
+                'nelmio_security.csp.enforce.browser_adaptive',
+                "csp:\n".
+                "  enforce:\n".
+                "    browser_adaptive:\n".
+                "      enabled: true\n",
+            ],
+            'disabled in report' => [
+                'nelmio_security.csp.report.browser_adaptive',
+                "csp:\n".
+                "  report:\n".
+                "    browser_adaptive:\n".
+                "      enabled: false\n",
+            ],
+        ];
+    }
+
+    public function testNoDeprecationWithoutBrowserAdaptive(): void
+    {
+        $deprecations = $this->collectDeprecations(function (): void {
+            $this->processYamlConfiguration(
+                "csp:\n".
+                "  enforce:\n".
+                "    default-src: ['self']\n".
+                "  report:\n".
+                "    script-src: ['self']\n"
+            );
+        });
+
+        $this->assertSame([], $deprecations);
     }
 
     public function testReferrerPolicy(): void
@@ -408,5 +467,30 @@ class ConfigurationTest extends TestCase
         $configDefinition = new Configuration();
 
         return $processor->processConfiguration($configDefinition, [$parsedYaml]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function collectDeprecations(callable $callback): array
+    {
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $callback();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
     }
 }
