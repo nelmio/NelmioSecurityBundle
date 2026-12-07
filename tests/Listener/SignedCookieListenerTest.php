@@ -111,6 +111,44 @@ class SignedCookieListenerTest extends ListenerTestCase
         ];
     }
 
+    public function testCookieWritingKeepsTheCookieAttributes(): void
+    {
+        $listener = new SignedCookieListener(new Signer('secret', 'sha256'), ['*']);
+        $response = new Response();
+        $response->headers->setCookie(Cookie::create('foo', 'a b', 100, '/app', 'example.org', true, false, true, Cookie::SAMESITE_NONE));
+
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+
+        $cookies = $response->headers->getCookies();
+        $this->assertCount(1, $cookies);
+        $this->assertStringStartsWith('a b.', (string) $cookies[0]->getValue());
+        $this->assertSame(100, $cookies[0]->getExpiresTime());
+        $this->assertSame('/app', $cookies[0]->getPath());
+        $this->assertSame('example.org', $cookies[0]->getDomain());
+        $this->assertTrue($cookies[0]->isSecure());
+        $this->assertFalse($cookies[0]->isHttpOnly());
+        $this->assertTrue($cookies[0]->isRaw());
+        $this->assertSame(Cookie::SAMESITE_NONE, $cookies[0]->getSameSite());
+    }
+
+    public function testCookieWritingKeepsPartitionedCookiesPartitioned(): void
+    {
+        if (!(new \ReflectionClass(Cookie::class))->hasMethod('withPartitioned')) {
+            $this->markTestSkipped('Requires symfony/http-foundation 6.4 or newer.');
+        }
+
+        $listener = new SignedCookieListener(new Signer('secret', 'sha256'), ['*']);
+        $response = new Response();
+        $response->headers->setCookie(Cookie::create('embedded', 'value', 0, '/', null, true, true, false, Cookie::SAMESITE_NONE)->withPartitioned());
+        $response->headers->setCookie(Cookie::create('plain', 'value'));
+
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+
+        $cookies = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'];
+        $this->assertTrue($cookies['embedded']->isPartitioned());
+        $this->assertFalse($cookies['plain']->isPartitioned());
+    }
+
     public function testCookieReadingSkipsSubReqs(): void
     {
         $listener = new SignedCookieListener($this->signer, ['*']);

@@ -15,7 +15,6 @@ namespace Nelmio\SecurityBundle\EventListener;
 
 use Nelmio\SecurityBundle\Signer\CookieSignerInterface;
 use Nelmio\SecurityBundle\Signer\SignerInterface;
-use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
@@ -74,17 +73,7 @@ final class SignedCookieListener
         foreach ($response->headers->getCookies() as $cookie) {
             if (true === $this->signedCookieNames || \in_array($cookie->getName(), $this->signedCookieNames, true)) {
                 $response->headers->removeCookie($cookie->getName(), $cookie->getPath(), $cookie->getDomain());
-                $signedCookie = new Cookie(
-                    $cookie->getName(),
-                    $this->sign($cookie->getName(), (string) $cookie->getValue()),
-                    $cookie->getExpiresTime(),
-                    $cookie->getPath(),
-                    $cookie->getDomain(),
-                    $cookie->isSecure(),
-                    $cookie->isHttpOnly(),
-                    $cookie->isRaw(),
-                    $cookie->getSameSite()
-                );
+                $signedCookie = $cookie->withValue($this->sign($cookie->getName(), (string) $cookie->getValue()));
                 $response->headers->setCookie($signedCookie);
             }
         }
