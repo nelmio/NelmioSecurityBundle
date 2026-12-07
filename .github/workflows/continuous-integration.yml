@@ -24,6 +24,7 @@ jobs:
           - 8.3
           - 8.4
           - 8.5
+          - 8.6
         # Only maintained Symfony versions: once a version stops getting security
         # fixes, Composer blocks all of its releases.
         symfony-version:
