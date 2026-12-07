@@ -51,7 +51,7 @@ Basic configuration:
         permissions_policy:
             enabled: true
             policies:
-                payment: default              # Use default allowlist for payment directive
+                fullscreen: default           # Use the default allowlist of the fullscreen directive
                 camera: []                    # Disable camera for all origins
                 microphone: ['self']          # Allow microphone for same origin only
                 geolocation: ['*']            # Allow geolocation for all origins
@@ -61,12 +61,12 @@ The above configuration would generate the following header:
 
 .. code-block:: text
 
-    Permissions-Policy: camera=(), microphone=(self), geolocation=(*), payment=(self "https://payments.example.com")
+    Permissions-Policy: fullscreen=(self), camera=(), microphone=(self), geolocation=(*), payment=(self "https://payments.example.com")
 
 Supported directive values:
 
 * ``~`` or ``null`` to disable the directive entirely (default)
-* ``default`` to use the default allowlist for the directive defined in the _`specifications`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy
+* ``default`` to use the default allowlist of the directive, as defined in the `permissions policy`_ specification
 * ``[]`` or empty array - Disallows the feature for all origins
 * ``['self']`` - Allows the feature for the same origin as the document
 * ``['*']`` - Allows the feature for all origins
@@ -158,3 +158,4 @@ xr_spatial_tracking            self
     Some directive names are experimental and may not be supported by all browsers.
     Using unsupported directives will generate console warnings in browsers like Chrome.
 
+.. _`permissions policy`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy

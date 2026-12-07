@@ -27,21 +27,20 @@ Configuration
 -------------
 
 Most websites do not use frames and do not need to be frame-able. This is a
-common attack vector for which all current browsers (IE8+, Opera10.5+,
-Safari4+, Chrome4+ and Firefox3.7+) have a solution. An extra header sent by
+common attack vector for which all browsers have a solution. An extra header sent by
 your site will tell the browser that it can not be displayed in a frame.
 Browsers react by showing a short explanation instead of the content, or a blank page.
 
-The valid values for the ``X-Frame-Options`` header are ``DENY``(prevent framing
+The valid values for the ``X-Frame-Options`` header are ``DENY`` (prevent framing
 from all pages) and ``SAMEORIGIN`` (prevent framing from all pages not on the
 same domain). Additionally this bundle supports the ``ALLOW`` option which
 skips the creation of the header for the matched URLs, if you want to allow a
 few URLs and then DENY everything else.
 
-One more option, as of yet `not well supported`_, is to use ``ALLOW-FROM uri``
-where ``uri`` can be any origin URL, from ``example.org`` to
-``https://example.org:123/sub/path``. This lets you specify exactly which domain
-can embed your site, in case you have a multi-domain setup.
+One more option is ``ALLOW-FROM uri``, where ``uri`` can be any origin URL, from
+``example.org`` to ``https://example.org:123/sub/path``. It is `obsolete`_ and ignored
+by current browsers: to specify exactly which domains can embed your site, use the
+``frame-ancestors`` directive of the :doc:`Content Security Policy </content-security-policy>` instead.
 
 Default configuration (deny everything):
 
@@ -70,7 +69,7 @@ Allow list configuration (deny all but a few URLs):
             content_types: []
             hosts: []
 
-Apply to certain hosts:
+Apply to certain hosts, given as regular expressions:
 
 .. code-block:: yaml
 
@@ -97,12 +96,15 @@ You can also of course only deny a few critical URLs, while leaving the rest alo
             content_types: []
             hosts: []
 
-An optional ``content_types`` key lets you restrict the X-Frame-Options header
+An optional ``content_types`` key lets you restrict the ``X-Frame-Options`` header
 only on some HTTP response given their content type.
+
+The header is not added to redirect responses, and an ``X-Frame-Options`` header already
+set on the response is left untouched.
 
 .. note::
 
     The ``paths`` patterns are matched against the path of the request, without its query string: the query string
     is chosen by whoever builds the link to your page, and must not decide which rule applies.
 
-.. _`not well supported`: https://developer.mozilla.org/en-US/docs/Web/HTTP/X-Frame-Options
+.. _`obsolete`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options

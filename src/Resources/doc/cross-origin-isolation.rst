@@ -84,7 +84,7 @@ Path-based configuration with different policies:
                     coop: unsafe-none
                     corp: same-site
 
-Report-Only mode (testing without blocking):
+Report-Only mode (testing without blocking), set with ``report_only`` next to the policies of a path:
 
 .. code-block:: yaml
 
@@ -95,14 +95,11 @@ Report-Only mode (testing without blocking):
             paths:
                 # Test strict isolation without blocking (reports violations only)
                 '^/.*':
-                    coep:
-                        value: require-corp
-                        report_only: true
-                    coop:
-                        value: same-origin
-                        report_only: true
+                    coep: require-corp
+                    coop: same-origin
+                    report_only: true
 
-Report violations to an endpoint:
+Report violations to an endpoint, named with ``report_to``:
 
 .. code-block:: yaml
 
@@ -112,12 +109,9 @@ Report violations to an endpoint:
             enabled: true
             paths:
                 '^/.*':
-                    coep:
-                        value: require-corp
-                        report_to: "coi-endpoint"
-                    coop:
-                        value: same-origin
-                        report_to: "coi-endpoint"
+                    coep: require-corp
+                    coop: same-origin
+                    report_to: coi-endpoint
 
 Combine Report-Only with reporting endpoint (test and monitor):
 
@@ -129,20 +123,19 @@ Combine Report-Only with reporting endpoint (test and monitor):
             enabled: true
             paths:
                 '^/.*':
-                    coep:
-                        value: require-corp
-                        report_only: true
-                        report_to: "coi-endpoint"
-                    coop:
-                        value: same-origin
-                        report_only: true
-                        report_to: "coi-endpoint"
+                    coep: require-corp
+                    coop: same-origin
+                    report_only: true
+                    report_to: coi-endpoint
 
 .. note::
 
-    When using ``report-to``, you need to configure the Reporting API endpoints separately
-    using the ``Report-To`` or ``Reporting-Endpoints`` headers. This is typically done with
-    the CSP ``report-to`` directive or a separate listener.
+    ``report_to`` takes the name of an endpoint declared in the ``Reporting-Endpoints``
+    header. The bundle does not send that header: set it on your responses, with a
+    listener of your own or in your web server configuration.
+
+The first path matching the request applies. Only the headers set for that path are sent, and
+no header is added to redirect responses.
 
 Header descriptions:
 
@@ -150,7 +143,7 @@ Header descriptions:
 
 Controls whether cross-origin resources can be embedded in the page.
 
-* ``unsafe-none`` (default) - No restrictions on embedding cross-origin resources
+* ``unsafe-none`` (browser default) - No restrictions on embedding cross-origin resources
 * ``require-corp`` - Cross-origin resources must have appropriate CORP headers
 * ``credentialless`` - Allow cross-origin resources without credentials
 
@@ -159,7 +152,7 @@ Controls whether cross-origin resources can be embedded in the page.
 Controls whether a document can open cross-origin windows and prevents other origins
 from opening your page in a popup.
 
-* ``unsafe-none`` (default) - No restrictions
+* ``unsafe-none`` (browser default) - No restrictions
 * ``same-origin-allow-popups`` - Allows opening popups to other origins
 * ``same-origin`` - Strict same-origin policy for all windows
 * ``noopener-allow-popups`` - Allow popups but with noopener behavior
@@ -168,7 +161,7 @@ from opening your page in a popup.
 
 Controls which origins can load this resource.
 
-* ``same-site`` (default) - Only same-site requests can load the resource
+* ``same-site`` - Only same-site requests can load the resource
 * ``same-origin`` - Only same-origin requests can load the resource
 * ``cross-origin`` - Any origin can load the resource
 
@@ -177,24 +170,18 @@ Controls which origins can load this resource.
 Both COEP and COOP support a "Report-Only" mode where violations are reported but not blocked.
 This is useful for testing policies before enforcing them.
 
-For simple configurations without reporting, use the string format::
+``report_only`` and ``report_to`` are set per path and apply to both COEP and COOP:
 
-    coep: require-corp
-    coop: same-origin
+.. code-block:: yaml
 
-For advanced configurations with Report-Only mode or violation reporting, use the expanded format::
+    '^/.*':
+        coep: require-corp
+        coop: same-origin
+        report_only: true        # Uses the Cross-Origin-*-Policy-Report-Only headers
+        report_to: endpoint      # Sends violations to the named endpoint
 
-    coep:
-        value: require-corp
-        report_only: true        # Uses Cross-Origin-Embedder-Policy-Report-Only header
-        report_to: "endpoint"    # Sends violations to named endpoint
-    coop:
-        value: same-origin
-        report_only: true        # Uses Cross-Origin-Opener-Policy-Report-Only header
-        report_to: "endpoint"    # Sends violations to named endpoint
-
-You can use any combination of these options. Both ``report_only`` and ``report_to`` are optional
-and can be used independently or together.
+Both options are optional and can be used independently or together. They do not apply to CORP,
+which has no Report-Only mode.
 
 .. note::
 
@@ -208,4 +195,3 @@ and can be used independently or together.
     Use Report-Only mode to test cross-origin isolation policies in production without
     breaking your site. Monitor the reports to identify resources that need CORP headers
     before switching to enforce mode.
-

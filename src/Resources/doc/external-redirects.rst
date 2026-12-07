@@ -38,7 +38,7 @@ You can log those (it's logged at warning level) by turning on logging:
         external_redirects:
             log: true
 
-You can abort (they are replaced by a 403 response) the redirects:
+You can abort the redirects (they are replaced by a 403 response):
 
 .. code-block:: yaml
 
@@ -89,8 +89,8 @@ subdomains if needed.
                 - twitter.com
                 - facebook.com
 
-If you have a controller that can redirect to another host, you can also use `ExternalRedirectResponse` to allow the
-redirect without having to configure the hosts globally. Any hosts passed to `ExternalRedirectResponse` are in
+If you have a controller that can redirect to another host, you can also use ``ExternalRedirectResponse`` to allow the
+redirect without having to configure the hosts globally. Any hosts passed to ``ExternalRedirectResponse`` are in
 addition to those already configured globally.
 
 .. code-block:: yaml
