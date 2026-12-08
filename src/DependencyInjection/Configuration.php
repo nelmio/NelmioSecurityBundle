@@ -327,6 +327,13 @@ final class Configuration implements ConfigurationInterface
                     ->end();
             } elseif (\in_array($type, [DirectiveSet::TYPE_URI_REFERENCE, DirectiveSet::TYPE_REPORTING_GROUP], true)) {
                 $children->scalarNode($name)
+                    ->validate()
+                        // Up to 3.9, true sent the directive without a value; 3.10 deprecated it
+                        ->ifTrue(static function ($v): bool {
+                            return true === $v;
+                        })
+                        ->thenInvalid(\sprintf('The "%s" directive requires the name of a reporting endpoint, got %%s.', $name))
+                    ->end()
                     ->end();
             } else {
                 $children

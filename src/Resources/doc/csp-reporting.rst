@@ -71,6 +71,9 @@ The above configuration sends the following headers:
   ``report-uri``. So when no ``report-uri`` is configured next to ``report-to``, the URL
   of the endpoint is also sent as ``report-uri``. Set ``report-uri`` yourself to send
   these browsers elsewhere.
+* The ``Reporting-Endpoints`` header goes on every main response, redirects and responses
+  that are not HTML included: ``csp.hosts``, ``csp.content_types`` and ``csp.request_matcher``
+  only restrict the policy. The header is harmless where no policy names its endpoints.
 
 The ``ContentSecurityPolicyController`` accepts both formats on the same route: the
 single report sent to ``report-uri``, and the batches of reports the Reporting API sends
@@ -115,5 +118,8 @@ This part of the configuration helps to filter noise collected by this endpoint:
                     '/^https?:\/\/\d+\.\d+\.\d+\.\d+(:\d+)*/': '*'
                     'maxcdn.bootstrapcdn.com': '*'
                     'www.gstatic.com': ['media-src', 'img-src']
+
+The ``browser_bugs`` filter drops the violations triggered by the extensions of Chrome, Firefox and
+Safari, and by the ``view-source`` page of Firefox.
 
 .. _`Reporting API`: https://www.w3.org/TR/reporting-1/

@@ -120,17 +120,30 @@ should read the page of each feature for detailed recommendations:
             abort: true
             log: true
 
+        # the endpoints browsers send their reports to, in the Reporting-Endpoints header;
+        # the path is the route of the report controller, see the violation reports page
+        reporting_endpoints:
+            csp-endpoint: '%router.request_context.base_url%/my-csp-report'
+
         # prevents inline scripts, unsafe eval, external scripts/images/styles/frames, etc
         csp:
             hosts: []
             content_types: []
             enforce:
                 level1_fallback: false
-                report-uri: '%router.request_context.base_url%/my-csp-report'
+                # also sent as report-uri, for the browsers that do not support report-to
+                report-to: csp-endpoint
                 default-src:
                     - 'none'
                 script-src:
                     - 'self'
+                # default-src does not cover these three
+                base-uri:
+                    - 'none'
+                form-action:
+                    - 'self'
+                frame-ancestors:
+                    - 'none'
                 upgrade-insecure-requests: true # defaults to false, upgrades HTTP requests to HTTPS transport
 
         # disables content type sniffing for script resources
@@ -148,14 +161,15 @@ should read the page of each feature for detailed recommendations:
                 - 'no-referrer'
                 - 'strict-origin-when-cross-origin'
 
-        # forces HTTPS handling, don't combine with flexible mode
-        # and make sure you have SSL working on your site before enabling this
-    #    forced_ssl:
-    #        hsts_max_age: 2592000 # 30 days
-    #        hsts_subdomains: true
-    #        redirect_status_code: 302 # default, switch to 301 for permanent redirects
+        # forces HTTPS and sends Strict-Transport-Security, don't combine with flexible mode;
+        # make sure HTTPS works on every page and subdomain first: browsers remember
+        # the header for hsts_max_age seconds
+        forced_ssl:
+            hsts_max_age: 31536000 # 1 year
+            hsts_subdomains: true
+            redirect_status_code: 302 # default, switch to 301 for permanent redirects
 
-        # flexible HTTPS handling, read the detailed config info
+        # flexible HTTPS handling instead of forced_ssl, read the detailed config info
         # and make sure you have SSL working on your site before enabling this
     #    flexible_ssl:
     #        cookie_name: auth

@@ -408,6 +408,37 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    /**
+     * Up to 3.9, `report-to: true` sent the directive without a value. 3.10 deprecated it, and 4.0 rejects it when the
+     * container is built, instead of failing on every response.
+     */
+    #[DataProvider('provideReportToSetToTrue')]
+    public function testReportToSetToTrueIsRejected(string $expectedMessage, string $config): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains($expectedMessage);
+
+        $this->processYamlConfiguration($config);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideReportToSetToTrue(): array
+    {
+        return [
+            'report-to in enforce' => ['Invalid configuration for path "nelmio_security.csp.enforce.report-to": The "report-to" directive requires the name of a reporting endpoint, got true.', "csp:\n  enforce:\n    report-to: true\n"],
+            'report-to in report' => ['Invalid configuration for path "nelmio_security.csp.report.report-to": The "report-to" directive requires the name of a reporting endpoint, got true.', "csp:\n  report:\n    report-to: true\n"],
+        ];
+    }
+
+    public function testReportToAcceptsTheNameOfAnEndpoint(): void
+    {
+        $config = $this->processYamlConfiguration("csp:\n  enforce:\n    report-to: csp-endpoint\n");
+
+        $this->assertSame('csp-endpoint', $this->getCspValue($config, 'enforce', 'report-to'));
+    }
+
     #[DataProvider('provideSameHeaderNames')]
     public function testCspNonceRequestHeadersMustDiffer(string $scriptHeader, string $styleHeader): void
     {

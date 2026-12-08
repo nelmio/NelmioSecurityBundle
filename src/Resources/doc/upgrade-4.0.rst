@@ -47,6 +47,12 @@ Content Security Policy
   ``object-src`` to restrict plugins and ``upgrade-insecure-requests`` to deal with mixed content.
 * The ``unsafe-allow-redirects`` keyword is not quoted automatically any more: it belonged to the
   ``navigate-to`` directive, which was removed from the specification. Remove it from your source lists.
+* Setting a directive that takes a value to ``true``, deprecated since 3.10, is no longer possible:
+  ``DirectiveSet::setDirective()`` and ``setDirectives()`` throw an ``InvalidArgumentException`` instead of
+  sending the directive without a value. Set a source list to ``'none'`` to allow nothing. The
+  configuration rejects ``report-to: true``: set ``report-to`` to the name of a reporting endpoint.
+  ``sandbox: true`` and the directives that take no value, such as ``upgrade-insecure-requests``, still
+  accept ``true``.
 * The constructor of ``ContentSecurityPolicyListener`` only accepts ``DirectiveSetBuilderInterface``
   instances for its first two arguments: passing a ``DirectiveSet``, deprecated since 3.5, is no longer
   possible. The internal ``LegacyDirectiveSetBuilder`` class has been removed.
