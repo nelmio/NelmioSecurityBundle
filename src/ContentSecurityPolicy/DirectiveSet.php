@@ -165,7 +165,23 @@ final class DirectiveSet
             trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Setting the "%s" CSP directive to true, which sends it without a value, is deprecated and will throw an exception in 4.0: %s.', $name, self::TYPE_SRC_LIST === self::$directiveNames[$name] ? 'set it to "\'none\'" instead, which allows nothing as well' : 'give it a value');
         }
 
+        // Up to 3.10, such a value is sent as it is: what follows the separator is read as another directive or policy
+        if (\is_string($value) && self::containsSeparator($value)) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'A ";", a "," or a line break in the value of the "%s" CSP directive is deprecated and will throw an exception in 4.0: ";" starts another directive and "," another policy. Set each directive on its own, and percent-encode these characters in a URL.', $name);
+        }
+
         $this->doSetDirective($name, $value);
+    }
+
+    /**
+     * Tells whether a directive value holds a character that ends it: ";" starts another directive,
+     * "," another policy, and a line break cannot be sent in a header.
+     *
+     * @internal
+     */
+    public static function containsSeparator(string $value): bool
+    {
+        return \strlen($value) !== strcspn($value, ";,\r\n");
     }
 
     /**

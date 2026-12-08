@@ -250,6 +250,13 @@ for the report-only policy):
 Values are written as in the header: sources separated by spaces, keywords in single quotes. Nonces
 and hashes are still added to the changed policy.
 
+.. caution::
+
+    A ``;`` in a value starts another directive, and a ``,`` another policy. When a value is built from
+    data you do not control, such as the host of a tenant, check that it is a host before adding it:
+    it could otherwise bring directives of its own. Setting a value that holds a ``;``, a ``,`` or a line
+    break is deprecated, and 4.0 refuses it.
+
 Turning the policy off
 ----------------------
 
