@@ -139,6 +139,15 @@ fills your logs with reports you know to be harmless, drop them with ``dismiss``
                 dismiss:
                     's3.amazonaws.com': '*'
 
+.. caution::
+
+    The filters tell noise from the content of a report, which its sender chooses. Their lists are public:
+    an attacker who starts an injected script with a text the ``injected_scripts`` filter knows (``var
+    lastpass_it``, ``Object.defineProperty``…), or loads it from a host the ``domains`` filter knows, has
+    its report dropped. The filters keep the logs readable, they are not a detection tool: turn them off
+    (``injected_scripts: false``, ``domains: false``) on the applications where the reports are watched
+    for intrusions, and drop the noise you have identified with ``dismiss`` instead.
+
 The ``browser_bugs`` filter drops the violations triggered by the extensions of Chrome, Firefox and
 Safari, and by the ``view-source`` page of Firefox.
 
