@@ -937,6 +937,10 @@ class ConfigurationTest extends TestCase
             'space' => ["'my endpoint'", '"my endpoint"'],
             'backslash' => ["'coop\\'", '"coop\\\\"'],
             'line break' => ['"coop\\nendpoint"', '"coop\\nendpoint"'],
+            // a block scalar ends with a line break
+            'trailing line break' => ['"coop\\n"', '"coop\\n"'],
+            // the name is shown as written
+            'slash' => ["'csp/coop endpoint'", '"csp/coop endpoint"'],
             'empty' => ["''", '""'],
         ];
     }
