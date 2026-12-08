@@ -127,8 +127,8 @@ one: a library that puts the nonce it was given on the styles it injects needs t
 .. caution::
 
     Sharing the nonce is deprecated since 3.10: 4.0 always gives scripts and styles distinct nonces, and
-    removes the ``shared`` option. A response that asks for both nonces while they are shared triggers a
-    deprecation.
+    only accepts ``false`` for the ``shared`` option. A response that asks for both nonces while they are
+    shared triggers a deprecation.
 
 .. code-block:: html+twig
 
