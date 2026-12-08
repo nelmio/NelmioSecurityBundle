@@ -118,6 +118,9 @@ set on the response is left untouched.
     is chosen by whoever builds the link to your page, and must not decide which rule applies.
     A percent-encoded character of the path is matched decoded as well, as the router reads it: ``^/admin``
     applies to ``/%61dmin``. So is the path that follows the front controller when the URL names it:
-    ``^/admin`` applies to ``/index.php/admin``.
+    ``^/admin`` applies to ``/index.php/admin``, and to ``/shop/admin`` when the application is installed in
+    ``/shop``. A pattern written with percent-encoded characters, or with the directory (``^/shop/admin``),
+    still matches. Before 3.9.1 these requests escaped the rule, and got the headers of the next one that
+    matched.
 
 .. _`obsolete`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options

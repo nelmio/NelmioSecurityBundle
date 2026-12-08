@@ -59,7 +59,7 @@ Strict isolation (required for SharedArrayBuffer):
                     coop: same-origin
                     corp: same-origin
 
-Path-based configuration with different policies:
+Path-based configuration with different policies (an empty ``paths`` list is refused):
 
 .. code-block:: yaml
 
@@ -154,7 +154,10 @@ no header is added to redirect responses.
     string is chosen by whoever builds the link to your page, and must not decide which rule applies.
     A percent-encoded character of the path is matched decoded as well, as the router reads it: ``^/admin``
     applies to ``/%61dmin``. So is the path that follows the front controller when the URL names it:
-    ``^/admin`` applies to ``/index.php/admin``.
+    ``^/admin`` applies to ``/index.php/admin``, and to ``/shop/admin`` when the application is installed in
+    ``/shop``. A pattern written with percent-encoded characters, or with the directory (``^/shop/admin``),
+    still matches. Before 3.9.1 the patterns were matched against the URL as requested, query string
+    included: a pattern that relies on the query string no longer matches.
 
 Header descriptions:
 

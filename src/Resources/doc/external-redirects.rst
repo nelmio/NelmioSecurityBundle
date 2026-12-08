@@ -49,7 +49,7 @@ You can abort the redirects (they are replaced by a 403 response):
             abort: true
 
 Or you can override them, replacing the redirect's ``Location`` header by a
-route name or another URL:
+route name or another URL (``abort`` and ``override`` cannot be combined):
 
 .. code-block:: yaml
 
