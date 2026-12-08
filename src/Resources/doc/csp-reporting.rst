@@ -83,6 +83,11 @@ as a ``ReportEvent`` and logged, with its fields renamed to the ``report-uri`` o
 (``blockedURL`` becomes ``blocked-uri``, and so on). The reports of other types, such as the
 violations of the cross-origin isolation policies sent to the same endpoint, are ignored.
 
+The endpoint is public: anyone can post reports to it. A batch is therefore read up to its first 100
+CSP violations (``Report::MAX_REPORTS_PER_REQUEST``), far more than the batch of a browser holds; the
+following ones are ignored. Limit the size of the request body and the rate of the requests on your web
+server as you would for any public endpoint.
+
 To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
 formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
 one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single
@@ -118,6 +123,21 @@ This part of the configuration helps to filter noise collected by this endpoint:
                     '/^https?:\/\/\d+\.\d+\.\d+\.\d+(:\d+)*/': '*'
                     'maxcdn.bootstrapcdn.com': '*'
                     'www.gstatic.com': ['media-src', 'img-src']
+
+The ``domains`` filter drops the violations naming the hosts of browser extensions, proxies and injected
+advertisements. It keeps the ones naming a host on which anyone can publish a script, such as a storage
+bucket (``s3.amazonaws.com``), a code hosting service (``github.com``) or a tag manager
+(``www.googletagmanager.com``): such a report may be the trace of an injection. If one of these hosts
+fills your logs with reports you know to be harmless, drop them with ``dismiss``:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            report_endpoint:
+                dismiss:
+                    's3.amazonaws.com': '*'
 
 The ``browser_bugs`` filter drops the violations triggered by the extensions of Chrome, Firefox and
 Safari, and by the ``view-source`` page of Firefox.

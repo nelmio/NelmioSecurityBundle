@@ -324,6 +324,13 @@ final class Configuration implements ConfigurationInterface
                             ->ifString()
                             ->then(static function (string $value): array { return [$value]; })
                         ->end()
+                        ->validate()
+                            ->always(static function (array $values) use ($name): array {
+                                self::assertNoDirectiveSeparator($name, $values);
+
+                                return $values;
+                            })
+                        ->end()
                     ->end();
             } elseif (\in_array($type, [DirectiveSet::TYPE_URI_REFERENCE, DirectiveSet::TYPE_REPORTING_GROUP], true)) {
                 $children->scalarNode($name)
@@ -334,16 +341,45 @@ final class Configuration implements ConfigurationInterface
                         })
                         ->thenInvalid(\sprintf('The "%s" directive requires the name of a reporting endpoint, got %%s.', $name))
                     ->end()
+                    ->validate()
+                        ->always(static function ($v) use ($name) {
+                            self::assertNoDirectiveSeparator($name, [$v]);
+
+                            return $v;
+                        })
+                    ->end()
                     ->end();
             } else {
                 $children
                     ->arrayNode($name)
                         ->scalarPrototype()->end()
+                        ->validate()
+                            ->always(static function (array $values) use ($name): array {
+                                self::assertNoDirectiveSeparator($name, $values);
+
+                                return $values;
+                            })
+                        ->end()
                     ->end();
             }
         }
 
         return $children->end();
+    }
+
+    /**
+     * Refuses the values that hold a ";", a "," or a line break: what follows the separator
+     * would be read as another directive or another policy.
+     *
+     * @param array<mixed> $values
+     */
+    private static function assertNoDirectiveSeparator(string $directive, array $values): void
+    {
+        foreach ($values as $value) {
+            if (\is_string($value) && DirectiveSet::containsSeparator($value)) {
+                throw new \InvalidArgumentException(\sprintf('A value of the "%s" directive must not hold a ";", a "," or a line break: ";" starts another directive and "," another policy. Set each directive on its own, and percent-encode these characters in a URL.', $directive));
+            }
+        }
     }
 
     /**
@@ -743,6 +779,19 @@ final class Configuration implements ConfigurationInterface
                         })
                         ->thenInvalid('Possible header values are *, self, src or a valid url starting with https:// got: %s')
                     ->end()
+                    ->validate()
+                        // The check above accepts a list as soon as one of its values is valid
+                        ->ifTrue(static function ($values): bool {
+                            foreach (\is_array($values) ? $values : [] as $value) {
+                                if (!self::isPermissionsPolicyAllowlistValue($value)) {
+                                    return true;
+                                }
+                            }
+
+                            return false;
+                        })
+                        ->thenInvalid('Each value of an allowlist must be "*", "self", "src" or an origin starting with "http://" or "https://", without space, quote or backslash, got %s')
+                    ->end()
                 ->end();
         }
 
@@ -750,5 +799,18 @@ final class Configuration implements ConfigurationInterface
             ->end()
             ->end()
             ->end();
+    }
+
+    /**
+     * An origin is sent between double quotes: a space, a quote or a backslash would end it,
+     * and what follows would be read as another value or another directive.
+     */
+    private static function isPermissionsPolicyAllowlistValue(mixed $value): bool
+    {
+        if (\in_array($value, Mapping::ALLOWED_VALUES, true)) {
+            return true;
+        }
+
+        return \is_string($value) && 1 === preg_match('#^https?://[^\s"\\\\]+$#D', $value);
     }
 }

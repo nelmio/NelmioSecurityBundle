@@ -53,6 +53,10 @@ Content Security Policy
   configuration rejects ``report-to: true``: set ``report-to`` to the name of a reporting endpoint.
   ``sandbox: true`` and the directives that take no value, such as ``upgrade-insecure-requests``, still
   accept ``true``.
+* A ``;``, a ``,`` or a line break in the value of a directive, deprecated since 3.10, is no longer
+  accepted: the configuration rejects it, and ``DirectiveSet::setDirective()`` and ``setDirectives()``
+  throw an ``InvalidArgumentException``. A ``;`` starts another directive and a ``,`` another policy: set
+  each directive on its own, and percent-encode these characters in a URL (``%3B`` and ``%2C``).
 * The constructor of ``ContentSecurityPolicyListener`` only accepts ``DirectiveSetBuilderInterface``
   instances for its first two arguments: passing a ``DirectiveSet``, deprecated since 3.5, is no longer
   possible. The internal ``LegacyDirectiveSetBuilder`` class has been removed.
@@ -79,6 +83,9 @@ Permissions Policy
 * The ``interest_cohort`` directive, deprecated since 3.10, has been removed: it controlled FLoC, an
   experiment Chrome ended in 2021. Remove it from ``permissions_policy.policies``, whatever its value: the
   configuration now rejects it.
+* An allowlist holding a value that is neither ``*``, ``self``, ``src`` nor an origin starting with
+  ``http://`` or ``https://``, without space, quote or backslash, deprecated since 3.10, is no longer
+  accepted: the configuration rejects it, even when the other values of the list are valid.
 
 XSS Protection
 --------------

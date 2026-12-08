@@ -72,6 +72,11 @@ hostnames as regular expressions:
             hosts:
                 - '\.example\.org$'
 
+.. caution::
+
+    A host pattern matches anywhere in the host name unless you anchor it: ``example\.org`` also matches
+    ``example.org.attacker.test``. Start it with ``^`` or ``\.`` and end it with ``$``, and escape the dots.
+
 To change the way the redirect is done to a permanent redirect for example, you can set:
 
 .. code-block:: yaml

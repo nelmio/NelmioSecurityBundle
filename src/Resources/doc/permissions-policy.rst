@@ -73,6 +73,9 @@ Supported directive values:
 * ``['src']`` - Allows the feature for the same origin as the src attribute (iframe context)
 * ``['https://example.com']`` - Allows the feature for specific origins (URLs must be quoted)
 
+An origin starts with ``http://`` or ``https://`` and holds no space, quote or backslash. Any other value
+is refused.
+
 Common permissions policies:
 
 .. code-block:: yaml

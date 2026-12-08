@@ -15,11 +15,24 @@ Changes in behavior
 * When the DebugBundle is installed, a response carrying the output of ``dump()`` is sent without a
   Content Security Policy, so that the dump can be displayed. This only happens in your development
   environment.
+* The ``paths`` patterns of ``cross_origin_isolation`` are matched against the path of the request,
+  without its query string, as those of ``clickjacking`` are since 3.9.1: a link could select a rule
+  with its query string. A pattern that relies on the query string no longer matches.
+* The ``paths`` patterns of ``clickjacking`` and ``cross_origin_isolation`` are also matched against the
+  decoded path, as the router reads it: ``/%61dmin`` now gets the headers of the ``^/admin`` rule. A
+  pattern written with percent-encoded characters still matches.
 * With the ``browser_bugs`` filter, on by default, the report endpoint drops the violations triggered by
   Chrome extensions: they no longer show up in your logs.
 * The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
   drops the false positives of Firefox 48 and older, released in 2016. The other browser bugs it knows
   are still dropped.
+* The ``domains`` filter of the report endpoint, on by default, no longer drops the violations naming
+  a host on which anyone can publish a script, or that redirects to one: ``s3.amazonaws.com``,
+  ``s3-us-west-1.amazonaws.com``, ``s3.eu-central-1.amazonaws.com``, ``commondatastorage.googleapis.com``,
+  ``googledrive.com``, ``github.com``, ``rawgit.com``, ``www.googletagmanager.com``, ``*.blogspot.com`` and
+  ``bit.ly``. Such a report may be the trace of an injection, and now shows up in your logs. To keep
+  dropping the reports of one of these hosts, list it under ``csp.report_endpoint.dismiss``, see
+  :doc:`/csp-reporting`.
 * Leaving ``signed_cookie.hash_algo`` out no longer triggers a deprecation, as in 3.9.1. The deprecation,
   added in 3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays
   the default, and the cookies signed so far stay valid.
@@ -30,7 +43,8 @@ Changes in behavior
   the other keywords. Written without quotes, they used to be sent as host names, which matched nothing.
 * The report endpoint accepts the batches of reports of the Reporting API (``application/reports+json``),
   which it used to refuse with a 400 response. If a ``report-to`` directive of yours already named it,
-  these violations now go through the filters, are dispatched and logged. See :doc:`/csp-reporting`.
+  these violations now go through the filters, are dispatched and logged, up to the first 100 of a
+  batch. See :doc:`/csp-reporting`.
 
 New features
 ------------
@@ -102,6 +116,11 @@ Content Security Policy
   for ``report-to: true`` in the configuration: set ``report-to`` to the name of a reporting endpoint.
   ``sandbox: true`` and the directives that take no value, such as ``upgrade-insecure-requests``, are
   not concerned.
+* A ``;``, a ``,`` or a line break in the value of a directive is deprecated, in the configuration and
+  with ``DirectiveSet::setDirective()`` or ``setDirectives()``: the value is sent as it is, as in 3.9, and
+  4.0 refuses it. A ``;`` starts another directive and a ``,`` another policy, so a value built from data
+  you do not control, such as the host of a tenant, could add directives of its own. Set each directive
+  on its own, and percent-encode these characters in a URL (``%3B`` and ``%2C``).
 * The ``$tag`` argument of the ``Nelmio\SecurityBundle\Twig\Node\CSPNode`` constructor, its third one, is
   removed in 4.0, which requires Twig 3.21: Twig sets the tag of a node itself since version 3.12, and the
   bundle already ignores the argument with these versions. If you build this node yourself, the arguments
@@ -113,6 +132,10 @@ Permissions Policy
 * The ``interest_cohort`` directive is deprecated: it controlled FLoC, an experiment Chrome ended in
   2021, and browsers now report it as an unrecognized feature. Remove it from your configuration,
   whatever its value.
+* An allowlist holding a value that is neither ``*``, ``self``, ``src`` nor an origin starting with
+  ``http://`` or ``https://`` is deprecated, and so is an origin holding a space, a quote or a backslash:
+  4.0 refuses them. Until then such a list is accepted as soon as one of its values is valid, and the
+  other ones are sent between quotes, where browsers ignore them.
 
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

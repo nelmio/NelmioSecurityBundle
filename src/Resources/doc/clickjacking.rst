@@ -84,6 +84,11 @@ Apply to certain hosts, given as regular expressions:
                 - '^foo\.com$'
                 - '\.example\.org$'
 
+.. caution::
+
+    A host pattern matches anywhere in the host name unless you anchor it: ``example\.org`` also matches
+    ``example.org.attacker.test``. Start it with ``^`` or ``\.`` and end it with ``$``, and escape the dots.
+
 You can also of course only deny a few critical URLs, while leaving the rest alone:
 
 .. code-block:: yaml
@@ -106,5 +111,7 @@ set on the response is left untouched.
 
     The ``paths`` patterns are matched against the path of the request, without its query string: the query string
     is chosen by whoever builds the link to your page, and must not decide which rule applies.
+    A percent-encoded character of the path is matched decoded as well, as the router reads it: ``^/admin``
+    applies to ``/%61dmin``.
 
 .. _`obsolete`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options

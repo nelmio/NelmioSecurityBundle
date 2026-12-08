@@ -736,6 +736,85 @@ class DirectiveSetTest extends TestCase
         $directiveSet->setDirective('script-src', true);
     }
 
+    /**
+     * A ";" starts another directive and a "," another policy: a value holding one says more than its directive.
+     */
+    #[DataProvider('provideValuesWithASeparator')]
+    public function testValueWithASeparatorIsRejected(string $name, string $value): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains(\sprintf('The value of the CSP directive "%s" must not hold a ";", a "," or a line break: ";" starts another directive and "," another policy.', $name));
+
+        $directiveSet->setDirective($name, $value);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideValuesWithASeparator(): array
+    {
+        return [
+            'another directive' => ['img-src', "'self' https://tenant.example; script-src *"],
+            'another policy' => ['script-src', "'self', default-src *"],
+            'line feed' => ['img-src', "'self'\nhttps://tenant.example"],
+            'carriage return' => ['img-src', "'self'\rhttps://tenant.example"],
+            'report-uri' => ['report-uri', '/csp/report?a=1;b=2'],
+            'report-to' => ['report-to', 'csp-endpoint; script-src *'],
+            'trailing separator' => ['default-src', "'self';"],
+        ];
+    }
+
+    public function testSetDirectivesRejectsAValueWithASeparator(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('The value of the CSP directive "img-src" must not hold a ";", a "," or a line break');
+
+        $directiveSet->setDirectives(['default-src' => "'self'", 'img-src' => '*; script-src *']);
+    }
+
+    public function testFromConfigRejectsAValueWithASeparator(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('The value of the CSP directive "default-src" must not hold a ";", a "," or a line break');
+
+        DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
+            'level1_fallback' => false,
+            'default-src' => ["'self'; script-src *"],
+        ]], 'enforce');
+    }
+
+    /**
+     * @param string|true $value
+     */
+    #[DataProvider('provideValuesWithoutSeparator')]
+    public function testValueWithoutSeparatorIsAccepted(string $name, $value, string $expectedHeader): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet->setDirective($name, $value);
+
+        $this->assertSame($expectedHeader, $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * @return array<string, array{string, string|true, string}>
+     */
+    public static function provideValuesWithoutSeparator(): array
+    {
+        return [
+            'source list' => ['script-src', "'self' https://cdn.example.com:443/js/ 'nonce-abc+/=' 'sha256-abc+/=' data: wss://*.example.com", "script-src 'self' https://cdn.example.com:443/js/ 'nonce-abc+/=' 'sha256-abc+/=' data: wss://*.example.com"],
+            'encoded separators in a URL' => ['report-uri', '/csp/report?a=1%3Bb=2%2Cc', 'report-uri /csp/report?a=1%3Bb=2%2Cc'],
+            'several report URLs' => ['report-uri', '/csp/report https://report.example.com/csp?a=b&c=d', 'report-uri /csp/report https://report.example.com/csp?a=b&c=d'],
+            'tab between sources' => ['img-src', "'self'\thttps://tenant.example", "img-src 'self'\thttps://tenant.example"],
+            'no value' => ['upgrade-insecure-requests', true, 'upgrade-insecure-requests'],
+            'sandbox without value' => ['sandbox', true, 'sandbox'],
+            'empty value' => ['img-src', '', ''],
+        ];
+    }
+
     public function testSandboxCanBeSetWithoutValue(): void
     {
         $directiveSet = new DirectiveSet(new PolicyManager());

@@ -140,6 +140,17 @@ final class DirectiveSet
     }
 
     /**
+     * Tells whether a directive value holds a character that ends it: ";" starts another directive,
+     * "," another policy, and a line break cannot be sent in a header.
+     *
+     * @internal
+     */
+    public static function containsSeparator(string $value): bool
+    {
+        return \strlen($value) !== strcspn($value, ";,\r\n");
+    }
+
+    /**
      * @param array<string, string|true> $directives
      */
     public function setDirectives(array $directives): void
@@ -259,6 +270,9 @@ final class DirectiveSet
             }
             $this->directiveValues[$name] = true;
         } elseif ('' !== $value) {
+            if (self::containsSeparator($value)) {
+                throw new \InvalidArgumentException(\sprintf('The value of the CSP directive "%s" must not hold a ";", a "," or a line break: ";" starts another directive and "," another policy.', $name));
+            }
             $this->directiveValues[$name] = $value;
         } else {
             unset($this->directiveValues[$name]);

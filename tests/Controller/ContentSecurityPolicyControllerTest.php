@@ -53,6 +53,20 @@ class ContentSecurityPolicyControllerTest extends TestCase
         $this->assertSame('warning', $this->logs[0]['level']);
     }
 
+    public function testAnOversizedReportingApiBatchIsHandledUpToTheLimit(): void
+    {
+        $batch = [];
+        for ($i = 0; $i < 250; ++$i) {
+            $batch[] = ['type' => 'csp-violation', 'body' => ['blockedURL' => \sprintf('https://evil.example.com/%d.js', $i), 'effectiveDirective' => 'script-src-elem']];
+        }
+
+        $response = $this->createController()->indexAction($this->createReportingApiRequest($batch));
+
+        $this->assertSame(204, $response->getStatusCode());
+        $this->assertCount(100, $this->dispatched);
+        $this->assertCount(100, $this->logs);
+    }
+
     public function testAReportingApiBatchWithoutCspViolationIsAccepted(): void
     {
         $response = $this->createController()->indexAction($this->createReportingApiRequest([
