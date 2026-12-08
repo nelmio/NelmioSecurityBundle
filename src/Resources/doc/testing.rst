@@ -12,6 +12,9 @@ responses in your functional tests, so that such a change breaks the build.
 Usage
 -----
 
+The assertions are PHPUnit constraints, run by the PHPUnit of your application: they work with PHPUnit
+9.6 to 13. The bundle does not require PHPUnit itself.
+
 Add the ``SecurityHeadersAssertionsTrait`` to a test case extending ``WebTestCase``. The assertions apply
 to the last response of the client:
 
