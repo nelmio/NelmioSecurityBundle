@@ -148,6 +148,14 @@ Content Security Policy
   bundle already ignores the argument with these versions. If you build this node yourself, the arguments
   that follow it move up one position. Nothing reports this one at runtime.
 
+Clickjacking
+~~~~~~~~~~~~
+
+* The ``ALLOW-FROM`` value of the ``clickjacking.paths`` options is deprecated, and 4.0 refuses it:
+  browsers ignore an ``X-Frame-Options`` header holding it, so any site can display these pages in a
+  frame. Set these paths to ``ALLOW``, and list the sites allowed to frame them in the
+  ``frame-ancestors`` directive of the Content Security Policy. See :doc:`/clickjacking`.
+
 Permissions Policy
 ~~~~~~~~~~~~~~~~~~
 
