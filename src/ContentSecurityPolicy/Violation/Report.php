@@ -304,7 +304,8 @@ final class Report
      *
      * The keys are renamed to the ones of the report-uri payload, so that the noise detectors,
      * the log formatters and the event listeners handle both formats alike.
-     * The values that do not have the expected type are left out.
+     * The values that do not have the expected type are left out, the other ones and the user agent
+     * are cut at {@see MAX_VALUE_LENGTH} bytes: a report of a batch brings its own user agent.
      *
      * @param array<mixed> $body
      */
@@ -331,7 +332,7 @@ final class Report
         /** @phpstan-var ReportData $reportData */
         $reportData = $data;
 
-        return new self($reportData, $userAgent);
+        return new self($reportData, null === $userAgent ? null : self::cut($userAgent));
     }
 
     /**

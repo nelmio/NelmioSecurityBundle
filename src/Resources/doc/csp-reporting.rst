@@ -92,7 +92,8 @@ The endpoint is public, and what it receives reaches the log context and the ``R
 A report therefore only keeps the fields the specification defines (``document-uri``, ``referrer``,
 ``blocked-uri``, ``effective-directive``, ``violated-directive``, ``original-policy``, ``disposition``,
 ``script-sample``, ``source-file``, ``status-code``, ``line-number`` and ``column-number``), when they
-have the expected type, with values cut at 8192 bytes.
+have the expected type, with values cut at 8192 bytes. The user agent each report of the Reporting API
+brings is cut the same way.
 
 To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
 formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
