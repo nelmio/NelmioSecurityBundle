@@ -36,7 +36,8 @@ Changes in behavior
   the other keywords. Written without quotes, they used to be sent as host names, which matched nothing.
 * The report endpoint accepts the batches of reports of the Reporting API (``application/reports+json``),
   which it used to refuse with a 400 response. If a ``report-to`` directive of yours already named it,
-  these violations now go through the filters, are dispatched and logged. See :doc:`/csp-reporting`.
+  these violations now go through the filters, are dispatched and logged, up to the first 100 of a
+  batch. See :doc:`/csp-reporting`.
 
 New features
 ------------
