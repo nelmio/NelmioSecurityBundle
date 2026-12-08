@@ -893,6 +893,76 @@ class ConfigurationTest extends TestCase
         );
     }
 
+    /**
+     * Up to 3.9, an allowlist was accepted as soon as one of its values was valid. It still is, with a deprecation.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideAllowlistsWithAnInvalidValue
+     */
+    public function testPermissionsPolicyWithAnInvalidValueNextToAValidOneIsDeprecated(string $yamlAllowlist, string $reportedValue): void
+    {
+        $config = null;
+
+        $deprecations = $this->collectDeprecations(function () use ($yamlAllowlist, &$config): void {
+            $config = $this->processYamlConfiguration(
+                "permissions_policy:\n".
+                "  enabled: true\n".
+                "  policies:\n".
+                "    camera: $yamlAllowlist\n"
+            );
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: The value %s of the "nelmio_security.permissions_policy.policies.camera" option is deprecated and will not be accepted anymore in 4.0: each value of an allowlist must be "*", "self", "src" or an origin starting with "http://" or "https://", without space, quote or backslash.', $reportedValue),
+        ], $deprecations);
+        $this->assertIsArray($config);
+        $this->assertIsArray($config['permissions_policy']);
+        $this->assertIsArray($config['permissions_policy']['policies']);
+        $this->assertIsArray($config['permissions_policy']['policies']['camera']);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideAllowlistsWithAnInvalidValue(): array
+    {
+        return [
+            'unknown keyword after a valid value' => ["['self', 'invalid-value']", '"invalid-value"'],
+            'host without scheme after a valid value' => ["['https://example.com', 'example.org']", '"example.org"'],
+            'integer after a valid value' => ["['self', 123]", '123'],
+            'origin closing its quotes' => ['[\'https://example.com", geolocation=(*), usb=("\']', '"https://example.com\", geolocation=(*), usb=(\""'],
+            'origin with a space' => ["['https://example.com https://example.org']", '"https://example.com https://example.org"'],
+            'origin with a backslash' => ["['self', 'https://example.com\\']", '"https://example.com\\\\"'],
+        ];
+    }
+
+    public function testPermissionsPolicyWithValidAllowlistsIsNotDeprecated(): void
+    {
+        $config = null;
+
+        $deprecations = $this->collectDeprecations(function () use (&$config): void {
+            $config = $this->processYamlConfiguration(
+                "permissions_policy:\n".
+                "  enabled: true\n".
+                "  policies:\n".
+                "    camera: []\n".
+                "    microphone: ['self']\n".
+                "    geolocation: ['*']\n".
+                "    fullscreen: ['src']\n".
+                "    payment: ['self', 'https://payments.example.com', 'https://*.example.org:8443', 'http://localhost:8000']\n".
+                "    usb: default\n".
+                "    midi: ~\n"
+            );
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertIsArray($config);
+        $this->assertIsArray($config['permissions_policy']);
+        $this->assertIsArray($config['permissions_policy']['policies']);
+        $this->assertSame(['self', 'https://payments.example.com', 'https://*.example.org:8443', 'http://localhost:8000'], $config['permissions_policy']['policies']['payment']);
+    }
+
     public function testPermissionsPolicyWithNonStringValueInList(): void
     {
         $this->expectException(InvalidConfigurationException::class);
