@@ -137,6 +137,17 @@ Combine Report-Only with reporting endpoint (test and monitor):
 The first path matching the request applies. Only the headers set for that path are sent, and
 no header is added to redirect responses.
 
+.. note::
+
+    The ``paths`` patterns are matched against the path of the request, without its query string: the query
+    string is chosen by whoever builds the link to your page, and must not decide which rule applies.
+    A percent-encoded character of the path is matched decoded as well, as the router reads it: ``^/admin``
+    applies to ``/%61dmin``. So is the path that follows the front controller when the URL names it:
+    ``^/admin`` applies to ``/index.php/admin``, and to ``/shop/admin`` when the application is installed in
+    ``/shop``. A pattern written with percent-encoded characters, or with the directory (``^/shop/admin``),
+    still matches. Before 3.9.1 the patterns were matched against the URL as requested, query string
+    included: a pattern that relies on the query string no longer matches.
+
 Header descriptions:
 
 **Cross-Origin-Embedder-Policy (COEP)**
