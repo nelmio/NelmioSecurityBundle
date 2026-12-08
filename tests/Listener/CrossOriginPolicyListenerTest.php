@@ -74,6 +74,42 @@ class CrossOriginPolicyListenerTest extends ListenerTestCase
         yield 'a pattern written encoded still matches' => [$encodedPattern, '/caf%C3%A9', 'same-origin-allow-popups'];
     }
 
+    /**
+     * The router reads the path that follows the front controller: naming the front controller in the URL
+     * must not move the request to another rule.
+     *
+     * @param array<string, array{coop: string}> $paths
+     */
+    #[DataProvider('provideFrontControllerPaths')]
+    public function testFrontControllerInTheUrlDoesNotEscapeTheRule(array $paths, string $uri, string $scriptName, ?string $expected): void
+    {
+        $request = Request::create($uri, 'GET', [], [], [], ['SCRIPT_NAME' => $scriptName, 'SCRIPT_FILENAME' => '/srv/public'.$scriptName]);
+        $response = new Response();
+
+        (new CrossOriginPolicyListener($paths))->onKernelResponse($this->createResponseEvent($request, true, $response));
+
+        $this->assertSame($expected, $response->headers->get('Cross-Origin-Opener-Policy'));
+    }
+
+    public static function provideFrontControllerPaths(): iterable
+    {
+        $protectedSection = ['^/admin' => ['coop' => 'same-origin']];
+
+        yield 'without front controller' => [$protectedSection, '/admin/users', '/index.php', 'same-origin'];
+        yield 'front controller in the URL' => [$protectedSection, '/index.php/admin/users', '/index.php', 'same-origin'];
+        yield 'front controller and encoded path' => [$protectedSection, '/index.php/%61dmin/users', '/index.php', 'same-origin'];
+        yield 'front controller and query string' => [$protectedSection, '/index.php/admin/users?a=b', '/index.php', 'same-origin'];
+        yield 'application in a directory' => [$protectedSection, '/shop/admin/users', '/shop/index.php', 'same-origin'];
+        yield 'front controller, another path' => [$protectedSection, '/index.php/public', '/index.php', null];
+        yield 'front controller, pattern in the query string' => [$protectedSection, '/index.php/public?/admin', '/index.php', null];
+
+        // a pattern written for the whole path of an application installed in a directory still matches
+        $wholePath = ['^/shop/admin' => ['coop' => 'same-origin']];
+
+        yield 'pattern with the directory' => [$wholePath, '/shop/admin/users', '/shop/index.php', 'same-origin'];
+        yield 'pattern with the directory, another path' => [$wholePath, '/shop/public', '/shop/index.php', null];
+    }
+
     public function testEmptyPathIsMatchedAsTheRoot(): void
     {
         $listener = new CrossOriginPolicyListener(['^/$' => ['corp' => 'same-site']]);
