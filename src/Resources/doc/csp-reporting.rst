@@ -93,6 +93,11 @@ CSP violations (``Report::MAX_REPORTS_PER_REQUEST``), far more than the batch of
 following ones are ignored. Limit the size of the request body and the rate of the requests on your web
 server as you would for any public endpoint.
 
+.. deprecated:: 3.10
+
+    Reading a request of more than 1 MiB (``Report::MAX_BODY_LENGTH``) is deprecated: 4.0 answers it with
+    a ``413`` status code, without reading it.
+
 A report sent to ``report-uri`` is kept as the client sent it, with any field it holds, whatever its
 size and structure, and all of it reaches the log context and the ``ReportEvent`` listeners. Set
 ``known_fields_only`` to keep the fields the specification defines only (``document-uri``, ``referrer``,
