@@ -146,6 +146,7 @@ final class DirectiveSet
     public function getDirective(string $name)
     {
         $this->checkDirectiveName($name);
+        self::reportDeprecatedDirective($name);
 
         if (\array_key_exists($name, $this->directiveValues)) {
             return $this->directiveValues[$name];
@@ -160,13 +161,7 @@ final class DirectiveSet
     public function setDirective(string $name, $value): void
     {
         $this->checkDirectiveName($name);
-
-        // A directive without value is only sent when set to true, the others when not empty
-        $isSent = self::TYPE_NO_VALUE === self::$directiveNames[$name] ? true === $value : '' !== $value;
-
-        if (isset(self::$deprecatedDirectives[$name]) && $isSent) {
-            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, self::$deprecatedDirectives[$name]);
-        }
+        self::reportDeprecatedDirective($name);
 
         // Up to 3.9, any directive set to true was sent without a value, as the directives that take none
         if (true === $value && !\in_array(self::$directiveNames[$name], [self::TYPE_NO_VALUE, self::TYPE_SANDBOX], true)) {
@@ -317,6 +312,16 @@ final class DirectiveSet
     public static function getDeprecatedNames(): array
     {
         return self::$deprecatedDirectives;
+    }
+
+    /**
+     * 4.0 refuses the name of a removed directive whatever the call: clearing or reading one is reported too.
+     */
+    private static function reportDeprecatedDirective(string $name): void
+    {
+        if (isset(self::$deprecatedDirectives[$name])) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, self::$deprecatedDirectives[$name]);
+        }
     }
 
     /**
