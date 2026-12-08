@@ -81,12 +81,13 @@ final class ClickjackingListener extends AbstractContentTypeRestrictableListener
             $currentPath = '/';
         }
 
-        // The router decodes the path: the rules are matched against the decoded path as well,
-        // otherwise an encoded character would move the request out of the rule written for its path
-        $decodedPath = rawurldecode($currentPath);
+        // The router decodes the path, and reads the one that follows the front controller: the rules are
+        // matched against these as well, otherwise an encoded character or the name of the front controller
+        // in the URL would move the request out of the rule written for its path
+        $candidates = array_unique([$currentPath, rawurldecode($currentPath), rawurldecode($request->getPathInfo())]);
 
         foreach ($this->paths as $path => $options) {
-            if (1 === preg_match('{'.$path.'}i', $currentPath) || ($decodedPath !== $currentPath && 1 === preg_match('{'.$path.'}i', $decodedPath))) {
+            if (self::matchesOneOf($path, $candidates)) {
                 if ('ALLOW' === $options['header']) {
                     $response->headers->remove('X-Frame-Options');
                 } else {
@@ -96,5 +97,19 @@ final class ClickjackingListener extends AbstractContentTypeRestrictableListener
                 return;
             }
         }
+    }
+
+    /**
+     * @param array<string> $candidates
+     */
+    private static function matchesOneOf(string $pattern, array $candidates): bool
+    {
+        foreach ($candidates as $candidate) {
+            if (1 === preg_match('{'.$pattern.'}i', $candidate)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
