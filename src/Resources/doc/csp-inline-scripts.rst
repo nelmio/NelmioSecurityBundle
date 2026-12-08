@@ -84,6 +84,14 @@ message digest and add it to the response CSP header::
         }
     </style>");
 
+.. caution::
+
+    The digest is computed on the rendered content, variables included: whatever ends up between the tags
+    is allowed to run. The policy therefore does not protect against a value injected into such a block.
+    Only print values you control there, encode them for JavaScript or CSS (``{{ value|json_encode|raw }}``,
+    ``{{ value|e('js') }}``, ``{{ value|e('css') }}``), or pass the data in an attribute of an HTML element
+    and read it from a static script.
+
 Nonce for inline script handling
 --------------------------------
 
@@ -158,6 +166,13 @@ which is autowirable::
 
 ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are autowirable as well, should you need to
 generate a nonce or a hash outside of the current response.
+
+.. caution::
+
+    A nonce protects a page as long as it cannot be guessed, so it must change with each response. A
+    response stored by a shared cache (a reverse proxy, a CDN, the Symfony HTTP cache) is served with the
+    same nonce to every visitor, in its markup and in its header: do not let such a cache store the pages
+    that use ``csp_nonce()``, or use the message digests above for them, which do not change.
 
 .. versionadded:: 3.10
 
