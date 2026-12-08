@@ -113,6 +113,10 @@ Permissions Policy
 * The ``interest_cohort`` directive is deprecated: it controlled FLoC, an experiment Chrome ended in
   2021, and browsers now report it as an unrecognized feature. Remove it from your configuration,
   whatever its value.
+* An allowlist holding a value that is neither ``*``, ``self``, ``src`` nor an origin starting with
+  ``http://`` or ``https://`` is deprecated, and so is an origin holding a space, a quote or a backslash:
+  4.0 refuses them. Until then such a list is accepted as soon as one of its values is valid, and the
+  other ones are sent between quotes, where browsers ignore them.
 
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

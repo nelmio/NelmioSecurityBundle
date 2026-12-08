@@ -807,6 +807,18 @@ final class Configuration implements ConfigurationInterface
                         return true;
                     })
                     ->thenInvalid('Possible header values are *, self, src or a valid url starting with https:// got: %s')
+                ->end()
+                ->validate()
+                    // Up to 3.10, a list is accepted as soon as one of its values is valid: the other ones are reported
+                    ->always(static function ($values) use ($configKey) {
+                        foreach (\is_array($values) ? $values : [] as $value) {
+                            if (!self::isPermissionsPolicyAllowlistValue($value)) {
+                                trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The value %s of the "nelmio_security.permissions_policy.policies.%s" option is deprecated and will not be accepted anymore in 4.0: each value of an allowlist must be "*", "self", "src" or an origin starting with "http://" or "https://", without space, quote or backslash.', json_encode($value, \JSON_UNESCAPED_SLASHES | \JSON_PARTIAL_OUTPUT_ON_ERROR), $configKey);
+                            }
+                        }
+
+                        return $values;
+                    })
                 ->end();
         }
 
@@ -814,5 +826,20 @@ final class Configuration implements ConfigurationInterface
             ->end()
             ->end()
             ->end();
+    }
+
+    /**
+     * An origin is sent between double quotes: a space, a quote or a backslash would end it,
+     * and what follows would be read as another value or another directive.
+     *
+     * @param mixed $value
+     */
+    private static function isPermissionsPolicyAllowlistValue($value): bool
+    {
+        if (\in_array($value, Mapping::ALLOWED_VALUES, true)) {
+            return true;
+        }
+
+        return \is_string($value) && 1 === preg_match('#^https?://[^\s"\\\\]+$#D', $value);
     }
 }
