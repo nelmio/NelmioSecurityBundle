@@ -114,6 +114,12 @@ of element, so a nonce exposed in a ``<style>`` element cannot be used to run a 
 element the nonce of its kind, and each library the nonce of the elements it injects: a library that
 puts the nonce it was given on the styles it injects needs the style nonce.
 
+.. note::
+
+    The ``csp.nonce.shared`` option of 3.10 is still accepted when set to ``false``, so that a
+    configuration written for 3.10 keeps working. It changes nothing, since the nonces are always
+    distinct, and ``true`` is refused. You can remove it: a later 4.x version deprecates it.
+
 .. code-block:: html+twig
 
     <script nonce="{{ csp_nonce('script') }}">

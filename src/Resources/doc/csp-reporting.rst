@@ -96,6 +96,12 @@ A report therefore only keeps the fields the specification defines (``document-u
 have the expected type, with values cut at 8192 bytes. The user agent each report of the Reporting API
 brings is cut the same way.
 
+.. note::
+
+    The ``csp.report_endpoint.known_fields_only`` option of 3.10 is still accepted when set to ``true``,
+    so that a configuration written for 3.10 keeps working. It changes nothing, since every report is
+    reduced this way, and ``false`` is refused. You can remove it: a later 4.x version deprecates it.
+
 To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
 formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
 one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single
