@@ -106,8 +106,9 @@ Clickjacking
   accepted: the configuration rejects it. Browsers ignore an ``X-Frame-Options`` header holding it, so
   any site could display these pages in a frame. Set these paths to ``ALLOW``, and list the sites allowed
   to frame them in the ``frame-ancestors`` directive of the Content Security Policy.
-* The ``nelmio:security:check`` command no longer has the ``framing.allow_from`` check. It refuses the
-  checks it does not know: remove ``--ignore=framing.allow_from`` from the scripts that run it.
+* The ``nelmio:security:check`` command no longer has the ``framing.allow_from`` check, and refuses to
+  ignore it, as any check it does not know: ignoring it is deprecated since 3.10. Remove
+  ``--ignore=framing.allow_from`` from the scripts that run the command.
 
 Permissions Policy
 ------------------
@@ -138,6 +139,6 @@ XSS Protection
   ``'unsafe-inline'`` scripts replaces it.
 * The ``Nelmio\SecurityBundle\EventListener\XssProtectionListener`` class and the
   ``nelmio_security.xss_protection_listener`` service have been removed.
-* The ``nelmio:security:check`` command no longer has the ``xss_protection.enabled`` check. It refuses
-  the checks it does not know: remove ``--ignore=xss_protection`` or ``--ignore=xss_protection.enabled``
-  from the scripts that run it.
+* The ``nelmio:security:check`` command no longer has the ``xss_protection.enabled`` check, and refuses to
+  ignore it, as any check it does not know: ignoring it is deprecated since 3.10. Remove
+  ``--ignore=xss_protection`` or ``--ignore=xss_protection.enabled`` from the scripts that run the command.

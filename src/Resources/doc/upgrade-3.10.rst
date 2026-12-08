@@ -190,6 +190,15 @@ Cross-Origin Isolation
   is deprecated, and so is an empty one: 4.0 refuses them. The name is sent between quotes in the header,
   where these characters end it or make browsers ignore the header.
 
+Security check
+~~~~~~~~~~~~~~
+
+* Ignoring the ``xss_protection.enabled`` or ``framing.allow_from`` check of ``nelmio:security:check``,
+  or the ``xss_protection`` group, is deprecated: 4.0 removes these checks, with the deprecated
+  ``xss_protection`` option and ``ALLOW-FROM`` value they look at, and refuses to ignore a check it does
+  not know. Remove these ``--ignore`` options from the scripts that run the command. The command also
+  writes the deprecation to its error output, which leaves the JSON format readable.
+
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
