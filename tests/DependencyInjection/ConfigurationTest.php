@@ -1090,6 +1090,65 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['https://secure-payment.com:8443'], $policies['payment']);
     }
 
+    public function testClickjackingDeniesEveryPathByDefault(): void
+    {
+        $config = $this->processYaml(['clickjacking' => []]);
+
+        $this->assertIsArray($config['clickjacking']);
+        $this->assertSame(['^/.*' => ['header' => 'DENY']], $config['clickjacking']['paths']);
+    }
+
+    public function testClickjackingPathsKeepTheirPatternAndGetANormalizedHeader(): void
+    {
+        $config = $this->processYaml(['clickjacking' => ['paths' => [
+            '^/iframe-embed' => 'sameorigin',
+            '^/no-header' => '',
+            '^/no-options' => [],
+        ]]]);
+
+        $this->assertIsArray($config['clickjacking']);
+        $this->assertSame([
+            '^/iframe-embed' => ['header' => 'SAMEORIGIN'],
+            '^/no-header' => ['header' => 'DENY'],
+            '^/no-options' => ['header' => 'DENY'],
+        ], $config['clickjacking']['paths']);
+    }
+
+    public function testCrossOriginIsolationPathsKeepTheirPattern(): void
+    {
+        $config = $this->processYaml(['cross_origin_isolation' => ['enabled' => true, 'paths' => [
+            '^/embed-widget' => ['coep' => 'require-corp'],
+        ]]]);
+
+        $this->assertIsArray($config['cross_origin_isolation']);
+        $this->assertIsArray($config['cross_origin_isolation']['paths']);
+        $this->assertSame(['^/embed-widget'], array_keys($config['cross_origin_isolation']['paths']));
+    }
+
+    public function testTheReferrerPolicyHasDefaultPolicies(): void
+    {
+        $config = $this->processYaml(['referrer_policy' => ['enabled' => true]]);
+
+        $this->assertIsArray($config['referrer_policy']);
+        $this->assertSame(['no-referrer', 'no-referrer-when-downgrade'], $config['referrer_policy']['policies']);
+    }
+
+    public function testASingleReferrerPolicyCanBeGivenAsAString(): void
+    {
+        $config = $this->processYaml(['referrer_policy' => ['enabled' => true, 'policies' => 'strict-origin']]);
+
+        $this->assertIsArray($config['referrer_policy']);
+        $this->assertSame(['strict-origin'], $config['referrer_policy']['policies']);
+    }
+
+    public function testAnUnknownReferrerPolicyIsRejected(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('Unknown referrer policy "same-site".');
+
+        $this->processYaml(['referrer_policy' => ['enabled' => true, 'policies' => ['same-site']]]);
+    }
+
     /**
      * @return mixed[]
      */

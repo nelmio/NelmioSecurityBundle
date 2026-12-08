@@ -88,6 +88,7 @@ final class ConfigurationCheckerTest extends TestCase
         yield 'preload without subdomains' => [self::baselineWith('forced_ssl', ['enabled' => true, 'hsts_max_age' => 31536000, 'hsts_preload' => true]), self::SESSION, ['hsts.preload', 'hsts.subdomains']];
         yield 'preload with a short max-age' => [self::baselineWith('forced_ssl', ['enabled' => true, 'hsts_max_age' => 2592000, 'hsts_subdomains' => true, 'hsts_preload' => true]), self::SESSION, ['hsts.max_age', 'hsts.preload']];
         yield 'preload meeting its requirements' => [self::baselineWith('forced_ssl', ['enabled' => true, 'hsts_max_age' => 63072000, 'hsts_subdomains' => true, 'hsts_preload' => true]), self::SESSION, []];
+        yield 'preload with a max-age of exactly one year' => [self::baselineWith('forced_ssl', ['enabled' => true, 'hsts_max_age' => 31536000, 'hsts_subdomains' => true, 'hsts_preload' => true]), self::SESSION, []];
 
         // X-Content-Type-Options
         yield 'nosniff disabled' => [self::baselineWith('content_type', ['nosniff' => false]), self::SESSION, ['nosniff.missing']];

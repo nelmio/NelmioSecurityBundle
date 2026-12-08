@@ -24,6 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestMatcherInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DumpDataCollector;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -242,6 +243,88 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             $response->headers->get('Content-Security-Policy')
         );
         $this->assertSame('third', $listener->getNonce('script'));
+    }
+
+    #[DataProvider('provideResponsesEndingARequest')]
+    public function testTheNoncesAndSignaturesOfARequestAreForgottenOnceItsResponseIsSent(Response $firstResponse): void
+    {
+        $this->nonceGenerator
+            ->method('generate')
+            ->willReturn('first', 'second', 'third', 'fourth');
+
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+        $listener->getNonce('script');
+        $listener->getNonce('style');
+        $listener->addScript('<script></script>');
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $firstResponse));
+
+        // a listener with a higher priority answers the next request before this listener sees it
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+
+        $this->assertSame(
+            "default-src default.example.org 'self'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    public static function provideResponsesEndingARequest(): iterable
+    {
+        yield 'a page' => [new Response('', 200, ['Content-Type' => 'text/html'])];
+        yield 'a redirect' => [new RedirectResponse('/elsewhere')];
+    }
+
+    public function testScriptsStylesAndSignaturesAddedOutsideOfARequestAreIgnored(): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
+
+        // e.g. a worker rendering a template between two requests
+        $listener->addSha('script-src', 'sha256-outside');
+        $listener->addScript('<script></script>');
+        $listener->addStyle('<style></style>');
+
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create('/'), true, $response));
+
+        $this->assertSame(
+            "default-src default.example.org 'self'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    #[DataProvider('provideRequestMatcherResults')]
+    public function testARequestMatcherAloneDecidesWhichResponsesGetThePolicy(bool $matches, ?string $expected): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet->setDirectives(['default-src' => "'self'"]);
+
+        $requestMatcher = $this->createMock(RequestMatcherInterface::class);
+        $requestMatcher->expects($this->once())
+            ->method('matches')
+            ->willReturn($matches);
+
+        // neither the host nor the content type of the response is allowed: the request matcher replaces both checks
+        $listener = new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock($directiveSet),
+            $this->nonceGenerator,
+            $this->shaComputer,
+            ['other.example.org'],
+            ['application/json'],
+            $requestMatcher
+        );
+
+        $response = $this->callListener($listener, '/', true, 'text/html');
+
+        $this->assertSame($expected, $response->headers->get('Content-Security-Policy'));
+    }
+
+    public static function provideRequestMatcherResults(): iterable
+    {
+        yield 'matching request' => [true, "default-src 'self'"];
+        yield 'other request' => [false, null];
     }
 
     public function testASubRequestKeepsTheNonceOfTheMainRequest(): void

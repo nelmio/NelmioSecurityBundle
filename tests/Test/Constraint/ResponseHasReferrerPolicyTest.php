@@ -14,11 +14,14 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Test\Constraint;
 
 use Nelmio\SecurityBundle\Test\Constraint\ResponseHasReferrerPolicy;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHasReferrerPolicyTest extends TestCase
 {
+    use FailureMessageTrait;
+
     public function testMatchesWithCorrectHeader(): void
     {
         $response = new Response();
@@ -76,5 +79,26 @@ final class ResponseHasReferrerPolicyTest extends TestCase
         $constraint = new ResponseHasReferrerPolicy(['strict-origin']);
 
         $this->assertTrue($constraint->evaluate($response, '', true));
+    }
+
+    /**
+     * @param mixed $other
+     */
+    #[DataProvider('provideFailureMessages')]
+    public function testFailureMessage($other, string $expected): void
+    {
+        $this->assertSame($expected, self::failureMessage(new ResponseHasReferrerPolicy(['no-referrer', 'strict-origin-when-cross-origin']), $other));
+    }
+
+    public static function provideFailureMessages(): iterable
+    {
+        $failure = "Failed asserting that the Response has Referrer-Policy header set to \"no-referrer, strict-origin-when-cross-origin\".\n";
+
+        yield 'not a response' => ['no-referrer', $failure.'Value is not a Response object'];
+        yield 'header missing' => [new Response(), $failure.'Referrer-Policy header is missing'];
+        yield 'other value' => [
+            self::responseWithHeader('Referrer-Policy', 'no-referrer'),
+            $failure.'Referrer-Policy header is "no-referrer" instead of "no-referrer, strict-origin-when-cross-origin"',
+        ];
     }
 }
