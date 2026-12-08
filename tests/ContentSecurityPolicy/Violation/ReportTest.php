@@ -177,7 +177,7 @@ class ReportTest extends TestCase
     public function testFromRequestStillRefusesAStringFieldOfTheWrongType(): void
     {
         $this->expectException(InvalidPayloadException::class);
-        $this->expectExceptionMessage('Content-Security-Policy Endpoint called with an invalid "blocked-uri" value');
+        $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called with an invalid "blocked-uri" value');
 
         Report::fromRequest(self::createReportUriRequest(['blocked-uri' => ['a']]));
     }

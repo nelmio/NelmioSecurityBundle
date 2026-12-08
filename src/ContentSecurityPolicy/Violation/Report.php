@@ -283,9 +283,9 @@ final class Report
 
         $effective = $report['effective-directive'] ?? null;
 
-        if (null === $effective && isset($report['violated-directive'])) {
-            $split = explode(' ', $report['violated-directive']);
-            $effective = $split[0] ?? null;
+        $violated = $report['violated-directive'] ?? null;
+        if (null === $effective && \is_string($violated)) {
+            $effective = explode(' ', $violated)[0];
         }
 
         $blocked = $report['blocked-uri'] ?? null;
@@ -293,7 +293,10 @@ final class Report
         $report['effective-directive'] = $effective;
         $report['blocked-uri'] = $blocked;
 
-        return [new self($report, $userAgent)];
+        /** @phpstan-var ReportData $reportData */
+        $reportData = $report;
+
+        return [new self($reportData, $userAgent)];
     }
 
     /**
