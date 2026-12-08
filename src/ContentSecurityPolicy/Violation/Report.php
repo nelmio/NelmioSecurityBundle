@@ -34,6 +34,13 @@ final class Report
     public const MAX_REPORTS_PER_REQUEST = 100;
 
     /**
+     * The length, in bytes, of the request body the endpoint reads: the endpoint is public, and 1 MiB
+     * leaves room for a batch of {@see MAX_REPORTS_PER_REQUEST} reports of 10 kB each. 4.0 refuses a longer
+     * request without reading it.
+     */
+    public const MAX_BODY_LENGTH = 1048576;
+
+    /**
      * The length, in bytes, the values of a report are cut at: the endpoint is public, and what it
      * receives is logged.
      */
@@ -237,6 +244,10 @@ final class Report
     public static function allFromRequest(Request $request, bool $knownFieldsOnly = false): array
     {
         $content = $request->getContent();
+
+        if (\strlen($content) > self::MAX_BODY_LENGTH) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Reading a CSP report request of more than %d bytes is deprecated: 4.0 answers it with a 413 status code, without reading it. Limit the size of the request body on your web server.', self::MAX_BODY_LENGTH);
+        }
 
         if ('' === $content) {
             throw new NoDataException('Content-Security-Policy Endpoint called without data', 411);
