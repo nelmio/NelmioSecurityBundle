@@ -160,6 +160,11 @@ final class DirectiveSet
             trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, self::$deprecatedDirectives[$name]);
         }
 
+        // Up to 3.9, any directive set to true was sent without a value, as the directives that take none
+        if (true === $value && !\in_array(self::$directiveNames[$name], [self::TYPE_NO_VALUE, self::TYPE_SANDBOX], true)) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Setting the "%s" CSP directive to true, which sends it without a value, is deprecated and will throw an exception in 4.0: %s.', $name, self::TYPE_SRC_LIST === self::$directiveNames[$name] ? 'set it to "\'none\'" instead, which allows nothing as well' : 'give it a value');
+        }
+
         $this->doSetDirective($name, $value);
     }
 
@@ -291,9 +296,7 @@ final class DirectiveSet
                 unset($this->directiveValues[$name]);
             }
         } elseif (true === $value) {
-            if (self::TYPE_SANDBOX !== self::$directiveNames[$name]) {
-                throw new \InvalidArgumentException(\sprintf('The CSP directive "%s" requires a value.', $name));
-            }
+            // sandbox applies all its restrictions without a value; the other directives are sent alone as in 3.9, which is deprecated
             $this->directiveValues[$name] = true;
         } elseif ('' !== $value) {
             $this->directiveValues[$name] = $value;

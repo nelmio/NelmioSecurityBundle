@@ -765,14 +765,89 @@ class DirectiveSetTest extends TestCase
         ];
     }
 
-    public function testSandboxCannotBeSetWithoutValueOnOtherDirectives(): void
+    /**
+     * Up to 3.9, a directive set to true was sent without a value whatever its type. It still is,
+     * with a deprecation, until 4.0 refuses it.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideValueDirectivesSetToTrue
+     */
+    public function testSettingAValueDirectiveToTrueIsDeprecated(string $name, string $hint): void
     {
         $directiveSet = new DirectiveSet(new PolicyManager());
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('The CSP directive "script-src" requires a value.');
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name): void {
+            $directiveSet->setDirective($name, true);
+        });
 
-        $directiveSet->setDirective('script-src', true);
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: Setting the "%s" CSP directive to true, which sends it without a value, is deprecated and will throw an exception in 4.0: %s.', $name, $hint),
+        ], $deprecations);
+        $this->assertTrue($directiveSet->getDirective($name));
+        $this->assertSame($name, $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideValueDirectivesSetToTrue(): array
+    {
+        return [
+            'source list' => ['script-src', 'set it to "\'none\'" instead, which allows nothing as well'],
+            'reporting group' => ['report-to', 'give it a value'],
+        ];
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testSetDirectivesKeepsAValueDirectiveSetToTrue(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
+            $directiveSet->setDirectives(['default-src' => "'self'", 'img-src' => true]);
+        });
+
+        $this->assertCount(1, $deprecations);
+        $this->assertStringContainsString('Setting the "img-src" CSP directive to true', $deprecations[0]);
+        $this->assertSame("default-src 'self'; img-src", $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * The configuration reports a directive set to true once, when the container is built:
+     * the directive set made from it sends the directive as before, without reporting it again.
+     */
+    public function testValueDirectiveSetToTrueInTheConfigurationIsStillSent(): void
+    {
+        $directiveSet = null;
+
+        $deprecations = $this->collectDeprecations(static function () use (&$directiveSet): void {
+            $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
+                'level1_fallback' => false,
+                'default-src' => ['self'],
+                'report-to' => true,
+            ]], 'enforce');
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
+        $this->assertSame("default-src 'self'; report-to", $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    public function testNoDeprecationForTheDirectivesThatTakeNoValue(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
+            $directiveSet->setDirective('sandbox', true);
+            $directiveSet->setDirective('upgrade-insecure-requests', true);
+            $directiveSet->setDirective('script-src', "'self'");
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertSame("sandbox; upgrade-insecure-requests; script-src 'self'", $directiveSet->buildHeaderValue(new Request()));
     }
 
     public function testSandboxCanBeSetWithoutValue(): void

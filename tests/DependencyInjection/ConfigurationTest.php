@@ -807,6 +807,52 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    /**
+     * Up to 3.9, `report-to: true` sent the directive without a value. It still does, with a deprecation.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideReportOrEnforce
+     */
+    public function testReportToSetToTrueIsDeprecated(string $kind): void
+    {
+        $config = null;
+
+        $deprecations = $this->collectDeprecations(function () use ($kind, &$config): void {
+            $config = $this->processYamlConfiguration("csp:\n  $kind:\n    report-to: true\n");
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: Setting the "nelmio_security.csp.%s.report-to" option to true, which sends the directive without a value, is deprecated and will not be accepted anymore in 4.0: set it to the name of a reporting endpoint.', $kind),
+        ], $deprecations);
+        $this->assertIsArray($config);
+        $this->assertTrue($this->getCspValue($config, $kind, 'report-to'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideReportOrEnforce(): array
+    {
+        return [
+            'report' => ['report'],
+            'enforce' => ['enforce'],
+        ];
+    }
+
+    public function testReportToSetToAnEndpointNameIsNotDeprecated(): void
+    {
+        $config = null;
+
+        $deprecations = $this->collectDeprecations(function () use (&$config): void {
+            $config = $this->processYamlConfiguration("csp:\n  enforce:\n    report-to: csp-endpoint\n");
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertIsArray($config);
+        $this->assertSame('csp-endpoint', $this->getCspValue($config, 'enforce', 'report-to'));
+    }
+
     public function testOtherPermissionsPoliciesAreNotDeprecated(): void
     {
         $deprecations = $this->collectDeprecations(function (): void {
