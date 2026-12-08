@@ -484,6 +484,63 @@ class ReportTest extends TestCase
         Report::fromRequest(new Request([], [], [], [], [], [], '["no_csp"]'));
     }
 
+    public function testTheViolatedDirectiveGivesTheDirectiveWhenTheEffectiveOneIsMissing(): void
+    {
+        $report = (new Report())->setProperty('violated-directive', "script-src-elem 'self' https://cdn.example.org");
+
+        $this->assertSame('script-src-elem', $report->getDirective());
+
+        $report->setProperty('effective-directive', 'script-src');
+
+        $this->assertSame('script-src', $report->getDirective());
+    }
+
+    public function testAReportWithoutDirective(): void
+    {
+        $this->assertNull((new Report())->getDirective());
+    }
+
+    public function testAPropertyMustBeAStringOrAnInteger(): void
+    {
+        $value = json_decode('["https://example.org"]');
+
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessage('Expected string or int, got array');
+
+        (new Report())->setProperty('blocked-uri', $value); // @phpstan-ignore argument.type
+    }
+
+    public function testAnIntegerPropertyIsAccepted(): void
+    {
+        $report = (new Report())->setProperty('line-number', 12);
+
+        $this->assertSame(['line-number' => 12], $report->getData());
+    }
+
+    /**
+     * @dataProvider provideDataUris
+     */
+    public function testIsData(?string $blockedUri, bool $isData): void
+    {
+        $report = new Report(null === $blockedUri ? [] : ['blocked-uri' => $blockedUri]);
+
+        $this->assertSame($isData, $report->isData());
+    }
+
+    public static function provideDataUris(): iterable
+    {
+        yield 'no blocked URI' => [null, false];
+        yield 'a data URI' => ['data:image/png;base64,iVBORw0KGgo=', true];
+        yield 'the data keyword' => ['data', true];
+        yield 'a host starting with data' => ['https://data.example.org/a.png', false];
+    }
+
+    public function testTheSchemeAndAKeywordDomainAreLowercase(): void
+    {
+        $this->assertSame('https', (new Report(['blocked-uri' => 'HTTPS://example.org/a.js']))->getScheme());
+        $this->assertSame('inline', (new Report(['blocked-uri' => 'INLINE']))->getDomain());
+    }
+
     /**
      * @param array<string, mixed> $report
      */
