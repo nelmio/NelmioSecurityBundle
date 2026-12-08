@@ -15,6 +15,11 @@ external_redirect:
   defaults:
     _controller: Nelmio\SecurityBundle\Tests\App\Controller\ExternalRedirectAction
 
+external_redirect_to_host:
+  path: /external_redirect/{host}
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\ExternalRedirectToHostAction
+
 csp_report:
   path: /csp/report
   methods: [POST]
