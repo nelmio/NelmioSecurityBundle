@@ -25,8 +25,7 @@ The directives below cover the riskiest features:
 * Payment requests and credential prompts shown by a frame on behalf of your site: ``payment``,
   ``publickey_credentials_create``, ``publickey_credentials_get``, ``identity_credentials_get``,
   ``otp_credentials``.
-* Cross-site tracking and advertising: ``browsing_topics``, ``attribution_reporting``,
-  ``storage_access``.
+* Cross-site tracking: ``storage_access``.
 * Fake browser interfaces, drawn in full screen or in windows the page places, used for phishing:
   ``fullscreen``, ``window_management``, ``picture_in_picture``.
 * Knowing when the user is away from their computer: ``idle_detection``.
@@ -163,5 +162,12 @@ xr_spatial_tracking            self
     The ``interest_cohort`` directive is deprecated since 3.10 and will be removed in 4.0. It controlled
     FLoC, an experiment Chrome ended in 2021, and browsers now report it as an unrecognized feature.
     Remove it from your configuration, whatever its value.
+
+.. caution::
+
+    The ``browsing_topics`` and ``attribution_reporting`` directives are deprecated since 3.10 and will
+    be removed in 4.0. They control the Topics and Attribution Reporting APIs, which Google retired with
+    the other Privacy Sandbox APIs: Chrome is removing them, and the other browsers never implemented
+    them. Remove them from your configuration, whatever their value.
 
 .. _`permissions policy`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy

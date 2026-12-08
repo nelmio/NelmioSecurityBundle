@@ -808,6 +808,38 @@ class ConfigurationTest extends TestCase
     }
 
     /**
+     * The options are deprecated whatever their value: they will be rejected once removed in 4.0.
+     *
+     * @group legacy
+     *
+     * @dataProvider providePrivacySandboxPolicies
+     */
+    public function testPrivacySandboxPoliciesAreDeprecated(string $option, string $value, string $reason): void
+    {
+        $deprecations = $this->collectDeprecations(function () use ($option, $value): void {
+            $this->processYamlConfiguration("permissions_policy:\n  policies:\n    $option: $value\n");
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: The "nelmio_security.permissions_policy.policies.%s" option is deprecated and will be removed in 4.0: %s.', $option, $reason),
+        ], $deprecations);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function providePrivacySandboxPolicies(): iterable
+    {
+        $topics = 'it controls the Topics API, which Google retired with the other Privacy Sandbox APIs: Chrome is removing it, and the other browsers never implemented it';
+        $attribution = 'it controls the Attribution Reporting API, which Google retired with the other Privacy Sandbox APIs: Chrome is removing it, and the other browsers never implemented it';
+
+        yield 'browsing_topics disabled' => ['browsing_topics', '[]', $topics];
+        yield 'browsing_topics default allowlist' => ['browsing_topics', 'default', $topics];
+        yield 'attribution_reporting disabled' => ['attribution_reporting', '[]', $attribution];
+        yield 'attribution_reporting default allowlist' => ['attribution_reporting', 'default', $attribution];
+    }
+
+    /**
      * Up to 3.9, `report-to: true` sent the directive without a value. It still does, with a deprecation.
      *
      * @group legacy
@@ -994,7 +1026,7 @@ class ConfigurationTest extends TestCase
             $this->processYamlConfiguration(
                 "permissions_policy:\n".
                 "  policies:\n".
-                "    browsing_topics: []\n".
+                "    storage_access: []\n".
                 "    camera: []\n"
             );
         });

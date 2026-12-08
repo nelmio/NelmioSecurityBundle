@@ -104,6 +104,8 @@ final class Mapping
     {
         return [
             'interest-cohort' => 'it controlled FLoC, an experiment Chrome ended in 2021, and browsers now report it as an unrecognized feature',
+            'browsing-topics' => 'it controls the Topics API, which Google retired with the other Privacy Sandbox APIs: Chrome is removing it, and the other browsers never implemented it',
+            'attribution-reporting' => 'it controls the Attribution Reporting API, which Google retired with the other Privacy Sandbox APIs: Chrome is removing it, and the other browsers never implemented it',
         ];
     }
 

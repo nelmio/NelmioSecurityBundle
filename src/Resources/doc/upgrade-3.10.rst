@@ -154,6 +154,10 @@ Permissions Policy
 * The ``interest_cohort`` directive is deprecated: it controlled FLoC, an experiment Chrome ended in
   2021, and browsers now report it as an unrecognized feature. Remove it from your configuration,
   whatever its value.
+* The ``browsing_topics`` and ``attribution_reporting`` directives are deprecated: they control the
+  Topics and Attribution Reporting APIs, which Google retired with the other Privacy Sandbox APIs. Chrome
+  is removing them, and the other browsers never implemented them. Remove them from your configuration,
+  whatever their value.
 * An allowlist holding a value that is neither ``*``, ``self``, ``src`` nor an origin starting with
   ``http://`` or ``https://`` is deprecated, and so is an origin holding a space, a quote or a backslash:
   4.0 refuses them. Until then such a list is accepted as soon as one of its values is valid, and the
