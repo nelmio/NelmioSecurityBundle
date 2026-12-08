@@ -128,6 +128,10 @@ Combine Report-Only with reporting endpoint (test and monitor):
                     report_only: true
                     report_to: coi-endpoint
 
+.. versionadded:: 3.10
+
+    The ``reporting_endpoints`` option was introduced in 3.10.
+
 .. note::
 
     ``report_to`` takes the name of an endpoint declared in the ``Reporting-Endpoints``
