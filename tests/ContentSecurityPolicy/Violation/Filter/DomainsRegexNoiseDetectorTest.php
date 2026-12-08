@@ -49,8 +49,6 @@ class DomainsRegexNoiseDetectorTest extends TestCase
         yield 'dnsqa with another suffix' => ['https://a.dnsqa.net/x'];
         yield 'tumblr media' => ['https://12.media.tumblr.com/x.png'];
         yield 'alldebrid' => ['https://www.alldebrid.fr'];
-        yield 'blogspot' => ['https://someone.blogspot.com/'];
-        yield 'bit.ly' => ['https://bit.ly/abc'];
         yield 'gwdang' => ['https://browser.gwdang.com'];
     }
 
@@ -76,6 +74,9 @@ class DomainsRegexNoiseDetectorTest extends TestCase
         yield 'dnsqa2016 with other characters for the dots' => ['https://adnsqa2016xcom.example'];
         yield 'dnsqa as a label of another domain' => ['https://a.dnsqa.evil.example'];
         yield 'dnsqa365 as a label of another domain' => ['https://a.dnsqa365.evil.example'];
+        // anyone can publish on these hosts, or have them redirect to a script
+        yield 'blogspot' => ['https://someone.blogspot.com/'];
+        yield 'bit.ly' => ['https://bit.ly/abc'];
         yield 'another host' => ['https://example.org/script.js'];
         yield 'keyword' => ['self'];
         yield 'another scheme' => ['ftp://assets.pinterest.com'];

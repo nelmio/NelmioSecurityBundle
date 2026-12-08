@@ -37,8 +37,6 @@ final class DomainsRegexNoiseDetector implements NoiseDetectorInterface
         '/\.dnsqa\.[a-z0-9-]+$/',
         '/^\d+\.media\.tumblr\.com$/',
         '/^www\.alldebrid\.fr$/',
-        '/\.blogspot\.com$/',
-        '/^bit\.ly$/',
         '/^browser\.gwdang\.com$/',
     ];
 

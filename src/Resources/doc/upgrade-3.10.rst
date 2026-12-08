@@ -26,6 +26,13 @@ Changes in behavior
 * The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
   drops the false positives of Firefox 48 and older, released in 2016. The other browser bugs it knows
   are still dropped.
+* The ``domains`` filter of the report endpoint, on by default, no longer drops the violations naming
+  a host on which anyone can publish a script, or that redirects to one: ``s3.amazonaws.com``,
+  ``s3-us-west-1.amazonaws.com``, ``s3.eu-central-1.amazonaws.com``, ``commondatastorage.googleapis.com``,
+  ``googledrive.com``, ``github.com``, ``rawgit.com``, ``www.googletagmanager.com``, ``*.blogspot.com`` and
+  ``bit.ly``. Such a report may be the trace of an injection, and now shows up in your logs. To keep
+  dropping the reports of one of these hosts, list it under ``csp.report_endpoint.dismiss``, see
+  :doc:`/csp-reporting`.
 * Leaving ``signed_cookie.hash_algo`` out no longer triggers a deprecation, as in 3.9.1. The deprecation,
   added in 3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays
   the default, and the cookies signed so far stay valid.
