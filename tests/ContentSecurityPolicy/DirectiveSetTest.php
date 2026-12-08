@@ -583,6 +583,18 @@ class DirectiveSetTest extends TestCase
         $this->assertSame($expected, $directive->buildHeaderValue(new Request(), $signatures));
     }
 
+    /**
+     * A policy left out of the configuration can still get directives at runtime, through its directive set
+     * builder: they get the CSP Level 1 fallback, as those of a configured policy do by default.
+     */
+    public function testAPolicyLeftOutOfTheConfigurationKeepsTheLevel1Fallback(): void
+    {
+        $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => ['level1_fallback' => true, 'default-src' => ["'self'"]]], 'report');
+        $directiveSet->setDirective('script-src', "'self'");
+
+        $this->assertSame("script-src 'self' 'unsafe-inline' 'sha-1'", $directiveSet->buildHeaderValue(new Request(), ['script-src' => ['sha-1']]));
+    }
+
     public static function provideConfigAndSignatures(): array
     {
         return [
