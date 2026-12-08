@@ -136,6 +136,39 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertSame([], $deprecations);
     }
 
+    /**
+     * `~` is how a configuration spells "use the default", as the documentation of log_formatter does.
+     *
+     * @param array<string, mixed> $cspConfig
+     */
+    #[DataProvider('provideCspReportLoggerServices')]
+    public function testCspReportLoggerServices(array $cspConfig, int $argument, string $expectedServiceId): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => $cspConfig,
+            ],
+        ], $container);
+
+        $service = $container->getDefinition('nelmio_security.csp_report.logger')->getArgument($argument);
+        $this->assertInstanceOf(Reference::class, $service);
+        $this->assertSame($expectedServiceId, (string) $service);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, int, string}>
+     */
+    public static function provideCspReportLoggerServices(): iterable
+    {
+        yield 'log formatter set to null' => [['report_endpoint' => ['log_formatter' => null]], 1, 'nelmio_security.csp_report.log_formatter'];
+        yield 'logger set to null' => [['report_logger_service' => null], 0, 'logger'];
+        yield 'log formatter left out' => [[], 1, 'nelmio_security.csp_report.log_formatter'];
+        yield 'logger left out' => [[], 0, 'logger'];
+        yield 'own log formatter' => [['report_endpoint' => ['log_formatter' => 'app.csp_log_formatter']], 1, 'app.csp_log_formatter'];
+        yield 'own logger' => [['report_logger_service' => 'monolog.logger.security'], 0, 'monolog.logger.security'];
+    }
+
     public function testTheCspListenerIsResetBetweenRequests(): void
     {
         $container = new ContainerBuilder();

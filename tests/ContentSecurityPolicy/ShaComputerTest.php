@@ -25,6 +25,40 @@ class ShaComputerTest extends TestCase
         new ShaComputer('non_supported_type');
     }
 
+    #[DataProvider('provideSupportedTypes')]
+    public function testEachSupportedTypeComputesItsHash(string $type, string $scriptHash, string $styleHash): void
+    {
+        $shaComputer = new ShaComputer($type);
+
+        $this->assertSame($scriptHash, $shaComputer->computeForScript('<script>console.log("hello");</script>'));
+        $this->assertSame($styleHash, $shaComputer->computeForStyle('<style>body { color: red; }</style>'));
+        // a second hash from the same computer
+        $this->assertSame($scriptHash, $shaComputer->computeForScript('<script>console.log("hello");</script>'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideSupportedTypes(): iterable
+    {
+        // checked against "openssl dgst -<type> -binary | base64"
+        yield 'sha256' => [
+            'sha256',
+            'sha256-N4H5TqgSuzNDfekEngS8OvQaDnOXFksFc3nAjDsKxIk=',
+            'sha256-XeYlw2NVzOfB1UCIJqCyGr+0n7bA4fFslFpvKu84IAw=',
+        ];
+        yield 'sha384' => [
+            'sha384',
+            'sha384-ym/3cF/gAcW1/eerNQGFaOSOuU2LHI6RYvChaVur/G+PkVozZ5Zo8Uu5R2S2zm7C',
+            'sha384-BN8siYsJqlPeNsRFs2pYbTW0uiUBy9v6JVVKpHaS+KNqD0ZFotD5OFKMkI6/s6sb',
+        ];
+        yield 'sha512' => [
+            'sha512',
+            'sha512-c5g0DxEoVwcCaB+QWnJdD75P2yC4xvGgTcS1WLgjrZc1zSzhcJ/U4kP4y92KvrbcUU9c+9GM73aMcrLd/z94vQ==',
+            'sha512-60QiQ5Xeq9SXCuHZZ3ofhBfWIkYosttDHK79pf1J8KRBKUlc6msh/9Ukwgt+77R+ReCj19Xd7DjkJuLMZr2RiA==',
+        ];
+    }
+
     #[DataProvider('provideValidScriptCode')]
     public function testComputeScript(string $expected, string $code): void
     {
