@@ -117,7 +117,8 @@ have the expected type, with values cut at 8192 bytes:
 
     The ``known_fields_only`` option was introduced in 3.10. Leaving it off is deprecated once a report
     holds something the option would drop or cut: 4.0 always reduces the reports this way, and only
-    accepts ``true``. The reports of the Reporting API are always reduced, and the user agent each of them
+    accepts ``true``. Setting it to ``false`` is deprecated too: leave it out to keep the reports as sent
+    until 4.0. The reports of the Reporting API are always reduced, and the user agent each of them
     brings is cut the same way.
 
 To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both

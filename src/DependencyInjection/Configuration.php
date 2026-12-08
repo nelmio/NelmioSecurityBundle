@@ -152,6 +152,17 @@ final class Configuration implements ConfigurationInterface
                 ->arrayNode('content_types')->scalarPrototype()->end()->defaultValue([])->end()
                 ->arrayNode('report_endpoint')
                     ->addDefaultsIfNotSet()
+                    ->beforeNormalization()
+                        // 4.0 refuses false: leaving the option out keeps the reports as sent until then
+                        ->ifTrue(static function ($v): bool {
+                            return \is_array($v) && \array_key_exists('known_fields_only', $v) && false === $v['known_fields_only'];
+                        })
+                        ->then(static function (array $v): array {
+                            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Setting the "nelmio_security.csp.report_endpoint.known_fields_only" option to false is deprecated and will not be accepted anymore in 4.0, where a report always keeps only the fields the specification defines: remove the option, which keeps the reports as sent until 4.0, or set it to true.');
+
+                            return $v;
+                        })
+                    ->end()
                     ->children()
                         ->scalarNode('log_channel')
                             ->defaultValue(null)
@@ -222,6 +233,17 @@ final class Configuration implements ConfigurationInterface
                 ->end()
                 ->arrayNode('nonce')
                     ->addDefaultsIfNotSet()
+                    ->beforeNormalization()
+                        // 4.0 refuses true: leaving the option out keeps the shared nonce until then
+                        ->ifTrue(static function ($v): bool {
+                            return \is_array($v) && \array_key_exists('shared', $v) && true === $v['shared'];
+                        })
+                        ->then(static function (array $v): array {
+                            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Setting the "nelmio_security.csp.nonce.shared" option to true is deprecated and will not be accepted anymore in 4.0, where scripts and styles always get distinct nonces: remove the option, which keeps the shared nonce until 4.0, or set it to false.');
+
+                            return $v;
+                        })
+                    ->end()
                     ->validate()
                         ->ifTrue(static function (array $v): bool {
                             $headers = $v['request_headers'] ?? [];
