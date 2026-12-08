@@ -42,6 +42,13 @@ final class FlexibleSslListener
             return;
         }
 
+        // The response of the last login never reached this listener, when its worker was stopped for
+        // instance: that login must not apply to the response of this request
+        if ($this->loginPending) {
+            $this->dispatcher->removeListener('kernel.response', [$this, 'onPostLoginKernelResponse']);
+            $this->loginPending = false;
+        }
+
         $request = $e->getRequest();
 
         // force users to use ssl if the auth cookie is present
