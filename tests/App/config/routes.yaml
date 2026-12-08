@@ -1,14 +1,12 @@
 home:
   path: /
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
 
 clickjacking:
   path: /clickjacking/{action}
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
 
 external_redirect:
   path: /external_redirect
@@ -36,8 +34,7 @@ admin:
   requirements:
     path: ".*"
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
     path: ''
 
 api:
@@ -45,8 +42,7 @@ api:
   requirements:
     path: ".*"
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
     path: ''
 
 articles:
@@ -54,8 +50,7 @@ articles:
   requirements:
     path: ".*"
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
     path: ''
 
 other:
@@ -63,23 +58,19 @@ other:
   requirements:
     path: ".+"
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
 
 test_report_only:
   path: /test-report-only
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
 
 test_report_to:
   path: /test-report-to
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
 
 test_report_combined:
   path: /test-report-combined
   defaults:
-    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
-    template: 'homepage.html.twig'
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction

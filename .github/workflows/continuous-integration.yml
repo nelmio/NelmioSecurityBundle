@@ -16,7 +16,6 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      SYMFONY_DEPRECATIONS_HELPER: max[self]=0
       SYMFONY_REQUIRE: ${{ matrix.symfony-version }}
 
     strategy:
