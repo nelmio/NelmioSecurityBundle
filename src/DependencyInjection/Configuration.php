@@ -151,6 +151,7 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                         ->scalarNode('log_formatter')
                             ->defaultValue('nelmio_security.csp_report.log_formatter')
+                            ->treatNullLike('nelmio_security.csp_report.log_formatter')
                         ->end()
                         ->enumNode('log_level')
                             ->values([
@@ -193,7 +194,7 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                     ->end()
                 ->end()
-                ->scalarNode('report_logger_service')->defaultValue('logger')->end()
+                ->scalarNode('report_logger_service')->defaultValue('logger')->treatNullLike('logger')->end()
                 ->arrayNode('hash')
                     ->addDefaultsIfNotSet()
                     ->children()

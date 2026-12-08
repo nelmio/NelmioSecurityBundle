@@ -111,6 +111,26 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $this->assertTrue($cookies['']['/'][session_name()]->isSecure());
     }
 
+    /**
+     * The auth cookie is only read by the server, which redirects to HTTPS: scripts have no use for it.
+     */
+    public function testPostLoginKernelResponseHidesTheAuthCookieFromScripts(): void
+    {
+        $response = new Response();
+        $event = $this->createResponseEventWithKernel($this->kernel, Request::create('https://localhost/'), true, $response);
+        $this->listener->onPostLoginKernelResponse($event);
+
+        $cookie = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/']['auth'] ?? null;
+        $this->assertInstanceOf(Cookie::class, $cookie);
+        $this->assertSame('1', $cookie->getValue());
+        $this->assertTrue($cookie->isHttpOnly());
+        // it must still reach the pages served over HTTP, which redirect to HTTPS
+        $this->assertFalse($cookie->isSecure());
+        $this->assertSame(Cookie::SAMESITE_LAX, $cookie->getSameSite());
+        $this->assertSame('/', $cookie->getPath());
+        $this->assertNull($cookie->getDomain());
+    }
+
     public function testPostLoginKernelResponseForceCookiesToBeSecure(): void
     {
         $request = Request::create('https://localhost/');

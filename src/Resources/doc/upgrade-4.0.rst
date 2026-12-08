@@ -65,6 +65,10 @@ Content Security Policy
 * ``ContentSecurityPolicyListener::addSha()`` throws an ``InvalidArgumentException`` when the signature
   holds anything but letters, digits, ``+``, ``/``, ``=``, ``-`` and ``_``, deprecated since 3.10: a
   signature is sent between quotes, and what follows a quote is read as another source or directive.
+* The report endpoint, ``Report::allFromRequest()`` and ``Report::fromRequest()`` refuse a request of more
+  than 1 MiB (``Report::MAX_BODY_LENGTH``), deprecated since 3.10: the endpoint answers with a ``413``
+  status code, the two methods throw an ``InvalidPayloadException`` with that code. A request that declares
+  such a ``Content-Length`` is not read. Keep a limit on your web server: it comes first.
 * A report sent to ``report-uri`` only keeps the fields the specification defines, when they have the
   expected type, and its values are cut at 8192 bytes: keeping it as the client sent it, deprecated since
   3.10, is no longer possible. The ``csp.report_endpoint.known_fields_only`` option has been removed, as
