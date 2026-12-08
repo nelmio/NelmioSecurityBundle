@@ -432,6 +432,50 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    /**
+     * A ";" starts another directive and a "," another policy.
+     */
+    #[DataProvider('provideDirectiveValuesWithASeparator')]
+    public function testDirectiveValueWithASeparatorIsRejected(string $directive, string $yamlValue): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains(\sprintf('Invalid configuration for path "nelmio_security.csp.enforce.%s": A value of the "%1$s" directive must not hold a ";", a "," or a line break: ";" starts another directive and "," another policy. Set each directive on its own, and percent-encode these characters in a URL.', $directive));
+
+        $this->processYamlConfiguration("csp:\n  enforce:\n    $directive: $yamlValue\n");
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideDirectiveValuesWithASeparator(): array
+    {
+        return [
+            'source list, another directive' => ['img-src', '["self", "https://tenant.example; script-src *"]'],
+            'source list, another policy' => ['script-src', '["self, default-src *"]'],
+            'source list, line break' => ['default-src', '["self\\nhttps://tenant.example"]'],
+            'report-uri' => ['report-uri', '"/csp/report?a=1;b=2"'],
+            'report-uri list' => ['report-uri', '["/csp/report", "/csp/other,report"]'],
+            'report-to' => ['report-to', '"csp-endpoint; script-src *"'],
+        ];
+    }
+
+    public function testDirectiveValuesWithoutSeparatorAreAccepted(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "csp:\n".
+            "  enforce:\n".
+            "    default-src: ['self']\n".
+            "    script-src: ['self', 'https://cdn.example.com:443/js/', 'data:', 'wss://*.example.com']\n".
+            "    report-uri: ['/csp/report?a=1%3Bb=2%2Cc', 'https://report.example.com/csp?a=b&c=d']\n".
+            "    report-to: csp-endpoint\n".
+            "    sandbox: [allow-scripts]\n".
+            "    upgrade-insecure-requests: true\n"
+        );
+
+        $this->assertSame(['self', 'https://cdn.example.com:443/js/', 'data:', 'wss://*.example.com'], $this->getCspValue($config, 'enforce', 'script-src'));
+        $this->assertSame(['/csp/report?a=1%3Bb=2%2Cc', 'https://report.example.com/csp?a=b&c=d'], $this->getCspValue($config, 'enforce', 'report-uri'));
+    }
+
     public function testReportToAcceptsTheNameOfAnEndpoint(): void
     {
         $config = $this->processYamlConfiguration("csp:\n  enforce:\n    report-to: csp-endpoint\n");

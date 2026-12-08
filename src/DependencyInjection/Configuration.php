@@ -324,6 +324,13 @@ final class Configuration implements ConfigurationInterface
                             ->ifString()
                             ->then(static function (string $value): array { return [$value]; })
                         ->end()
+                        ->validate()
+                            ->always(static function (array $values) use ($name): array {
+                                self::assertNoDirectiveSeparator($name, $values);
+
+                                return $values;
+                            })
+                        ->end()
                     ->end();
             } elseif (\in_array($type, [DirectiveSet::TYPE_URI_REFERENCE, DirectiveSet::TYPE_REPORTING_GROUP], true)) {
                 $children->scalarNode($name)
@@ -334,16 +341,45 @@ final class Configuration implements ConfigurationInterface
                         })
                         ->thenInvalid(\sprintf('The "%s" directive requires the name of a reporting endpoint, got %%s.', $name))
                     ->end()
+                    ->validate()
+                        ->always(static function ($v) use ($name) {
+                            self::assertNoDirectiveSeparator($name, [$v]);
+
+                            return $v;
+                        })
+                    ->end()
                     ->end();
             } else {
                 $children
                     ->arrayNode($name)
                         ->scalarPrototype()->end()
+                        ->validate()
+                            ->always(static function (array $values) use ($name): array {
+                                self::assertNoDirectiveSeparator($name, $values);
+
+                                return $values;
+                            })
+                        ->end()
                     ->end();
             }
         }
 
         return $children->end();
+    }
+
+    /**
+     * Refuses the values that hold a ";", a "," or a line break: what follows the separator
+     * would be read as another directive or another policy.
+     *
+     * @param array<mixed> $values
+     */
+    private static function assertNoDirectiveSeparator(string $directive, array $values): void
+    {
+        foreach ($values as $value) {
+            if (\is_string($value) && DirectiveSet::containsSeparator($value)) {
+                throw new \InvalidArgumentException(\sprintf('A value of the "%s" directive must not hold a ";", a "," or a line break: ";" starts another directive and "," another policy. Set each directive on its own, and percent-encode these characters in a URL.', $directive));
+            }
+        }
     }
 
     /**
