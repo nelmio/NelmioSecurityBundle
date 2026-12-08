@@ -374,6 +374,22 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition('nelmio_security.cross_origin_isolation_listener'));
     }
 
+    public function testReportControllerKeepsTheReportsAsSentByDefault(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([['csp' => ['enforce' => ['default-src' => ['self']]]]], $container);
+
+        $this->assertFalse($container->getDefinition('nelmio_security.csp_reporter_controller')->getArgument(3));
+    }
+
+    public function testReportControllerOnlyKeepsTheKnownFieldsWhenConfigured(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([['csp' => ['report_endpoint' => ['known_fields_only' => true]]]], $container);
+
+        $this->assertTrue($container->getDefinition('nelmio_security.csp_reporter_controller')->getArgument(3));
+    }
+
     public function testLoadReportingEndpoints(): void
     {
         $container = new ContainerBuilder();

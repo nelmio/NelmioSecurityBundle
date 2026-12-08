@@ -79,6 +79,8 @@ final class NelmioSecurityExtension extends Extension
             $cspViolationLogFilterDefinition = $container->getDefinition('nelmio_security.csp_report.filter');
 
             $container->setParameter('nelmio_security.csp.report_log_level', $cspConfig['report_endpoint']['log_level']);
+            $container->getDefinition('nelmio_security.csp_reporter_controller')
+                ->replaceArgument(3, $cspConfig['report_endpoint']['known_fields_only']);
 
             if (\count($cspConfig['report_endpoint']['dismiss']) > 0) {
                 $container->getDefinition('nelmio_security.csp_report.filter.noise_detector_custom_rules')

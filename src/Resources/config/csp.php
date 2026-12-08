@@ -93,6 +93,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             new ReferenceConfigurator('nelmio_security.csp_report.logger'),
             new ReferenceConfigurator('event_dispatcher'),
             new ReferenceConfigurator('nelmio_security.csp_report.filter'),
+            false, // whether the reports only keep their known fields, set by the extension
         ])
 
         ->set('nelmio_security.nonce_generator', NonceGenerator::class)
