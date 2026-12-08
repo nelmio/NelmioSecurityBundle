@@ -153,6 +153,12 @@ Content Security Policy
   removed in 4.0, which requires Twig 3.21: Twig sets the tag of a node itself since version 3.12, and the
   bundle already ignores the argument with these versions. If you build this node yourself, the arguments
   that follow it move up one position. Nothing reports this one at runtime.
+* In 4.0, ``ConfigurationDirectiveSetBuilder::buildDirectiveSet()``, the
+  ``nelmio_security.directive_set_builder.enforce`` and ``nelmio_security.directive_set_builder.report``
+  services, returns a copy of the configured policy at each call, instead of the one object shared by
+  every request. A decorator that changes a copy works the same in both versions. A change made to the
+  object it returns without copying it, to alter the policy of every request, is lost in 4.0: make it in
+  a decorator, at each call, see :doc:`/content-security-policy`. Nothing reports this one at runtime.
 
 Clickjacking
 ~~~~~~~~~~~~

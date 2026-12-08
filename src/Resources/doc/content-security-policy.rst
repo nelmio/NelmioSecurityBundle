@@ -250,6 +250,13 @@ for the report-only policy):
 Values are written as in the header: sources separated by spaces, keywords in single quotes. Nonces
 and hashes are still added to the changed policy.
 
+.. note::
+
+    In 4.0, ``buildDirectiveSet()`` returns a copy of the configured policy at each call. A decorator
+    that changes a copy, as above, works the same in both versions. A change made to the object it
+    returns without copying it, to alter the policy of every request, is lost in 4.0: make it in a
+    decorator, at each call.
+
 .. caution::
 
     A ``;`` in a value starts another directive, and a ``,`` another policy. When a value is built from
