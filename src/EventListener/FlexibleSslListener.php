@@ -27,6 +27,7 @@ final class FlexibleSslListener
     private string $cookieName;
     private bool $unsecuredLogout;
     private EventDispatcherInterface $dispatcher;
+    private bool $loginPending = false;
 
     public function __construct(string $cookieName, bool $unsecuredLogout, EventDispatcherInterface $dispatcher)
     {
@@ -41,6 +42,13 @@ final class FlexibleSslListener
             return;
         }
 
+        // The response of the last login never reached this listener, when its worker was stopped for
+        // instance: that login must not apply to the response of this request
+        if ($this->loginPending) {
+            $this->dispatcher->removeListener('kernel.response', [$this, 'onPostLoginKernelResponse']);
+            $this->loginPending = false;
+        }
+
         $request = $e->getRequest();
 
         // force users to use ssl if the auth cookie is present
@@ -51,6 +59,11 @@ final class FlexibleSslListener
 
     public function onLogin(InteractiveLoginEvent $e): void
     {
+        if ($this->loginPending) {
+            return;
+        }
+
+        $this->loginPending = true;
         $this->dispatcher->addListener('kernel.response', [$this, 'onPostLoginKernelResponse'], -1000);
     }
 
@@ -59,6 +72,11 @@ final class FlexibleSslListener
         if (!$e->isMainRequest()) {
             return;
         }
+
+        // The login ends with its request: when the kernel serves several requests (FrankenPHP worker mode,
+        // RoadRunner, Swoole), a listener left registered would handle the responses of every later request
+        $this->dispatcher->removeListener('kernel.response', [$this, 'onPostLoginKernelResponse']);
+        $this->loginPending = false;
 
         $response = $e->getResponse();
 
