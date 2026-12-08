@@ -158,6 +158,14 @@ Content Security Policy
   object it returns without copying it, to alter the policy of every request, is lost in 4.0: make it in
   a decorator, at each call, see :doc:`/content-security-policy`. Nothing reports this one at runtime.
 
+Clickjacking
+~~~~~~~~~~~~
+
+* The ``ALLOW-FROM`` value of the ``clickjacking.paths`` options is deprecated, and 4.0 refuses it:
+  browsers ignore an ``X-Frame-Options`` header holding it, so any site can display these pages in a
+  frame. Set these paths to ``ALLOW``, and list the sites allowed to frame them in the
+  ``frame-ancestors`` directive of the Content Security Policy. See :doc:`/clickjacking`.
+
 Permissions Policy
 ~~~~~~~~~~~~~~~~~~
 

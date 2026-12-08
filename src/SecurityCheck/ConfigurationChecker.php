@@ -34,7 +34,6 @@ final class ConfigurationChecker
         'hsts.preload',
         'nosniff.missing',
         'framing.missing',
-        'framing.allow_from',
         'framing.unreachable_rule',
         'referrer_policy.missing',
         'referrer_policy.weak',
@@ -267,13 +266,9 @@ final class ConfigurationChecker
             return;
         }
 
-        $allowFrom = [];
         $onlyAllow = true;
-        foreach ($paths as $pattern => $options) {
+        foreach ($paths as $options) {
             $header = \is_array($options) ? ($options['header'] ?? null) : null;
-            if (\is_string($header) && str_starts_with($header, 'ALLOW-FROM')) {
-                $allowFrom[] = (string) $pattern;
-            }
             $onlyAllow = $onlyAllow && 'ALLOW' === $header;
         }
 
@@ -283,15 +278,6 @@ final class ConfigurationChecker
                 'framing.missing',
                 'Any site can frame the pages: every clickjacking rule is set to ALLOW, which sends no X-Frame-Options header, and no enforced frame-ancestors directive is configured.',
                 'Set the clickjacking path \'^/.*\' to DENY, after the paths that may be framed, or add frame-ancestors: [\'none\'] to csp.enforce.'
-            );
-        }
-
-        if ([] !== $allowFrom && !$frameAncestors) {
-            yield new Finding(
-                Finding::WARNING,
-                'framing.allow_from',
-                \sprintf('clickjacking sends X-Frame-Options: ALLOW-FROM for %s: browsers ignore this value, so any site can frame these pages.', self::quoteList($allowFrom)),
-                'Allow the sites that may frame these pages with the frame-ancestors directive of csp.enforce.'
             );
         }
 

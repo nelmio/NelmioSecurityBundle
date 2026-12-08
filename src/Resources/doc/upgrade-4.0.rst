@@ -99,6 +99,16 @@ Content Security Policy
   its fifth one, nor the ``$sharedNonce`` argument, its last one: the arguments that followed
   ``$compatHeaders`` move up by one. This only matters if you build the listener yourself.
 
+Clickjacking
+------------
+
+* The ``ALLOW-FROM`` value of the ``clickjacking.paths`` options, deprecated since 3.10, is no longer
+  accepted: the configuration rejects it. Browsers ignore an ``X-Frame-Options`` header holding it, so
+  any site could display these pages in a frame. Set these paths to ``ALLOW``, and list the sites allowed
+  to frame them in the ``frame-ancestors`` directive of the Content Security Policy.
+* The ``nelmio:security:check`` command no longer has the ``framing.allow_from`` check. It refuses the
+  checks it does not know: remove ``--ignore=framing.allow_from`` from the scripts that run it.
+
 Permissions Policy
 ------------------
 

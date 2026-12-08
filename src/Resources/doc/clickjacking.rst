@@ -16,7 +16,6 @@ Value           Effect
 ==============  ===================================================================================
 ``DENY``        No site can display the page in a frame, yours included
 ``SAMEORIGIN``  Only pages of the same origin can display it in a frame; other sites cannot
-``ALLOW-FROM``  Current browsers ignore it: any site can display the page in a frame
 ``ALLOW``       No header is sent: any site can display the page in a frame, and nothing protects it
 ==============  ===================================================================================
 
@@ -37,10 +36,10 @@ same domain). Additionally this bundle supports the ``ALLOW`` option which
 skips the creation of the header for the matched URLs, if you want to allow a
 few URLs and then DENY everything else.
 
-One more option is ``ALLOW-FROM uri``, where ``uri`` can be any origin URL, from
-``example.org`` to ``https://example.org:123/sub/path``. It is `obsolete`_ and ignored
-by current browsers: to specify exactly which domains can embed your site, use the
-``frame-ancestors`` directive of the :doc:`Content Security Policy </content-security-policy>` instead.
+The ``ALLOW-FROM uri`` value is not accepted: it is `obsolete`_ and ignored by current browsers, so
+any site could display these pages in a frame. To specify exactly which domains can embed your site,
+set these paths to ``ALLOW`` and use the ``frame-ancestors`` directive of the
+:doc:`Content Security Policy </content-security-policy>` instead.
 
 Default configuration (deny everything):
 
@@ -63,7 +62,6 @@ Allow list configuration (deny all but a few URLs):
         clickjacking:
             paths:
                 '^/iframes/': ALLOW
-                '^/business/': 'ALLOW-FROM https://biz.example.org'
                 '^/local/': SAMEORIGIN
                 '^/.*': DENY
             content_types: []

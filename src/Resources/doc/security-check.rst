@@ -32,7 +32,6 @@ Check                           Level   Reported when
 ``hsts.preload``                warning ``hsts_preload`` is set without the subdomains or a one-year ``max-age``
 ``nosniff.missing``             warning ``content_type.nosniff`` is not set
 ``framing.missing``             warning nothing restricts framing: no ``clickjacking`` rule but ``ALLOW`` ones, and no enforced ``frame-ancestors``, or one that allows ``*``, ``http:`` or ``https:``
-``framing.allow_from``          warning a ``clickjacking`` path sends ``ALLOW-FROM``, which browsers ignore
 ``framing.unreachable_rule``    warning a ``clickjacking`` rule matching every path comes before other rules
 ``referrer_policy.missing``     warning ``referrer_policy`` is disabled
 ``referrer_policy.weak``        warning the last policy of the list is ``unsafe-url`` or ``no-referrer-when-downgrade``
