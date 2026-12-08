@@ -22,6 +22,11 @@ that only know CSP Level 1. Browsers that support hashes and nonces ignore ``'un
 of them is present, but the old ones run every inline script: turn the option off if you do not need to
 support them.
 
+The option belongs to each policy. A policy left out of the configuration, ``report`` when only ``enforce``
+is configured for instance, has no option to turn off: when your code gives it directives at runtime, it
+gets the fallback, as a configured policy does by default. Before 3.9.1 such a policy never got it, so its
+header gains ``'unsafe-inline'`` next to its hashes and nonces when you upgrade.
+
 Message digest for inline script handling
 -----------------------------------------
 
