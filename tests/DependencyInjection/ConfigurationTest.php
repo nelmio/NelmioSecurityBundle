@@ -1213,6 +1213,91 @@ class ConfigurationTest extends TestCase
     }
 
     /**
+     * @param list<array{host: string, subdomains: bool}> $expected
+     */
+    #[DataProvider('provideAllowedRedirectHosts')]
+    public function testEachAllowedRedirectHostSaysWhetherItsSubdomainsAreAllowed(string $allowList, array $expected): void
+    {
+        $config = $this->processYamlConfiguration("external_redirects:\n  allow_list:\n".$allowList);
+
+        $this->assertIsArray($config['external_redirects']);
+        $this->assertSame($expected, $config['external_redirects']['allow_list']);
+    }
+
+    public static function provideAllowedRedirectHosts(): iterable
+    {
+        yield 'a host name allows its subdomains' => [
+            "    - symfony.com\n",
+            [['host' => 'symfony.com', 'subdomains' => true]],
+        ];
+        yield 'subdomains turned off' => [
+            "    - symfony.com: {subdomains: false}\n",
+            [['host' => 'symfony.com', 'subdomains' => false]],
+        ];
+        yield 'subdomains turned on' => [
+            "    - symfony.com: {subdomains: true}\n",
+            [['host' => 'symfony.com', 'subdomains' => true]],
+        ];
+        yield 'a host name without options' => [
+            "    - symfony.com: ~\n",
+            [['host' => 'symfony.com', 'subdomains' => true]],
+        ];
+        yield 'the host name under the host key' => [
+            "    - {host: symfony.com, subdomains: false}\n",
+            [['host' => 'symfony.com', 'subdomains' => false]],
+        ];
+        yield 'a dash in the host name is kept' => [
+            "    - my-site.example: {subdomains: false}\n",
+            [['host' => 'my-site.example', 'subdomains' => false]],
+        ];
+        yield 'a number is read as a host name, as before' => [
+            "    - 42\n",
+            [['host' => '42', 'subdomains' => true]],
+        ];
+        yield 'both forms in one list' => [
+            "    - twitter.com\n    - symfony.com: {subdomains: false}\n",
+            [['host' => 'twitter.com', 'subdomains' => true], ['host' => 'symfony.com', 'subdomains' => false]],
+        ];
+    }
+
+    #[DataProvider('provideInvalidAllowedRedirectHosts')]
+    public function testAnInvalidAllowedRedirectHostIsRejected(string $allowList, string $expectedMessage): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('Invalid configuration for path "nelmio_security.external_redirects.allow_list.0": '.$expectedMessage);
+
+        $this->processYamlConfiguration("external_redirects:\n  allow_list:\n".$allowList);
+    }
+
+    public static function provideInvalidAllowedRedirectHosts(): iterable
+    {
+        yield 'a misspelt option' => [
+            "    - symfony.com: {subdomain: false}\n",
+            'Unrecognized option "subdomain" for an allowed host, write it "example.org" or "example.org: {subdomains: false}".',
+        ];
+        yield 'two host names in one entry' => [
+            "    - {symfony.com: ~, twitter.com: ~}\n",
+            'Unrecognized option "symfony.com", "twitter.com" for an allowed host, write it "example.org" or "example.org: {subdomains: false}".',
+        ];
+        yield 'options without a host name' => [
+            "    - {subdomains: false}\n",
+            'An allowed host needs a host name, write it "example.org" or "example.org: {subdomains: false}".',
+        ];
+        yield 'a host name that is not a string' => [
+            "    - {host: [symfony.com], subdomains: false}\n",
+            'An allowed host needs a host name, write it "example.org" or "example.org: {subdomains: false}".',
+        ];
+        yield 'subdomains that is not a boolean' => [
+            "    - symfony.com: {subdomains: 'no'}\n",
+            'The "subdomains" option of the allowed host "symfony.com" must be a boolean, got string.',
+        ];
+        yield 'no value' => [
+            "    - ~\n",
+            'An allowed host needs a host name, write it "example.org" or "example.org: {subdomains: false}".',
+        ];
+    }
+
+    /**
      * @return mixed[]
      */
     private function processYamlConfiguration(string $config): array
