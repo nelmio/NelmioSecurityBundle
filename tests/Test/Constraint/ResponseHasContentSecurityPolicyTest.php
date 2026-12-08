@@ -14,8 +14,8 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Test\Constraint;
 
 use Nelmio\SecurityBundle\Test\Constraint\ResponseHasContentSecurityPolicy;
-use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
