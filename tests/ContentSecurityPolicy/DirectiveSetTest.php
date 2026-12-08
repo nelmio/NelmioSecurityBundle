@@ -579,7 +579,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testBuildHeaderValueWithInlineSignatures(string $expected, array $config, array $signatures): void
     {
-        $directive = DirectiveSet::fromConfig(new PolicyManager(), $config, 'enforce');
+        $directive = DirectiveSet::fromConfig($config, 'enforce');
         $this->assertSame($expected, $directive->buildHeaderValue(new Request(), $signatures));
     }
 
@@ -589,7 +589,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testAPolicyLeftOutOfTheConfigurationKeepsTheLevel1Fallback(): void
     {
-        $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => ['level1_fallback' => true, 'default-src' => ["'self'"]]], 'report');
+        $directiveSet = DirectiveSet::fromConfig(['enforce' => ['level1_fallback' => true, 'default-src' => ["'self'"]]], 'report');
         $directiveSet->setDirective('script-src', "'self'");
 
         $this->assertSame("script-src 'self' 'unsafe-inline' 'sha-1'", $directiveSet->buildHeaderValue(new Request(), ['script-src' => ['sha-1']]));
@@ -855,7 +855,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testSettingAValueDirectiveToTrueIsDeprecated(string $name, string $hint): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name): void {
             $directiveSet->setDirective($name, true);
@@ -884,7 +884,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testSetDirectivesKeepsAValueDirectiveSetToTrue(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
             $directiveSet->setDirectives(['default-src' => "'self'", 'img-src' => true]);
@@ -904,7 +904,7 @@ class DirectiveSetTest extends TestCase
         $directiveSet = null;
 
         $deprecations = $this->collectDeprecations(static function () use (&$directiveSet): void {
-            $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
+            $directiveSet = DirectiveSet::fromConfig(['enforce' => [
                 'level1_fallback' => false,
                 'default-src' => ['self'],
                 'report-to' => true,
@@ -926,7 +926,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testValueWithASeparatorIsDeprecated(string $name, string $value): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name, $value): void {
             $directiveSet->setDirective($name, $value);
@@ -960,7 +960,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testSetDirectivesReportsTheValuesWithASeparator(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
             $directiveSet->setDirectives(['default-src' => "'self'", 'img-src' => '*; script-src *']);
@@ -977,7 +977,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testNoDeprecationForAValueWithoutSeparator(string $name, $value, string $expectedHeader): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name, $value): void {
             $directiveSet->setDirective($name, $value);
@@ -1012,7 +1012,7 @@ class DirectiveSetTest extends TestCase
         $directiveSet = null;
 
         $deprecations = $this->collectDeprecations(static function () use (&$directiveSet): void {
-            $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
+            $directiveSet = DirectiveSet::fromConfig(['enforce' => [
                 'level1_fallback' => false,
                 'default-src' => ["'self'; script-src *"],
             ]], 'enforce');
@@ -1025,7 +1025,7 @@ class DirectiveSetTest extends TestCase
 
     public function testNoDeprecationForTheDirectivesThatTakeNoValue(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
             $directiveSet->setDirective('sandbox', true);
@@ -1039,7 +1039,7 @@ class DirectiveSetTest extends TestCase
 
     public function testSandboxCanBeSetWithoutValue(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirective('sandbox', true);
 
         $this->assertTrue($directiveSet->getDirective('sandbox'));
@@ -1048,7 +1048,7 @@ class DirectiveSetTest extends TestCase
 
     public function testUnknownDirectiveIsRejected(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown CSP directive name: navigate-to');
@@ -1063,7 +1063,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testSettingADeprecatedDirectiveIsDeprecated(string $name, string $value, string $reason): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name, $value): void {
             $directiveSet->setDirective($name, $value);
@@ -1081,7 +1081,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testSettingBlockAllMixedContentIsDeprecated(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
             $directiveSet->setDirective('block-all-mixed-content', true);
@@ -1110,7 +1110,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testSetDirectivesReportsTheDeprecatedDirectives(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
             $directiveSet->setDirectives(['default-src' => "'self'", 'plugin-types' => 'application/pdf']);
@@ -1122,7 +1122,7 @@ class DirectiveSetTest extends TestCase
 
     public function testNoDeprecationWhenADeprecatedDirectiveIsLeftEmptyOrRead(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->assertSame([], $this->collectDeprecations(static function () use ($directiveSet): void {
             $directiveSet->setDirective('plugin-types', '');
@@ -1143,7 +1143,7 @@ class DirectiveSetTest extends TestCase
         $directiveSet = null;
 
         $deprecations = $this->collectDeprecations(static function () use (&$directiveSet): void {
-            $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
+            $directiveSet = DirectiveSet::fromConfig(['enforce' => [
                 'level1_fallback' => false,
                 'plugin-types' => ['application/pdf'],
                 'prefetch-src' => ['self'],
@@ -1158,7 +1158,7 @@ class DirectiveSetTest extends TestCase
 
     public function testReadingAnUnknownDirectiveIsRejected(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown CSP directive name: scripts-src');
@@ -1168,7 +1168,7 @@ class DirectiveSetTest extends TestCase
 
     public function testTheLevel1FallbackIsOnUnlessTurnedOff(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives(['default-src' => "'self'", 'script-src' => "'self'"]);
 
         $this->assertSame(
@@ -1182,6 +1182,108 @@ class DirectiveSetTest extends TestCase
             "default-src 'self'; script-src 'self' 'sha-1'",
             $directiveSet->buildHeaderValue(new Request(), ['script-src' => ['sha-1']])
         );
+    }
+
+    public function testADirectiveSetNeedsNoPolicyManager(): void
+    {
+        $header = null;
+
+        $this->assertSame([], $this->collectDeprecations(static function () use (&$header): void {
+            $directiveSet = new DirectiveSet();
+            $directiveSet->setDirectives(['default-src' => "'self'", 'webrtc' => "'block'", 'upgrade-insecure-requests' => true]);
+            $header = $directiveSet->buildHeaderValue(new Request());
+        }));
+
+        $this->assertSame("default-src 'self'; webrtc 'block'; upgrade-insecure-requests", $header);
+    }
+
+    public function testFromConfigNeedsNoPolicyManager(): void
+    {
+        $directiveSet = null;
+
+        $this->assertSame([], $this->collectDeprecations(static function () use (&$directiveSet): void {
+            $directiveSet = DirectiveSet::fromConfig(['enforce' => [
+                'level1_fallback' => false,
+                'default-src' => ['self'],
+                'script-src-elem' => ['self'],
+                'fenced-frame-src' => ['https://ads.example.org'],
+                'webrtc' => ['block'],
+                'upgrade-insecure-requests' => true,
+            ]], 'enforce');
+        }));
+
+        $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
+        $this->assertSame(
+            "default-src 'self'; upgrade-insecure-requests; fenced-frame-src https://ads.example.org; webrtc 'block'",
+            $directiveSet->buildHeaderValue(new Request())
+        );
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testPassingAPolicyManagerToTheConstructorIsDeprecated(): void
+    {
+        $policyManager = $this->createDeprecatedPolicyManager();
+        $directiveSet = null;
+
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.10.0: Passing a "Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager" to "Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet::__construct()" is deprecated and will not be possible in 4.0: leave it out, every browser gets the whole policy.',
+        ], $this->collectDeprecations(static function () use ($policyManager, &$directiveSet): void {
+            $directiveSet = new DirectiveSet($policyManager);
+        }));
+
+        $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
+        $directiveSet->setDirective('default-src', "'self'");
+        $this->assertSame("default-src 'self'", $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testPassingAPolicyManagerToFromConfigIsDeprecated(): void
+    {
+        $policyManager = $this->createDeprecatedPolicyManager();
+        $directiveSet = null;
+
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.10.0: Passing a "Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager" to "Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet::fromConfig()" is deprecated and will not be possible in 4.0: leave it out, every browser gets the whole policy.',
+        ], $this->collectDeprecations(static function () use ($policyManager, &$directiveSet): void {
+            $directiveSet = DirectiveSet::fromConfig($policyManager, ['enforce' => [
+                'level1_fallback' => false,
+                'default-src' => ['self'],
+                'webrtc' => ['block'],
+            ]], 'enforce');
+        }));
+
+        $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
+        $this->assertSame("default-src 'self'; webrtc 'block'", $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * A policy manager with a user agent parser still adapts the policy until 4.0.
+     *
+     * @group legacy
+     */
+    public function testADeprecatedPolicyManagerStillAdaptsThePolicy(): void
+    {
+        $policyManager = $this->createPolicyManager();
+        $directiveSet = null;
+
+        $this->collectDeprecations(static function () use ($policyManager, &$directiveSet): void {
+            $directiveSet = DirectiveSet::fromConfig($policyManager, ['enforce' => [
+                'level1_fallback' => false,
+                'default-src' => ['self'],
+                'block-all-mixed-content' => true,
+            ]], 'enforce');
+        });
+
+        $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
+
+        $firefox = new Request();
+        $firefox->headers->set('User-Agent', 'Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0');
+        $this->assertSame("default-src 'self'", $directiveSet->buildHeaderValue($firefox));
+        $this->assertSame("default-src 'self'; block-all-mixed-content", $directiveSet->buildHeaderValue(new Request()));
     }
 
     /**
@@ -1211,6 +1313,23 @@ class DirectiveSetTest extends TestCase
 
     private function createPolicyManager(): PolicyManager
     {
-        return new PolicyManager(new UserAgentParser(new UAFamilyParser(Parser::create())));
+        $policyManager = null;
+        $this->collectDeprecations(static function () use (&$policyManager): void {
+            $policyManager = new PolicyManager(new UserAgentParser(new UAFamilyParser(Parser::create())));
+        });
+        \assert($policyManager instanceof PolicyManager);
+
+        return $policyManager;
+    }
+
+    private function createDeprecatedPolicyManager(): PolicyManager
+    {
+        $policyManager = null;
+        $this->collectDeprecations(static function () use (&$policyManager): void {
+            $policyManager = new PolicyManager();
+        });
+        \assert($policyManager instanceof PolicyManager);
+
+        return $policyManager;
     }
 }

@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\DependencyInjection;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ConfigurationDirectiveSetBuilder;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Console\Command\Command;
@@ -59,8 +60,9 @@ final class NelmioSecurityExtension extends Extension
 
             $cspConfig = $config['csp'];
 
-            $enforceDefinition = $this->createDirectiveSetBuilder($container, $cspConfig, 'enforce');
-            $reportDefinition = $this->createDirectiveSetBuilder($container, $cspConfig, 'report');
+            $policyManager = $this->createBrowserAdaptivePolicyManager($container, $cspConfig);
+            $enforceDefinition = $this->createDirectiveSetBuilder($cspConfig, 'enforce', $policyManager);
+            $reportDefinition = $this->createDirectiveSetBuilder($cspConfig, 'report', $policyManager);
 
             $container->addDefinitions([
                 'nelmio_security.directive_set_builder.report' => $reportDefinition,
@@ -254,6 +256,9 @@ final class NelmioSecurityExtension extends Extension
     }
 
     /**
+     * Up to 3.10, the deprecated browser_adaptive option of either policy gives one policy manager, with a
+     * user agent parser, to both of them.
+     *
      * @phpstan-param array{
      *  enforce?: array{
      *      browser_adaptive: array{
@@ -268,28 +273,43 @@ final class NelmioSecurityExtension extends Extension
      *      }
      *  }
      * } $config
-     * @phpstan-param 'enforce'|'report' $type
      */
-    private function createDirectiveSetBuilder(ContainerBuilder $container, array $config, string $type): Definition
+    private function createBrowserAdaptivePolicyManager(ContainerBuilder $container, array $config): ?Definition
     {
-        $builderDefinition = new Definition(DirectiveSetBuilderInterface::class);
+        $policyManager = null;
 
-        $builderDefinition->setFactory([ConfigurationDirectiveSetBuilder::class, 'create']);
+        foreach (['enforce', 'report'] as $type) {
+            if (!isset($config[$type]) || !$config[$type]['browser_adaptive']['enabled']) {
+                continue;
+            }
 
-        $pmDefinition = $container->getDefinition('nelmio_security.policy_manager');
-
-        if (isset($config[$type]) && $config[$type]['browser_adaptive']['enabled']) {
-            $service = $config[$type]['browser_adaptive']['parser'];
-
-            $container->setParameter('nelmio_browser_adaptive_parser', $service);
+            $container->setParameter('nelmio_browser_adaptive_parser', $config[$type]['browser_adaptive']['parser']);
 
             $uaParser = $container->getDefinition('nelmio_security.ua_parser');
             $uaParser->setArguments([new Reference('nelmio_security.ua_parser.ua_php')]);
 
-            $pmDefinition->setArguments([new Reference('nelmio_security.ua_parser')]);
+            $policyManager ??= new Definition(PolicyManager::class, [new Reference('nelmio_security.ua_parser')]);
         }
 
-        $builderDefinition->setArguments([$pmDefinition, $config, $type]);
+        return $policyManager;
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @phpstan-param 'enforce'|'report' $type
+     */
+    private function createDirectiveSetBuilder(array $config, string $type, ?Definition $policyManager): Definition
+    {
+        $builderDefinition = new Definition(DirectiveSetBuilderInterface::class);
+
+        if (null === $policyManager) {
+            $builderDefinition->setFactory([ConfigurationDirectiveSetBuilder::class, 'create']);
+            $builderDefinition->setArguments([$config, $type]);
+        } else {
+            $builderDefinition->setFactory([ConfigurationDirectiveSetBuilder::class, 'createWithPolicyManager']);
+            $builderDefinition->setArguments([$policyManager, $config, $type]);
+        }
 
         return $builderDefinition;
     }

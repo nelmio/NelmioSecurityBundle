@@ -1,6 +1,60 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '''
+				#^Access to constant on deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: classConstant.deprecatedClass
+			count: 2
+			path: src/ContentSecurityPolicy/ConfigurationDirectiveSetBuilder.php
+
+		-
+			message: '''
+				#^Parameter \$config of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\ConfigurationDirectiveSetBuilder\:\:__construct\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: parameter.deprecatedClass
+			count: 1
+			path: src/ContentSecurityPolicy/ConfigurationDirectiveSetBuilder.php
+
+		-
+			message: '''
+				#^Parameter \$config of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\ConfigurationDirectiveSetBuilder\:\:create\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: parameter.deprecatedClass
+			count: 1
+			path: src/ContentSecurityPolicy/ConfigurationDirectiveSetBuilder.php
+
+		-
+			message: '''
+				#^Parameter \$policyManager of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\ConfigurationDirectiveSetBuilder\:\:createWithPolicyManager\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: parameter.deprecatedClass
+			count: 1
+			path: src/ContentSecurityPolicy/ConfigurationDirectiveSetBuilder.php
+
+		-
+			message: '''
+				#^Access to constant on deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: classConstant.deprecatedClass
+			count: 2
+			path: src/ContentSecurityPolicy/DirectiveSet.php
+
+		-
+			message: '''
+				#^Call to method getAvailableDirective\(\) of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: src/ContentSecurityPolicy/DirectiveSet.php
+
+		-
 			message: '#^Parameter \#1 \$bool of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\DirectiveSet\:\:setLevel1Fallback\(\) expects bool, mixed given\.$#'
 			identifier: argument.type
 			count: 1
@@ -14,30 +68,39 @@ parameters:
 
 		-
 			message: '''
-				#^Call to method getBrowser\(\) of deprecated interface Nelmio\\SecurityBundle\\UserAgent\\UserAgentParserInterface\:
-				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+				#^Parameter \$config of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\DirectiveSet\:\:fromConfig\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
 			'''
-			identifier: method.deprecatedInterface
+			identifier: parameter.deprecatedClass
 			count: 1
-			path: src/ContentSecurityPolicy/PolicyManager.php
+			path: src/ContentSecurityPolicy/DirectiveSet.php
 
 		-
 			message: '''
-				#^Fetching class constant BROWSER_FIREFOX of deprecated interface Nelmio\\SecurityBundle\\UserAgent\\UserAgentParserInterface\:
-				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+				#^Parameter \$policyManager of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\DirectiveSet\:\:__construct\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
 			'''
-			identifier: classConstant.deprecatedInterface
-			count: 1
-			path: src/ContentSecurityPolicy/PolicyManager.php
+			identifier: parameter.deprecatedClass
+			count: 2
+			path: src/ContentSecurityPolicy/DirectiveSet.php
 
 		-
 			message: '''
-				#^Parameter \$uaParser of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:\:__construct\(\) has typehint with deprecated interface Nelmio\\SecurityBundle\\UserAgent\\UserAgentParserInterface\:
-				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
+				#^Parameter \$policyManager of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\DirectiveSet\:\:doFromConfig\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
 			'''
-			identifier: parameter.deprecatedInterface
+			identifier: parameter.deprecatedClass
 			count: 1
-			path: src/ContentSecurityPolicy/PolicyManager.php
+			path: src/ContentSecurityPolicy/DirectiveSet.php
+
+		-
+			message: '''
+				#^Parameter \$policyManager of method Nelmio\\SecurityBundle\\ContentSecurityPolicy\\DirectiveSet\:\:fromConfigWithPolicyManager\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: parameter.deprecatedClass
+			count: 1
+			path: src/ContentSecurityPolicy/DirectiveSet.php
 
 		-
 			message: '#^Parameter \#1 \$data of class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\Violation\\Report constructor expects array\{document\-uri\?\: string, referrer\?\: string, blocked\-uri\?\: string, effective\-directive\?\: string, violated\-directive\?\: string, original\-policy\?\: string, disposition\?\: string, status\-code\?\: int, \.\.\.\}, non\-empty\-array\<mixed\> given\.$#'
@@ -56,6 +119,24 @@ parameters:
 			identifier: assign.propertyType
 			count: 1
 			path: src/ContentSecurityPolicy/Violation/Report.php
+
+		-
+			message: '''
+				#^Access to constant on deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: classConstant.deprecatedClass
+			count: 1
+			path: src/DependencyInjection/NelmioSecurityExtension.php
+
+		-
+			message: '''
+				#^Access to constant on deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: classConstant.deprecatedClass
+			count: 1
+			path: src/Resources/config/csp.php
 
 		-
 			message: '''
@@ -92,6 +173,42 @@ parameters:
 
 		-
 			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/ConfigurationDirectiveSetBuilderTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/ConfigurationDirectiveSetBuilderTest.php
+
+		-
+			message: '''
+				#^Return type of method Nelmio\\SecurityBundle\\Tests\\ContentSecurityPolicy\\ConfigurationDirectiveSetBuilderTest\:\:createDeprecatedPolicyManager\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: return.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/ConfigurationDirectiveSetBuilderTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 2
+			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
+
+		-
+			message: '''
 				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
 				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
 			'''
@@ -106,6 +223,15 @@ parameters:
 			'''
 			identifier: method.deprecatedClass
 			count: 1
+			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 2
 			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
 
 		-
@@ -128,6 +254,33 @@ parameters:
 
 		-
 			message: '''
+				#^Return type of method Nelmio\\SecurityBundle\\Tests\\ContentSecurityPolicy\\DirectiveSetTest\:\:createDeprecatedPolicyManager\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: return.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
+
+		-
+			message: '''
+				#^Return type of method Nelmio\\SecurityBundle\\Tests\\ContentSecurityPolicy\\DirectiveSetTest\:\:createPolicyManager\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: return.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/DirectiveSetTest.php
+
+		-
+			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 2
+			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
+
+		-
+			message: '''
 				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\UAFamilyParser\:
 				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
 			'''
@@ -142,6 +295,15 @@ parameters:
 			'''
 			identifier: method.deprecatedClass
 			count: 1
+			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 2
 			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
 
 		-
@@ -161,6 +323,33 @@ parameters:
 			identifier: new.deprecatedClass
 			count: 1
 			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
+
+		-
+			message: '''
+				#^Parameter \$policyManager of method Nelmio\\SecurityBundle\\Tests\\ContentSecurityPolicy\\PolicyManagerTest\:\:buildPolicy\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: parameter.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
+
+		-
+			message: '''
+				#^Return type of method Nelmio\\SecurityBundle\\Tests\\ContentSecurityPolicy\\PolicyManagerTest\:\:createAdaptivePolicyManager\(\) has typehint with deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: return.deprecatedClass
+			count: 1
+			path: tests/ContentSecurityPolicy/PolicyManagerTest.php
+
+		-
+			message: '''
+				#^Access to constant on deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: classConstant.deprecatedClass
+			count: 1
+			path: tests/DependencyInjection/NelmioSecurityExtensionTest.php
 
 		-
 			message: '''
@@ -299,6 +488,15 @@ parameters:
 
 		-
 			message: '''
+				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: method.deprecatedClass
+			count: 2
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
 				#^Call to method __construct\(\) of deprecated class Nelmio\\SecurityBundle\\UserAgent\\UAFamilyParser\\PsrCacheUAFamilyParser\:
 				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0, with the "browser_adaptive" option it serves\.$#
 			'''
@@ -322,6 +520,15 @@ parameters:
 			'''
 			identifier: method.deprecatedClass
 			count: 1
+			path: tests/UserAgent/UserAgentParserDeprecationTest.php
+
+		-
+			message: '''
+				#^Instantiation of deprecated class Nelmio\\SecurityBundle\\ContentSecurityPolicy\\PolicyManager\:
+				since nelmio/security\-bundle 3\.10\.0, to be removed in 4\.0\: every browser gets the whole policy\.$#
+			'''
+			identifier: new.deprecatedClass
+			count: 2
 			path: tests/UserAgent/UserAgentParserDeprecationTest.php
 
 		-

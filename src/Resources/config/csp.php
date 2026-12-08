@@ -54,6 +54,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             ->factory([Parser::class, 'create'])
 
         ->set('nelmio_security.policy_manager', PolicyManager::class)
+            ->deprecate('nelmio/security-bundle', '3.10.0', 'The "%service_id%" service is deprecated and will be removed in 4.0: every browser gets the whole policy.')
 
         ->set('nelmio_security.csp_listener', ContentSecurityPolicyListener::class)
             ->tag('kernel.event_subscriber')

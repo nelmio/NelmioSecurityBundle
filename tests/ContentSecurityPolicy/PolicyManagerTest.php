@@ -88,6 +88,8 @@ class PolicyManagerTest extends TestCase
 
     /**
      * @dataProvider provideUserAgents
+     *
+     * @group legacy
      */
     public function testWholePolicyIsSentWhenNotAdaptive(?string $userAgent): void
     {

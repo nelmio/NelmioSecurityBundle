@@ -14,8 +14,10 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\DependencyInjection;
 
 use Nelmio\SecurityBundle\Command\SecurityCheckCommand;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\ConfigurationDirectiveSetBuilder;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputer;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\DataCollector\NelmioSecurityDataCollector;
@@ -33,6 +35,7 @@ use Nelmio\SecurityBundle\ExternalRedirect\AllowListBasedTargetValidator;
 use Nelmio\SecurityBundle\Signer;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
 final class NelmioSecurityExtensionTest extends TestCase
@@ -260,7 +263,84 @@ final class NelmioSecurityExtensionTest extends TestCase
 
         // the browser bugs noise detector no longer needs a user agent parser
         $this->assertSame([], $container->getDefinition('nelmio_security.csp_report.filter.noise_detector_browser_bugs')->getArguments());
-        $this->assertFalse($container->getDefinition('nelmio_security.policy_manager')->isDeprecated());
+    }
+
+    public function testThePolicyManagerServiceIsDeprecated(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        $definition = $container->getDefinition('nelmio_security.policy_manager');
+        $this->assertTrue($definition->isDeprecated());
+        $this->assertSame([
+            'package' => 'nelmio/security-bundle',
+            'version' => '3.10.0',
+            'message' => 'The "nelmio_security.policy_manager" service is deprecated and will be removed in 4.0: every browser gets the whole policy.',
+        ], $definition->getDeprecation('nelmio_security.policy_manager'));
+    }
+
+    public function testTheDirectiveSetBuildersNeedNoPolicyManager(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                    'report' => ['script-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        foreach (['enforce', 'report'] as $kind) {
+            $definition = $container->getDefinition('nelmio_security.directive_set_builder.'.$kind);
+            $this->assertSame([ConfigurationDirectiveSetBuilder::class, 'create'], $definition->getFactory(), $kind);
+            $this->assertCount(2, $definition->getArguments(), $kind);
+            $this->assertIsArray($definition->getArgument(0), $kind);
+            $this->assertSame($kind, $definition->getArgument(1), $kind);
+        }
+    }
+
+    /**
+     * Up to 3.10, one policy manager serves both policies as soon as one of them enables browser_adaptive.
+     *
+     * @group legacy
+     */
+    public function testBrowserAdaptiveStillGivesAPolicyManagerToTheDirectiveSetBuilders(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self'], 'browser_adaptive' => true],
+                    'report' => ['script-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        $policyManagers = [];
+        foreach (['enforce', 'report'] as $kind) {
+            $definition = $container->getDefinition('nelmio_security.directive_set_builder.'.$kind);
+            $this->assertSame([ConfigurationDirectiveSetBuilder::class, 'createWithPolicyManager'], $definition->getFactory(), $kind);
+            $this->assertCount(3, $definition->getArguments(), $kind);
+            $policyManager = $definition->getArgument(0);
+            $this->assertInstanceOf(Definition::class, $policyManager, $kind);
+            $this->assertSame(PolicyManager::class, $policyManager->getClass(), $kind);
+            $arguments = $policyManager->getArguments();
+            $this->assertCount(1, $arguments, $kind);
+            $this->assertInstanceOf(Reference::class, $arguments[0], $kind);
+            $this->assertSame('nelmio_security.ua_parser', (string) $arguments[0], $kind);
+            $this->assertIsArray($definition->getArgument(1), $kind);
+            $this->assertSame($kind, $definition->getArgument(2), $kind);
+            $policyManagers[] = $policyManager;
+        }
+
+        $this->assertSame($policyManagers[0], $policyManagers[1]);
     }
 
     public function testLoadClickJacking(): void
