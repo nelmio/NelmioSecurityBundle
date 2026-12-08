@@ -137,6 +137,13 @@ Permissions Policy
   4.0 refuses them. Until then such a list is accepted as soon as one of its values is valid, and the
   other ones are sent between quotes, where browsers ignore them.
 
+Cross-Origin Isolation
+~~~~~~~~~~~~~~~~~~~~~~
+
+* A ``report_to`` name holding a space, a quote, a backslash or a character that is not printable ASCII
+  is deprecated, and so is an empty one: 4.0 refuses them. The name is sent between quotes in the header,
+  where these characters end it or make browsers ignore the header.
+
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

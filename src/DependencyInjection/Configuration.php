@@ -790,6 +790,16 @@ final class Configuration implements ConfigurationInterface
                             ->scalarNode('report_to')
                                 ->defaultNull()
                                 ->info('Reporting endpoint name for violations (requires Reporting API configuration, applies to COEP and COOP only)')
+                                ->validate()
+                                    // The name is sent between double quotes, as it is
+                                    ->always(static function ($name) {
+                                        if (null !== $name && (!\is_string($name) || 1 !== preg_match('/^[\x21\x23-\x5B\x5D-\x7E]+$/D', $name))) {
+                                            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The value %s of a "nelmio_security.cross_origin_isolation.paths.*.report_to" option is deprecated and will not be accepted anymore in 4.0: the name of a reporting endpoint only holds printable ASCII characters, without space, quote or backslash.', json_encode($name, \JSON_UNESCAPED_SLASHES | \JSON_PARTIAL_OUTPUT_ON_ERROR));
+                                        }
+
+                                        return $name;
+                                    })
+                                ->end()
                             ->end()
                         ->end()
                     ->end()
