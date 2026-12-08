@@ -266,6 +266,133 @@ class SignedCookieListenerTest extends ListenerTestCase
         $this->assertSame(['foo' => 'bar'], $request->cookies->all());
     }
 
+    /**
+     * PHP replaces "." and " " with "_" in the names of $_COOKIE: the signature of the cookie must still be
+     * checked against the name it was issued for, which the browser sends back in the Cookie header.
+     *
+     * @dataProvider provideCookiesRenamedByPhp
+     *
+     * @param list<string> $signedCookieNames
+     */
+    public function testCookieRenamedByPhpIsReadBack(Cookie $cookie, string $phpName, array $signedCookieNames, string $scheme): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $sentCookie = $this->sendBack($signer, $cookie, $scheme);
+        $phpCookies = [$phpName => $this->decodeSentValue($sentCookie), 'theme' => 'dark'];
+        $expected = ['*'] === $signedCookieNames
+            ? [$phpName => $cookie->getValue()]
+            : [$phpName => $cookie->getValue(), 'theme' => 'dark'];
+
+        $this->assertSame($expected, $this->readSentCookies($signer, $sentCookie.'; theme=dark', $phpCookies, $signedCookieNames, $scheme));
+    }
+
+    public static function provideCookiesRenamedByPhp(): iterable
+    {
+        // the prefixes need HTTPS: __Host-Http- is the strictest (Secure, Path=/, no Domain, HttpOnly)
+        yield '__Host-Http- prefix, all cookies signed' => [Cookie::create('__Host-Http-app.locale', 'fr', 0, '/', null, true, true), '__Host-Http-app_locale', ['*'], 'https'];
+        yield '__Host-Http- prefix, listed by name' => [Cookie::create('__Host-Http-app.locale', 'fr', 0, '/', null, true, true), '__Host-Http-app_locale', ['__Host-Http-app.locale'], 'https'];
+        yield '__Secure- prefix with a Domain' => [Cookie::create('__Secure-app.locale', 'fr', 0, '/', 'example.org', true), '__Secure-app_locale', ['*'], 'https'];
+        // no prefix can be used over plain HTTP
+        yield 'plain name over HTTP, all cookies signed' => [Cookie::create('app.locale', 'fr'), 'app_locale', ['*'], 'http'];
+        yield 'plain name over HTTP, listed by name' => [Cookie::create('app.locale', 'fr'), 'app_locale', ['app.locale'], 'http'];
+        yield 'unclosed bracket' => [Cookie::create('app[locale', 'fr'), 'app_locale', ['*'], 'http'];
+        yield 'value encoded in the header' => [Cookie::create('app.locale', 'fr+be é;'), 'app_locale', ['*'], 'http'];
+        // Symfony encodes the reserved characters of a name: "my pref" is sent as "my%20pref"
+        yield 'name encoded by Symfony' => [Cookie::create('my pref', 'fr'), 'my%20pref', ['*'], 'http'];
+    }
+
+    public function testForgedCookieRenamedByPhpIsRemoved(): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $forged = 'admin.'.hash_hmac('sha256', 'admin', 'secret');
+
+        $this->assertSame([], $this->readSentCookies($signer, 'app.locale='.$forged, ['app_locale' => $forged]));
+        $this->assertSame([], $this->readSentCookies($signer, 'app.locale='.$forged, ['app_locale' => $forged], ['app.locale']));
+    }
+
+    /**
+     * A cookie whose name has no prefix can be set by a script or by a sibling domain. When PHP renames it
+     * to the name of a prefixed cookie, it must not pass for that cookie, even with a value genuinely
+     * signed for it, such as the session of the attacker's own account.
+     *
+     * @dataProvider provideNamesRenamedToASignedName
+     *
+     * @param list<string> $signedCookieNames
+     */
+    public function testCookieSentUnderAnotherNameIsRemoved(string $sentName, string $phpName, array $signedCookieNames): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $signedValue = $this->decodeSentValue($this->sendBack($signer, Cookie::create($phpName, 'attacker-session', 0, '/', null, true, true)));
+
+        $this->assertSame([], $this->readSentCookies($signer, $sentName.'='.rawurlencode($signedValue), [$phpName => $signedValue], $signedCookieNames));
+    }
+
+    public static function provideNamesRenamedToASignedName(): iterable
+    {
+        yield 'dots, all cookies signed' => ['..Http-sid', '__Http-sid', ['*']];
+        yield 'dots, listed by name' => ['..Http-sid', '__Http-sid', ['__Http-sid']];
+        yield 'space' => ['_ Http-sid', '__Http-sid', ['*']];
+        yield 'unclosed bracket' => ['_[Http-sid', '__Http-sid', ['*']];
+        // browsers match the prefixes case-insensitively, PHP only drops "..Host-" and "..Secure-"
+        yield 'prefix in upper case' => ['..HOST-sid', '__HOST-sid', ['*']];
+    }
+
+    public function testOnlyTheCookieKeptByPhpIsVerified(): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $victim = $this->sendBack($signer, Cookie::create('__Http-sid', 'victim-session', 0, '/', null, true, true));
+        $attackerValue = $this->decodeSentValue($this->sendBack($signer, Cookie::create('__Http-sid', 'attacker-session', 0, '/', null, true, true)));
+        $planted = '..Http-sid='.rawurlencode($attackerValue);
+
+        // PHP keeps the first cookie of a name: the planted one when the browser sends it first
+        $this->assertSame([], $this->readSentCookies($signer, $planted.'; '.$victim, ['__Http-sid' => $attackerValue]));
+        $this->assertSame(['__Http-sid' => 'victim-session'], $this->readSentCookies($signer, $victim.'; '.$planted, ['__Http-sid' => $this->decodeSentValue($victim)]));
+    }
+
+    public function testCookieNotRenamedByTheRuntimeIsReadBack(): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $sentCookie = $this->sendBack($signer, Cookie::create('app.locale', 'fr'));
+
+        $this->assertSame(['app.locale' => 'fr'], $this->readSentCookies($signer, $sentCookie, ['app.locale' => $this->decodeSentValue($sentCookie)]));
+        $this->assertSame(['app.locale' => 'fr'], $this->readSentCookies($signer, $sentCookie, ['app.locale' => $this->decodeSentValue($sentCookie)], ['app.locale']));
+    }
+
+    /**
+     * @return string the cookie as the browser sends it back in the Cookie header: "name=value"
+     */
+    private function sendBack(Signer $signer, Cookie $cookie, string $scheme = 'https'): string
+    {
+        $listener = new SignedCookieListener($signer, ['*']);
+        $response = new Response();
+        $response->headers->setCookie($cookie);
+
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, Request::create($scheme.'://example.org/'), true, $response));
+
+        return explode(';', (string) $response->headers->getCookies()[0], 2)[0];
+    }
+
+    private function decodeSentValue(string $sentCookie): string
+    {
+        return rawurldecode(explode('=', $sentCookie, 2)[1]);
+    }
+
+    /**
+     * @param array<string, string> $phpCookies        the $_COOKIE array that PHP builds from the Cookie header
+     * @param list<string>          $signedCookieNames
+     *
+     * @return array<string, mixed>
+     */
+    private function readSentCookies(Signer $signer, string $cookieHeader, array $phpCookies, array $signedCookieNames = ['*'], string $scheme = 'https'): array
+    {
+        $listener = new SignedCookieListener($signer, $signedCookieNames);
+        $request = Request::create($scheme.'://example.org/', 'GET', [], $phpCookies, [], ['HTTP_COOKIE' => $cookieHeader]);
+
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        return $request->cookies->all();
+    }
+
     private function writeCookie(Signer $signer, string $name, ?string $value): string
     {
         $listener = new SignedCookieListener($signer, ['*']);
