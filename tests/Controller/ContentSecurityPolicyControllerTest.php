@@ -106,6 +106,27 @@ class ContentSecurityPolicyControllerTest extends TestCase
         $this->assertSame([['blocked-uri' => 'https://evil.example.com/a.js', 'effective-directive' => 'script-src']], $this->dispatchedData);
     }
 
+    /**
+     * @group legacy
+     */
+    public function testAReportUriPayloadIsKeptAsSentByDefault(): void
+    {
+        $request = new Request([], [], [], [], [], [], json_encode(['csp-report' => [
+            'blocked-uri' => 'https://evil.example.com/a.js',
+            'effective-directive' => 'script-src',
+            'vendor-extension' => ['a' => [1, 2, 3]],
+        ]], \JSON_THROW_ON_ERROR));
+
+        $response = $this->createController()->indexAction($request);
+
+        $this->assertSame(204, $response->getStatusCode());
+        $this->assertSame([[
+            'blocked-uri' => 'https://evil.example.com/a.js',
+            'effective-directive' => 'script-src',
+            'vendor-extension' => ['a' => [1, 2, 3]],
+        ]], $this->dispatchedData);
+    }
+
     public function testAnInvalidPayloadIsRefused(): void
     {
         $response = $this->createController()->indexAction(new Request([], [], [], [], [], [], '{"foo":"bar"}'));
@@ -115,7 +136,7 @@ class ContentSecurityPolicyControllerTest extends TestCase
         $this->assertSame([['level' => 'notice', 'message' => 'Content-Security-Policy Endpoint called without "csp-report" data']], $this->logs);
     }
 
-    private function createController(bool $knownFieldsOnly = false): ContentSecurityPolicyController
+    private function createController(?bool $knownFieldsOnly = null): ContentSecurityPolicyController
     {
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener(ReportEvent::class, function (ReportEvent $event): void {
@@ -149,12 +170,14 @@ class ContentSecurityPolicyControllerTest extends TestCase
             }
         };
 
-        return new ContentSecurityPolicyController(
-            new Logger($psrLogger, new LogFormatter(), 'warning'),
-            $dispatcher,
-            new Filter([new DomainsNoiseDetector()]),
-            $knownFieldsOnly
-        );
+        $logger = new Logger($psrLogger, new LogFormatter(), 'warning');
+        $filter = new Filter([new DomainsNoiseDetector()]);
+
+        if (null === $knownFieldsOnly) {
+            return new ContentSecurityPolicyController($logger, $dispatcher, $filter);
+        }
+
+        return new ContentSecurityPolicyController($logger, $dispatcher, $filter, $knownFieldsOnly);
     }
 
     /**
