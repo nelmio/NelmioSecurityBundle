@@ -144,6 +144,42 @@ class ClickjackingListenerTest extends ListenerTestCase
     }
 
     /**
+     * The router reads the path that follows the front controller: naming the front controller in the URL
+     * must not move the request to another rule.
+     *
+     * @param array<string, array<string, string>> $paths
+     */
+    #[DataProvider('provideFrontControllerPaths')]
+    public function testFrontControllerInTheUrlDoesNotEscapeTheRule(array $paths, string $uri, string $scriptName, ?string $expected): void
+    {
+        $request = Request::create($uri, 'GET', [], [], [], ['SCRIPT_NAME' => $scriptName, 'SCRIPT_FILENAME' => '/srv/public'.$scriptName]);
+        $response = new Response();
+
+        (new ClickjackingListener($paths))->onKernelResponse($this->createResponseEvent($request, true, $response));
+
+        $this->assertSame($expected, $response->headers->get('X-Frame-Options'));
+    }
+
+    public static function provideFrontControllerPaths(): iterable
+    {
+        $protectedSection = ['^/admin' => ['header' => 'DENY']];
+
+        yield 'without front controller' => [$protectedSection, '/admin/users', '/index.php', 'DENY'];
+        yield 'front controller in the URL' => [$protectedSection, '/index.php/admin/users', '/index.php', 'DENY'];
+        yield 'front controller and encoded path' => [$protectedSection, '/index.php/%61dmin/users', '/index.php', 'DENY'];
+        yield 'front controller and query string' => [$protectedSection, '/index.php/admin/users?a=b', '/index.php', 'DENY'];
+        yield 'application in a directory' => [$protectedSection, '/shop/admin/users', '/shop/index.php', 'DENY'];
+        yield 'front controller, another path' => [$protectedSection, '/index.php/public', '/index.php', null];
+        yield 'front controller, pattern in the query string' => [$protectedSection, '/index.php/public?/admin', '/index.php', null];
+
+        // a pattern written for the whole path of an application installed in a directory still matches
+        $wholePath = ['^/shop/admin' => ['header' => 'DENY']];
+
+        yield 'pattern with the directory' => [$wholePath, '/shop/admin/users', '/shop/index.php', 'DENY'];
+        yield 'pattern with the directory, another path' => [$wholePath, '/shop/public', '/shop/index.php', null];
+    }
+
+    /**
      * The query string is chosen by whoever builds the link: it must not select the rule.
      *
      * @param array<string, array<string, string>> $paths

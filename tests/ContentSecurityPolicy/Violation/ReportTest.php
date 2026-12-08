@@ -128,13 +128,88 @@ class ReportTest extends TestCase
         $this->assertNull($report->getSourceFile());
     }
 
-    public function testFromRequestKeepsUnknownFieldsUntouched(): void
+    /**
+     * The endpoint is public: a report only carries what the specification defines, with its type.
+     */
+    public function testFromRequestLeavesOutTheUnknownFields(): void
     {
-        $report = Report::fromRequest(new Request([], [], [], [], [], [], json_encode([
-            'csp-report' => ['blocked-uri' => 'self', 'vendor-extension' => ['a' => 1]],
-        ], \JSON_THROW_ON_ERROR)));
+        $report = Report::fromRequest(self::createReportUriRequest([
+            'document-uri' => 'https://example.org/page',
+            'blocked-uri' => 'https://example.net/script.js',
+            'effective-directive' => 'script-src-elem',
+            'status-code' => 200,
+            'line-number' => '12',
+            'column-number' => ['a' => 1],
+            'vendor-extension' => ['a' => [1, 2, 3]],
+            'another-field' => 'value',
+        ]));
 
-        $this->assertSame(['a' => 1], $report->getData()['vendor-extension'] ?? null);
+        $this->assertSame([
+            'document-uri' => 'https://example.org/page',
+            'blocked-uri' => 'https://example.net/script.js',
+            'effective-directive' => 'script-src-elem',
+            'status-code' => 200,
+            'line-number' => 12,
+        ], $report->getData());
+    }
+
+    public function testFromRequestKeepsWhatBrowsersSend(): void
+    {
+        $data = [
+            'document-uri' => 'https://example.org/page',
+            'referrer' => '',
+            'violated-directive' => 'script-src-elem',
+            'effective-directive' => 'script-src-elem',
+            'original-policy' => "default-src 'self'; report-uri /csp/report",
+            'disposition' => 'enforce',
+            'blocked-uri' => 'https://example.net/script.js',
+            'line-number' => 12,
+            'column-number' => 3,
+            'source-file' => 'https://example.org/page',
+            'status-code' => 200,
+            'script-sample' => '',
+        ];
+
+        $this->assertSame($data, Report::fromRequest(self::createReportUriRequest($data))->getData());
+        $this->assertSame($data, Report::allFromRequest(self::createReportUriRequest($data))[0]->getData());
+    }
+
+    public function testFromRequestStillRefusesAStringFieldOfTheWrongType(): void
+    {
+        $this->expectException(InvalidPayloadException::class);
+        $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called with an invalid "blocked-uri" value');
+
+        Report::fromRequest(self::createReportUriRequest(['blocked-uri' => ['a']]));
+    }
+
+    #[DataProvider('provideLongValues')]
+    public function testFromRequestCutsLongValues(string $value, string $expected): void
+    {
+        $report = Report::fromRequest(self::createReportUriRequest(['blocked-uri' => 'self', 'script-sample' => $value]));
+
+        $this->assertSame($expected, $report->getScriptSample());
+    }
+
+    #[DataProvider('provideLongValues')]
+    public function testReportingApiValuesAreCut(string $value, string $expected): void
+    {
+        $reports = Report::allFromRequest(self::createReportingApiRequest([
+            ['type' => 'csp-violation', 'body' => ['blockedURL' => 'inline', 'sample' => $value]],
+        ]));
+
+        $this->assertSame($expected, $reports[0]->getScriptSample());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideLongValues(): iterable
+    {
+        yield 'short value' => ['var a = 1;', 'var a = 1;'];
+        yield 'value of the maximum length' => [str_repeat('a', 8192), str_repeat('a', 8192)];
+        yield 'long value' => [str_repeat('a', 20000), str_repeat('a', 8192)];
+        // the cut does not leave half a character behind
+        yield 'long value cut inside a character' => ['a'.str_repeat('é', 5000), 'a'.str_repeat('é', 4095)];
     }
 
     public function testFromRequestUsesTheViolatedDirectiveWhenTheEffectiveOneIsMissing(): void
@@ -309,6 +384,14 @@ class ReportTest extends TestCase
         $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called without "csp-report" data');
 
         Report::fromRequest(new Request([], [], [], [], [], [], '["no_csp"]'));
+    }
+
+    /**
+     * @param array<string, mixed> $report
+     */
+    private static function createReportUriRequest(array $report): Request
+    {
+        return new Request([], [], [], [], [], [], json_encode(['csp-report' => $report], \JSON_THROW_ON_ERROR));
     }
 
     /**

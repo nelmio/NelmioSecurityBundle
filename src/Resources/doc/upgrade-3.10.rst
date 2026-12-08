@@ -20,7 +20,10 @@ Changes in behavior
   with its query string. A pattern that relies on the query string no longer matches.
 * The ``paths`` patterns of ``clickjacking`` and ``cross_origin_isolation`` are also matched against the
   decoded path, as the router reads it: ``/%61dmin`` now gets the headers of the ``^/admin`` rule. A
-  pattern written with percent-encoded characters still matches.
+  pattern written with percent-encoded characters still matches. They are matched against the path that
+  follows the front controller as well: ``/index.php/admin`` gets the headers of the ``^/admin`` rule,
+  and so does ``/shop/admin`` when the application is installed in ``/shop``. A pattern written with the
+  directory (``^/shop/admin``) still matches.
 * With the ``browser_bugs`` filter, on by default, the report endpoint drops the violations triggered by
   Chrome extensions: they no longer show up in your logs.
 * The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
@@ -61,6 +64,8 @@ New features
   See :doc:`/security-check`.
 * The ``csp.nonce.shared`` option, set to ``false``, gives scripts and styles distinct nonces. See
   :doc:`/csp-inline-scripts`.
+* The ``csp.report_endpoint.known_fields_only`` option reduces the reports sent to ``report-uri`` to the
+  fields the specification defines. See :doc:`/csp-reporting`.
 * The ``csp.nonce.request_headers`` option lets a response reuse the nonces the page sends back, so that
   the pages Turbo inserts into the current document match its policy. It needs distinct nonces
   (``csp.nonce.shared: false``). See :doc:`/csp-inline-scripts`.
@@ -98,6 +103,12 @@ Content Security Policy
   ``nelmio_security.ua_parser.ua_php.provider`` service: they only served to recognize the reports of
   Firefox 48 and older. 4.0 no longer requires ``ua-parser/uap-php``: if your application uses it,
   require it in its ``composer.json``.
+* Keeping a report sent to ``report-uri`` as the client sent it is deprecated: 4.0 only keeps the fields
+  the specification defines, when they have the expected type, and cuts their values at 8192 bytes. The
+  deprecation is triggered when a report holds something 4.0 drops or cuts. Set
+  ``csp.report_endpoint.known_fields_only`` to ``true`` to get the behavior of 4.0, and remove the option
+  when you upgrade to 4.0. If you call ``Report::allFromRequest()`` or ``Report::fromRequest()`` yourself,
+  pass ``true`` as their second argument. See :doc:`/csp-reporting`.
 * The ``plugin-types`` and ``prefetch-src`` directives are deprecated: they left the specification.
   Remove them, and restrict plugins with ``object-src``.
 * The ``block-all-mixed-content`` directive is deprecated: browsers now block or upgrade mixed content on
@@ -136,6 +147,13 @@ Permissions Policy
   ``http://`` or ``https://`` is deprecated, and so is an origin holding a space, a quote or a backslash:
   4.0 refuses them. Until then such a list is accepted as soon as one of its values is valid, and the
   other ones are sent between quotes, where browsers ignore them.
+
+Cross-Origin Isolation
+~~~~~~~~~~~~~~~~~~~~~~
+
+* A ``report_to`` name holding a space, a quote, a backslash or a character that is not printable ASCII
+  is deprecated, and so is an empty one: 4.0 refuses them. The name is sent between quotes in the header,
+  where these characters end it or make browsers ignore the header.
 
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

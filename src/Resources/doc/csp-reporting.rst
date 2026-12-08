@@ -88,6 +88,12 @@ CSP violations (``Report::MAX_REPORTS_PER_REQUEST``), far more than the batch of
 following ones are ignored. Limit the size of the request body and the rate of the requests on your web
 server as you would for any public endpoint.
 
+The endpoint is public, and what it receives reaches the log context and the ``ReportEvent`` listeners.
+A report therefore only keeps the fields the specification defines (``document-uri``, ``referrer``,
+``blocked-uri``, ``effective-directive``, ``violated-directive``, ``original-policy``, ``disposition``,
+``script-sample``, ``source-file``, ``status-code``, ``line-number`` and ``column-number``), when they
+have the expected type, with values cut at 8192 bytes.
+
 To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
 formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
 one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single
@@ -138,6 +144,15 @@ fills your logs with reports you know to be harmless, drop them with ``dismiss``
             report_endpoint:
                 dismiss:
                     's3.amazonaws.com': '*'
+
+.. caution::
+
+    The filters tell noise from the content of a report, which its sender chooses. Their lists are public:
+    an attacker who starts an injected script with a text the ``injected_scripts`` filter knows (``var
+    lastpass_it``, ``Object.defineProperty``…), or loads it from a host the ``domains`` filter knows, has
+    its report dropped. The filters keep the logs readable, they are not a detection tool: turn them off
+    (``injected_scripts: false``, ``domains: false``) on the applications where the reports are watched
+    for intrusions, and drop the noise you have identified with ``dismiss`` instead.
 
 The ``browser_bugs`` filter drops the violations triggered by the extensions of Chrome, Firefox and
 Safari, and by the ``view-source`` page of Firefox.
