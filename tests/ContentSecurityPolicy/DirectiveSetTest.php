@@ -836,6 +836,113 @@ class DirectiveSetTest extends TestCase
         $this->assertSame("default-src 'self'; report-to", $directiveSet->buildHeaderValue(new Request()));
     }
 
+    /**
+     * A ";" starts another directive and a "," another policy: a value holding one says more than its directive.
+     * It is still sent as in 3.9, with a deprecation.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideValuesWithASeparator
+     */
+    public function testValueWithASeparatorIsDeprecated(string $name, string $value): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name, $value): void {
+            $directiveSet->setDirective($name, $value);
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: A ";", a "," or a line break in the value of the "%s" CSP directive is deprecated and will throw an exception in 4.0: ";" starts another directive and "," another policy. Set each directive on its own, and percent-encode these characters in a URL.', $name),
+        ], $deprecations);
+        $this->assertSame($value, $directiveSet->getDirective($name));
+        $this->assertSame($name.' '.$value, $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideValuesWithASeparator(): array
+    {
+        return [
+            'another directive' => ['img-src', "'self' https://tenant.example; script-src *"],
+            'another policy' => ['script-src', "'self', default-src *"],
+            'line feed' => ['img-src', "'self'\nhttps://tenant.example"],
+            'carriage return' => ['img-src', "'self'\rhttps://tenant.example"],
+            'report-uri' => ['report-uri', '/csp/report?a=1;b=2'],
+            'report-to' => ['report-to', 'csp-endpoint; script-src *'],
+            'trailing separator' => ['default-src', "'self';"],
+        ];
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testSetDirectivesReportsTheValuesWithASeparator(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet): void {
+            $directiveSet->setDirectives(['default-src' => "'self'", 'img-src' => '*; script-src *']);
+        });
+
+        $this->assertCount(1, $deprecations);
+        $this->assertStringContainsString('in the value of the "img-src" CSP directive', $deprecations[0]);
+    }
+
+    /**
+     * @dataProvider provideValuesWithoutSeparator
+     *
+     * @param string|true $value
+     */
+    public function testNoDeprecationForAValueWithoutSeparator(string $name, $value, string $expectedHeader): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name, $value): void {
+            $directiveSet->setDirective($name, $value);
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertSame($expectedHeader, $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * @return array<string, array{string, string|true, string}>
+     */
+    public static function provideValuesWithoutSeparator(): array
+    {
+        return [
+            'source list' => ['script-src', "'self' https://cdn.example.com:443/js/ 'nonce-abc+/=' 'sha256-abc+/=' data: wss://*.example.com", "script-src 'self' https://cdn.example.com:443/js/ 'nonce-abc+/=' 'sha256-abc+/=' data: wss://*.example.com"],
+            'encoded separators in a URL' => ['report-uri', '/csp/report?a=1%3Bb=2%2Cc', 'report-uri /csp/report?a=1%3Bb=2%2Cc'],
+            'several report URLs' => ['report-uri', '/csp/report https://report.example.com/csp?a=b&c=d', 'report-uri /csp/report https://report.example.com/csp?a=b&c=d'],
+            'tab between sources' => ['img-src', "'self'\thttps://tenant.example", "img-src 'self'\thttps://tenant.example"],
+            'no value' => ['upgrade-insecure-requests', true, 'upgrade-insecure-requests'],
+            'sandbox without value' => ['sandbox', true, 'sandbox'],
+            'empty value' => ['img-src', '', ''],
+        ];
+    }
+
+    /**
+     * The configuration reports these values once, when the container is built:
+     * the directive set made from it sends them as before, without reporting them again.
+     */
+    public function testValueWithASeparatorInTheConfigurationIsStillSent(): void
+    {
+        $directiveSet = null;
+
+        $deprecations = $this->collectDeprecations(static function () use (&$directiveSet): void {
+            $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
+                'level1_fallback' => false,
+                'default-src' => ["'self'; script-src *"],
+            ]], 'enforce');
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertInstanceOf(DirectiveSet::class, $directiveSet);
+        $this->assertSame("default-src 'self'; script-src *", $directiveSet->buildHeaderValue(new Request()));
+    }
+
     public function testNoDeprecationForTheDirectivesThatTakeNoValue(): void
     {
         $directiveSet = new DirectiveSet(new PolicyManager());

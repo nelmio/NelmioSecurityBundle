@@ -362,6 +362,13 @@ final class Configuration implements ConfigurationInterface
                             ->ifString()
                             ->then(static function (string $value): array { return [$value]; })
                         ->end()
+                        ->validate()
+                            ->always(static function (array $values) use ($reportOrEnforce, $name): array {
+                                self::reportDirectiveSeparators($reportOrEnforce, $name, $values);
+
+                                return $values;
+                            })
+                        ->end()
                     ->end();
             } elseif (\in_array($type, [DirectiveSet::TYPE_URI_REFERENCE, DirectiveSet::TYPE_REPORTING_GROUP], true)) {
                 $children->scalarNode($name)
@@ -376,10 +383,25 @@ final class Configuration implements ConfigurationInterface
                             return $v;
                         })
                     ->end()
+                    ->validate()
+                        ->always(static function ($v) use ($reportOrEnforce, $name) {
+                            self::reportDirectiveSeparators($reportOrEnforce, $name, [$v]);
+
+                            return $v;
+                        })
+                    ->end()
                     ->end();
             } else {
                 $directiveNode = $children->arrayNode($name);
                 $directiveNode->scalarPrototype()->end();
+                $directiveNode
+                    ->validate()
+                        ->always(static function (array $values) use ($reportOrEnforce, $name): array {
+                            self::reportDirectiveSeparators($reportOrEnforce, $name, $values);
+
+                            return $values;
+                        })
+                    ->end();
 
                 if (isset($deprecatedDirectives[$name])) {
                     $directiveNode->setDeprecated('nelmio/security-bundle', '3.10.0', \sprintf('The "%%path%%.%%node%%" option is deprecated and will be removed in 4.0: %s.', $deprecatedDirectives[$name]));
@@ -388,6 +410,23 @@ final class Configuration implements ConfigurationInterface
         }
 
         return $children->end();
+    }
+
+    /**
+     * Reports the values that hold a ";", a "," or a line break: up to 3.10 they are sent as they are,
+     * and what follows the separator is read as another directive or another policy.
+     *
+     * @param array<mixed> $values
+     */
+    private static function reportDirectiveSeparators(string $reportOrEnforce, string $directive, array $values): void
+    {
+        foreach ($values as $value) {
+            if (\is_string($value) && DirectiveSet::containsSeparator($value)) {
+                trigger_deprecation('nelmio/security-bundle', '3.10.0', 'A ";", a "," or a line break in a value of the "nelmio_security.csp.%s.%s" option is deprecated and will not be accepted anymore in 4.0: ";" starts another directive and "," another policy. Set each directive on its own, and percent-encode these characters in a URL.', $reportOrEnforce, $directive);
+
+                return;
+            }
+        }
     }
 
     /**
