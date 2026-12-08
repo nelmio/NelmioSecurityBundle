@@ -14,11 +14,14 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Test\Constraint;
 
 use Nelmio\SecurityBundle\Test\Constraint\ResponseHasFrameOptions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHasFrameOptionsTest extends TestCase
 {
+    use FailureMessageTrait;
+
     public function testMatchesWithCorrectHeader(): void
     {
         $response = new Response();
@@ -73,5 +76,26 @@ final class ResponseHasFrameOptionsTest extends TestCase
         $constraint = new ResponseHasFrameOptions('SAMEORIGIN');
 
         $this->assertTrue($constraint->evaluate($response, '', true));
+    }
+
+    /**
+     * @param mixed $other
+     */
+    #[DataProvider('provideFailureMessages')]
+    public function testFailureMessage($other, string $expected): void
+    {
+        $this->assertSame($expected, self::failureMessage(new ResponseHasFrameOptions('DENY'), $other));
+    }
+
+    public static function provideFailureMessages(): iterable
+    {
+        $failure = "Failed asserting that the Response has X-Frame-Options header set to \"DENY\".\n";
+
+        yield 'not a response' => ['SAMEORIGIN', $failure.'Value is not a Response object'];
+        yield 'header missing' => [new Response(), $failure.'X-Frame-Options header is missing'];
+        yield 'other value' => [
+            self::responseWithHeader('X-Frame-Options', 'SAMEORIGIN'),
+            $failure.'X-Frame-Options header is "SAMEORIGIN" instead of "DENY"',
+        ];
     }
 }

@@ -14,11 +14,14 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Test\Constraint;
 
 use Nelmio\SecurityBundle\Test\Constraint\ResponseHasCrossOriginEmbedderPolicy;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHasCrossOriginEmbedderPolicyTest extends TestCase
 {
+    use FailureMessageTrait;
+
     public function testMatchesWithCorrectHeader(): void
     {
         $response = new Response();
@@ -76,5 +79,26 @@ final class ResponseHasCrossOriginEmbedderPolicyTest extends TestCase
         $constraint = new ResponseHasCrossOriginEmbedderPolicy('credentialless');
 
         $this->assertTrue($constraint->evaluate($response, '', true));
+    }
+
+    /**
+     * @param mixed $other
+     */
+    #[DataProvider('provideFailureMessages')]
+    public function testFailureMessage($other, string $expected): void
+    {
+        $this->assertSame($expected, self::failureMessage(new ResponseHasCrossOriginEmbedderPolicy('require-corp'), $other));
+    }
+
+    public static function provideFailureMessages(): iterable
+    {
+        $failure = "Failed asserting that the Response has Cross-Origin-Embedder-Policy header set to \"require-corp\".\n";
+
+        yield 'not a response' => ['credentialless', $failure.'Value is not a Response object'];
+        yield 'header missing' => [new Response(), $failure.'Cross-Origin-Embedder-Policy header is missing'];
+        yield 'other value' => [
+            self::responseWithHeader('Cross-Origin-Embedder-Policy', 'credentialless'),
+            $failure.'Cross-Origin-Embedder-Policy header is "credentialless" instead of "require-corp"',
+        ];
     }
 }

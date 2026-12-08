@@ -64,22 +64,7 @@ final class ResponseHasStrictTransportSecurity extends Constraint
             return false;
         }
 
-        // Check max-age
-        if (!str_contains($headerValue, \sprintf('max-age=%d', $this->maxAge))) {
-            return false;
-        }
-
-        // Check includeSubDomains
-        if ($this->includeSubDomains && !str_contains($headerValue, 'includeSubDomains')) {
-            return false;
-        }
-
-        // Check preload
-        if ($this->preload && !str_contains($headerValue, 'preload')) {
-            return false;
-        }
-
-        return true;
+        return [] === $this->findIssues($headerValue);
     }
 
     /**
@@ -109,24 +94,65 @@ final class ResponseHasStrictTransportSecurity extends Constraint
             return 'Strict-Transport-Security header is empty';
         }
 
-        $issues = [];
-
-        if (!str_contains($headerValue, \sprintf('max-age=%d', $this->maxAge))) {
-            $issues[] = \sprintf('max-age should be %d', $this->maxAge);
-        }
-
-        if ($this->includeSubDomains && !str_contains($headerValue, 'includeSubDomains')) {
-            $issues[] = 'should include includeSubDomains';
-        }
-
-        if ($this->preload && !str_contains($headerValue, 'preload')) {
-            $issues[] = 'should include preload';
-        }
+        $issues = $this->findIssues($headerValue);
 
         return \sprintf(
             'Strict-Transport-Security header is "%s" but %s',
             $headerValue,
             implode(', ', $issues)
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findIssues(string $headerValue): array
+    {
+        $directives = self::parse($headerValue);
+        $issues = [];
+
+        // The whole value is compared: 3153600 is not found in "max-age=31536000"
+        $maxAge = $directives['max-age'] ?? '';
+        if (!ctype_digit($maxAge) || (int) $maxAge !== $this->maxAge) {
+            $issues[] = \sprintf('max-age should be %d', $this->maxAge);
+        }
+
+        if ($this->includeSubDomains && !isset($directives['includesubdomains'])) {
+            $issues[] = 'should include includeSubDomains';
+        }
+
+        if ($this->preload && !isset($directives['preload'])) {
+            $issues[] = 'should include preload';
+        }
+
+        return $issues;
+    }
+
+    /**
+     * @return array<string, string> The value of each directive, by lowercase directive name
+     */
+    private static function parse(string $headerValue): array
+    {
+        $directives = [];
+
+        foreach (explode(';', $headerValue) as $directive) {
+            $parts = explode('=', $directive, 2);
+            $name = strtolower(trim($parts[0]));
+            if ('' === $name) {
+                continue;
+            }
+
+            $value = trim($parts[1] ?? '');
+            if (\strlen($value) >= 2 && str_starts_with($value, '"') && str_ends_with($value, '"')) {
+                $value = substr($value, 1, -1);
+            }
+
+            // RFC 6797 allows a directive once: the first one is read
+            if (!isset($directives[$name])) {
+                $directives[$name] = $value;
+            }
+        }
+
+        return $directives;
     }
 }

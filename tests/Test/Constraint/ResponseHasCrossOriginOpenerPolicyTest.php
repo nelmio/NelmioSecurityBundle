@@ -14,11 +14,14 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Test\Constraint;
 
 use Nelmio\SecurityBundle\Test\Constraint\ResponseHasCrossOriginOpenerPolicy;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHasCrossOriginOpenerPolicyTest extends TestCase
 {
+    use FailureMessageTrait;
+
     public function testMatchesWithCorrectHeader(): void
     {
         $response = new Response();
@@ -86,5 +89,26 @@ final class ResponseHasCrossOriginOpenerPolicyTest extends TestCase
         $constraint = new ResponseHasCrossOriginOpenerPolicy('noopener-allow-popups');
 
         $this->assertTrue($constraint->evaluate($response, '', true));
+    }
+
+    /**
+     * @param mixed $other
+     */
+    #[DataProvider('provideFailureMessages')]
+    public function testFailureMessage($other, string $expected): void
+    {
+        $this->assertSame($expected, self::failureMessage(new ResponseHasCrossOriginOpenerPolicy('same-origin'), $other));
+    }
+
+    public static function provideFailureMessages(): iterable
+    {
+        $failure = "Failed asserting that the Response has Cross-Origin-Opener-Policy header set to \"same-origin\".\n";
+
+        yield 'not a response' => ['unsafe-none', $failure.'Value is not a Response object'];
+        yield 'header missing' => [new Response(), $failure.'Cross-Origin-Opener-Policy header is missing'];
+        yield 'other value' => [
+            self::responseWithHeader('Cross-Origin-Opener-Policy', 'unsafe-none'),
+            $failure.'Cross-Origin-Opener-Policy header is "unsafe-none" instead of "same-origin"',
+        ];
     }
 }

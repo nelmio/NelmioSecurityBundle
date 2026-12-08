@@ -82,40 +82,44 @@ class ShaComputerTest extends TestCase
     }
 
     #[DataProvider('provideInvalidScriptCode')]
-    public function testComputeScriptShouldFail(string $code): void
+    public function testComputeScriptShouldFail(string $code, string $message): void
     {
-        $this->expectException('InvalidArgumentException');
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains($message);
 
         $shaComputer = new ShaComputer('sha256');
         $shaComputer->computeForScript($code);
     }
 
     #[DataProvider('provideInvalidStyleCode')]
-    public function testComputeStyleShouldFail(string $code): void
+    public function testComputeStyleShouldFail(string $code, string $message): void
     {
-        $this->expectException('InvalidArgumentException');
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains($message);
 
         $shaComputer = new ShaComputer('sha256');
-        $shaComputer->computeForScript($code);
+        $shaComputer->computeForStyle($code);
     }
 
     public static function provideInvalidScriptCode(): array
     {
         return [
-            [' <script> </script> <script> </script> '],
-            [' <script>'],
-            [''],
-            [' <style></style'],
+            [' <script> </script> <script> </script> ', 'Invalid script, you should use a single <script> tag.'],
+            [' <script>', 'Invalid script, no <script> tag found.'],
+            ['', 'Invalid script, you should use a single <script> tag.'],
+            [' <style></style', 'Invalid script, you should use a single <script> tag.'],
+            ['<script>alert(1)</script>trailing', 'Invalid script, no <script> tag found.'],
         ];
     }
 
     public static function provideInvalidStyleCode(): array
     {
         return [
-            [' <style> </style> <style> </style> '],
-            [' <style>'],
-            [''],
-            [' <style></style'],
+            [' <style> </style> <style> </style> ', 'Invalid script, you should use a single <style> tag.'],
+            [' <style>', 'Invalid script, no <style> tag found.'],
+            ['', 'Invalid script, you should use a single <style> tag.'],
+            [' <style></style', 'Invalid script, no <style> tag found.'],
+            ['<style>body {}</style>trailing', 'Invalid script, no <style> tag found.'],
         ];
     }
 }

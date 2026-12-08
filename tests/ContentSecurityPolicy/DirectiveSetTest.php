@@ -680,6 +680,74 @@ class DirectiveSetTest extends TestCase
                     'script-src' => ['nonce-abc'],
                 ],
             ],
+            'signatures add no script-src nor style-src without a default-src to restrict them' => [
+                "img-src 'self'",
+                [
+                    'enforce' => [
+                        'level1_fallback' => true,
+                        'img-src' => ["'self'"],
+                    ],
+                ],
+                [
+                    'script-src' => ['sha-1'],
+                    'style-src' => ['sha2'],
+                ],
+            ],
+            'signatures do not restrict inline code a default-src allows' => [
+                "default-src 'self' 'unsafe-inline'",
+                [
+                    'enforce' => [
+                        'level1_fallback' => false,
+                        'default-src' => ["'self'", "'unsafe-inline'"],
+                    ],
+                ],
+                [
+                    'script-src' => ['sha-1'],
+                    'style-src' => ['sha2'],
+                ],
+            ],
+            'signatures given for script-src-elem are kept along the script-src ones' => [
+                "default-src 'self'; script-src 'self' 'sha-1'; script-src-elem 'self' 'sha-elem' 'sha-1'",
+                [
+                    'enforce' => [
+                        'level1_fallback' => false,
+                        'default-src' => ["'self'"],
+                        'script-src' => ["'self'"],
+                        'script-src-elem' => ["'self'"],
+                    ],
+                ],
+                [
+                    'script-src' => ['sha-1'],
+                    'script-src-elem' => ['sha-elem'],
+                ],
+            ],
+            'script-src-elem gets no signature when no script has one' => [
+                "default-src 'self'; script-src-elem 'self' cdn.example.org; style-src 'self' 'sha2'",
+                [
+                    'enforce' => [
+                        'level1_fallback' => false,
+                        'default-src' => ["'self'"],
+                        'script-src-elem' => ["'self'", 'cdn.example.org'],
+                        'style-src' => ["'self'"],
+                    ],
+                ],
+                [
+                    'style-src' => ['sha2'],
+                ],
+            ],
+            'a signature is sent once' => [
+                "default-src 'self'; script-src 'self' 'sha-1'",
+                [
+                    'enforce' => [
+                        'level1_fallback' => false,
+                        'default-src' => ["'self'"],
+                        'script-src' => ["'self'"],
+                    ],
+                ],
+                [
+                    'script-src' => ['sha-1', 'sha-1'],
+                ],
+            ],
         ];
     }
 
@@ -869,6 +937,34 @@ class DirectiveSetTest extends TestCase
         $this->assertArrayNotHasKey('plugin-types', $names);
         $this->assertArrayNotHasKey('prefetch-src', $names);
         $this->assertArrayNotHasKey('block-all-mixed-content', $names);
+    }
+
+    public function testReadingAnUnknownDirectiveIsRejected(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: scripts-src');
+
+        $directiveSet->getDirective('scripts-src');
+    }
+
+    public function testTheLevel1FallbackIsOnUnlessTurnedOff(): void
+    {
+        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet->setDirectives(['default-src' => "'self'", 'script-src' => "'self'"]);
+
+        $this->assertSame(
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'sha-1'",
+            $directiveSet->buildHeaderValue(new Request(), ['script-src' => ['sha-1']])
+        );
+
+        $directiveSet->setLevel1Fallback(false);
+
+        $this->assertSame(
+            "default-src 'self'; script-src 'self' 'sha-1'",
+            $directiveSet->buildHeaderValue(new Request(), ['script-src' => ['sha-1']])
+        );
     }
 
     private function createPolicyManager(): PolicyManager
