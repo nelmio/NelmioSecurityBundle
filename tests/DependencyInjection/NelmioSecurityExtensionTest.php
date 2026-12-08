@@ -35,6 +35,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestMatcher\PathRequestMatcher;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 final class NelmioSecurityExtensionTest extends TestCase
 {
@@ -367,7 +372,61 @@ final class NelmioSecurityExtensionTest extends TestCase
             ],
         ], $container);
 
-        $this->assertReferenceTo('app.csp_request_matcher', $container->getDefinition('nelmio_security.csp_listener')->getArgument(7));
+        $arguments = $this->getCspListenerArguments($container);
+        $this->assertReferenceTo('app.csp_request_matcher', $arguments['requestMatcher']);
+        $this->assertReferenceTo('data_collector.dump', $arguments['dumpDataCollector']);
+    }
+
+    public function testTheCspListenerHasNoRequestMatcherByDefault(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        $arguments = $this->getCspListenerArguments($container);
+        $this->assertNull($arguments['requestMatcher']);
+        $this->assertReferenceTo('data_collector.dump', $arguments['dumpDataCollector']);
+    }
+
+    #[DataProvider('provideRequestMatcherPaths')]
+    public function testTheConfiguredRequestMatcherDecidesWhichResponsesGetThePolicy(string $path, bool $policySent): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('logger')->setSynthetic(true);
+        $container->register('event_dispatcher')->setSynthetic(true);
+        $container->register('app.csp_request_matcher', PathRequestMatcher::class)->setArguments(['^/admin']);
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                    'request_matcher' => 'app.csp_request_matcher',
+                ],
+            ],
+        ], $container);
+        $container->getDefinition('nelmio_security.csp_listener')->setPublic(true);
+        $container->compile();
+
+        $listener = $container->get('nelmio_security.csp_listener');
+        $this->assertInstanceOf(ContentSecurityPolicyListener::class, $listener);
+
+        $response = new Response();
+        $listener->onKernelResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), Request::create($path), HttpKernelInterface::MAIN_REQUEST, $response));
+
+        $this->assertSame($policySent, $response->headers->has('Content-Security-Policy'));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideRequestMatcherPaths(): iterable
+    {
+        yield 'matched request' => ['/admin/users', true];
+        yield 'request not matched' => ['/', false];
     }
 
     #[DataProvider('provideExternalRedirectsLog')]
@@ -676,6 +735,24 @@ final class NelmioSecurityExtensionTest extends TestCase
         }
 
         return $noiseDetectors;
+    }
+
+    /**
+     * @return array<string, mixed> the arguments of the CSP listener, keyed by the name of the constructor parameter each one is passed to
+     */
+    private function getCspListenerArguments(ContainerBuilder $container): array
+    {
+        $arguments = $container->getDefinition('nelmio_security.csp_listener')->getArguments();
+        $parameters = (new \ReflectionMethod(ContentSecurityPolicyListener::class, '__construct'))->getParameters();
+        $this->assertCount(\count($parameters), $arguments);
+
+        $named = [];
+        foreach ($parameters as $parameter) {
+            $this->assertArrayHasKey($parameter->getPosition(), $arguments);
+            $named[$parameter->getName()] = $arguments[$parameter->getPosition()];
+        }
+
+        return $named;
     }
 
     /**
