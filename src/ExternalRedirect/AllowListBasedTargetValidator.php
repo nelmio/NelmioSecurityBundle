@@ -18,16 +18,20 @@ final class AllowListBasedTargetValidator implements TargetValidator
     private ?string $allowList;
 
     /**
-     * @param string[]|string|null $allowList
+     * @param array<string|array<string, mixed>>|string|null $allowList The allowed hosts, each a host name allowed with its
+     *                                                                  subdomains, ["example.org" => ["subdomains" => false]]
+     *                                                                  or ["host" => "example.org", "subdomains" => false];
+     *                                                                  or a regular expression matching the allowed hosts
+     *
+     * @throws \InvalidArgumentException When an allowed host is invalid
      */
     public function __construct($allowList = null)
     {
         if (\is_array($allowList)) {
             if ([] !== $allowList) {
-                $allowList = array_map(static function (string $el): string {
-                    return preg_quote(ltrim($el, '.'));
-                }, $allowList);
-                $allowList = '(?:.*\.'.implode('|.*\.', $allowList).'|'.implode('|', $allowList).')';
+                $allowList = AllowedHosts::toPattern(array_map(static function ($entry): array {
+                    return AllowedHosts::validate(AllowedHosts::expand($entry), 'write it "example.org" or ["host" => "example.org", "subdomains" => false].');
+                }, array_values($allowList)));
             } else {
                 $allowList = null;
             }
