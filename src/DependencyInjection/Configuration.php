@@ -143,6 +143,7 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                         ->scalarNode('log_formatter')
                             ->defaultValue('nelmio_security.csp_report.log_formatter')
+                            ->treatNullLike('nelmio_security.csp_report.log_formatter')
                         ->end()
                         ->enumNode('log_level')
                             ->values([
@@ -188,7 +189,7 @@ final class Configuration implements ConfigurationInterface
                 // leaving this enabled can cause issues with older iOS (5.x) versions
                 // and possibly other early CSP implementations
                 ->booleanNode('compat_headers')->defaultValue(true)->end()
-                ->scalarNode('report_logger_service')->defaultValue('logger')->end()
+                ->scalarNode('report_logger_service')->defaultValue('logger')->treatNullLike('logger')->end()
                 ->arrayNode('hash')
                     ->addDefaultsIfNotSet()
                     ->children()
