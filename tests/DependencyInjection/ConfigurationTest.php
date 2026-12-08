@@ -398,6 +398,60 @@ class ConfigurationTest extends TestCase
         $this->assertTrue($config['csp']['compat_headers']);
     }
 
+    /**
+     * 4.0 refuses these values at boot: an application that only sets them, and never uses both nonces
+     * or receives a report holding unknown fields, would get no runtime deprecation.
+     *
+     * @dataProvider providePre40Values
+     */
+    public function testSettingAPre40ValueIsDeprecated(string $config, string $deprecation): void
+    {
+        $deprecations = $this->collectDeprecations(function () use ($config): void {
+            $this->processYamlConfiguration($config);
+        });
+
+        $this->assertSame(['Since nelmio/security-bundle 3.10.0: '.$deprecation], $deprecations);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function providePre40Values(): iterable
+    {
+        yield 'shared nonce' => [
+            "csp:\n  nonce:\n    shared: true\n",
+            'Setting the "nelmio_security.csp.nonce.shared" option to true is deprecated and will not be accepted anymore in 4.0, where scripts and styles always get distinct nonces: remove the option, which keeps the shared nonce until 4.0, or set it to false.',
+        ];
+        yield 'reports kept as sent' => [
+            "csp:\n  report_endpoint:\n    known_fields_only: false\n",
+            'Setting the "nelmio_security.csp.report_endpoint.known_fields_only" option to false is deprecated and will not be accepted anymore in 4.0, where a report always keeps only the fields the specification defines: remove the option, which keeps the reports as sent until 4.0, or set it to true.',
+        ];
+    }
+
+    /**
+     * @dataProvider provideConfigsWithoutPre40Value
+     */
+    public function testLeavingOutOrSettingThe40ValueIsNotDeprecated(string $config): void
+    {
+        $deprecations = $this->collectDeprecations(function () use ($config): void {
+            $this->processYamlConfiguration($config);
+        });
+
+        $this->assertSame([], $deprecations);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideConfigsWithoutPre40Value(): iterable
+    {
+        yield 'defaults' => ["csp: ~\n"];
+        yield 'nonce without shared' => ["csp:\n  nonce: ~\n"];
+        yield 'distinct nonces' => ["csp:\n  nonce:\n    shared: false\n"];
+        yield 'report endpoint without known_fields_only' => ["csp:\n  report_endpoint:\n    log_level: info\n"];
+        yield 'known fields only' => ["csp:\n  report_endpoint:\n    known_fields_only: true\n"];
+    }
+
     public function testCspNonceRequestHeadersDefaultToNone(): void
     {
         $config = $this->processYamlConfiguration("csp: ~\n");
