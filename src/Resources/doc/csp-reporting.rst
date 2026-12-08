@@ -83,6 +83,11 @@ as a ``ReportEvent`` and logged, with its fields renamed to the ``report-uri`` o
 (``blockedURL`` becomes ``blocked-uri``, and so on). The reports of other types, such as the
 violations of the cross-origin isolation policies sent to the same endpoint, are ignored.
 
+The endpoint is public: anyone can post reports to it. A batch is therefore read up to its first 100
+CSP violations (``Report::MAX_REPORTS_PER_REQUEST``), which is as many reports as browsers queue for a
+delivery; the following ones are ignored. Limit the size of the request body and the rate of the requests
+on your web server as you would for any public endpoint.
+
 To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
 formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
 one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single

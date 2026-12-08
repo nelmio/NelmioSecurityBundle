@@ -214,6 +214,39 @@ class ReportTest extends TestCase
         $this->assertSame('script-src-elem', $reports[1]->getDirective());
     }
 
+    public function testAllFromRequestKeepsAFullReportingApiBatch(): void
+    {
+        $reports = Report::allFromRequest(self::createReportingApiRequest(self::createCspViolations(100)));
+
+        $this->assertCount(100, $reports);
+        $this->assertSame('https://cdn.example.com/99.js', $reports[99]->getUri());
+    }
+
+    /**
+     * Each report is dispatched and logged: a request must not have the application handle an unbounded number of them.
+     */
+    public function testAllFromRequestLeavesOutTheReportsBeyondTheLimit(): void
+    {
+        $reports = Report::allFromRequest(self::createReportingApiRequest(self::createCspViolations(250)));
+
+        $this->assertCount(100, $reports);
+        $this->assertSame('https://cdn.example.com/0.js', $reports[0]->getUri());
+        $this->assertSame('https://cdn.example.com/99.js', $reports[99]->getUri());
+    }
+
+    public function testAllFromRequestDoesNotCountTheIgnoredReportsInTheLimit(): void
+    {
+        $batch = array_merge(
+            array_fill(0, 150, ['type' => 'deprecation', 'body' => ['id' => 'foo']]),
+            self::createCspViolations(100)
+        );
+
+        $reports = Report::allFromRequest(self::createReportingApiRequest($batch));
+
+        $this->assertCount(100, $reports);
+        $this->assertSame('https://cdn.example.com/99.js', $reports[99]->getUri());
+    }
+
     public function testAllFromRequestWithReportingApiPayloadWithoutContentType(): void
     {
         $request = new Request([], [], [], [], [], [], json_encode([
@@ -276,6 +309,19 @@ class ReportTest extends TestCase
         $this->expectExceptionMessageIsOrContains('Content-Security-Policy Endpoint called without "csp-report" data');
 
         Report::fromRequest(new Request([], [], [], [], [], [], '["no_csp"]'));
+    }
+
+    /**
+     * @return list<array{type: string, body: array<string, string>}>
+     */
+    private static function createCspViolations(int $count): array
+    {
+        $violations = [];
+        for ($i = 0; $i < $count; ++$i) {
+            $violations[] = ['type' => 'csp-violation', 'body' => ['blockedURL' => \sprintf('https://cdn.example.com/%d.js', $i), 'effectiveDirective' => 'script-src-elem']];
+        }
+
+        return $violations;
     }
 
     /**

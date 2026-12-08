@@ -26,6 +26,14 @@ final class Report
     public const REPORTING_API_CONTENT_TYPE = 'application/reports+json';
 
     /**
+     * The number of CSP violations read from a Reporting API batch, the following ones are left out.
+     * Browsers do not queue more reports than this for a delivery, while each report read is filtered,
+     * dispatched and logged: without a limit, a single request can have the application write as many
+     * log entries as its body holds reports.
+     */
+    public const MAX_REPORTS_PER_REQUEST = 100;
+
+    /**
      * Maps the body of a Reporting API "csp-violation" report to the names
      * the deprecated report-uri payload uses.
      *
@@ -202,7 +210,8 @@ final class Report
      * Creates the reports the request holds, whatever its format.
      *
      * The payload of the deprecated report-uri directive holds a single report. The Reporting API
-     * (report-to directive) delivers batches, where the reports of other types are ignored.
+     * (report-to directive) delivers batches, where the reports of other types are ignored, and so are
+     * the CSP violations beyond the first {@see MAX_REPORTS_PER_REQUEST}.
      *
      * @return list<self>
      */
@@ -230,6 +239,10 @@ final class Report
                 }
 
                 $reports[] = self::fromReportingApiBody($item['body'], \is_string($item['user_agent'] ?? null) ? $item['user_agent'] : $userAgent);
+
+                if (self::MAX_REPORTS_PER_REQUEST === \count($reports)) {
+                    break;
+                }
             }
 
             return $reports;
