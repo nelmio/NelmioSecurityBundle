@@ -47,4 +47,24 @@ final class ExternalRedirectionTest extends WebTestCase
         yield 'a host allowed with its subdomains' => ['example.net', 'https://example.net/'];
         yield 'a subdomain of a host allowed with its subdomains' => ['www.example.net', 'https://www.example.net/'];
     }
+
+    /**
+     * @dataProvider provideResponseRedirectHosts
+     */
+    public function testAHostAllowedByTheResponseCanLeaveOutItsSubdomains(string $host, string $location): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', '/external_redirect_response/'.$host);
+
+        $this->assertResponseStatusCodeSame(302);
+        $this->assertResponseHeaderSame('location', $location);
+    }
+
+    public static function provideResponseRedirectHosts(): iterable
+    {
+        yield 'a host allowed without its subdomains' => ['example.com', 'https://example.com/'];
+        yield 'a subdomain of a host allowed without its subdomains' => ['www.example.com', '/'];
+        yield 'a subdomain of a host allowed with its subdomains' => ['www.example.edu', 'https://www.example.edu/'];
+    }
 }

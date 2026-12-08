@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\DependencyInjection;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
+use Nelmio\SecurityBundle\ExternalRedirect\AllowedHosts;
 use Nelmio\SecurityBundle\PermissionsPolicy\Mapping;
 use Psr\Log\LogLevel;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
@@ -620,12 +621,12 @@ final class Configuration implements ConfigurationInterface
                     ->variablePrototype()
                         ->beforeNormalization()
                             ->always(static function ($entry) {
-                                return self::expandAllowedRedirectHost($entry);
+                                return AllowedHosts::expand($entry);
                             })
                         ->end()
                         ->validate()
                             ->always(static function ($entry): array {
-                                return self::validateAllowedRedirectHost($entry);
+                                return AllowedHosts::validate($entry, 'write it "example.org" or "example.org: {subdomains: false}".');
                             })
                         ->end()
                     ->end()
@@ -633,64 +634,6 @@ final class Configuration implements ConfigurationInterface
             ->end();
 
         return $node;
-    }
-
-    /**
-     * Turns "example.org" and "example.org: {subdomains: false}" into the "host" key and its options.
-     *
-     * @param mixed $entry
-     *
-     * @return mixed
-     */
-    private static function expandAllowedRedirectHost($entry)
-    {
-        if (\is_scalar($entry)) {
-            return ['host' => (string) $entry];
-        }
-
-        if (!\is_array($entry) || 1 !== \count($entry)) {
-            return $entry;
-        }
-
-        $host = array_key_first($entry);
-        $options = $entry[$host];
-        if (!\is_string($host) || 'host' === $host || 'subdomains' === $host) {
-            return $entry;
-        }
-        if (null === $options) {
-            return ['host' => $host];
-        }
-        if (!\is_array($options) || \array_key_exists('host', $options)) {
-            return $entry;
-        }
-
-        return ['host' => $host] + $options;
-    }
-
-    /**
-     * @param mixed $entry
-     *
-     * @return array{host: string, subdomains: bool}
-     */
-    private static function validateAllowedRedirectHost($entry): array
-    {
-        $usage = 'write it "example.org" or "example.org: {subdomains: false}".';
-
-        $unknown = \is_array($entry) ? array_diff(array_keys($entry), ['host', 'subdomains']) : [];
-        if ([] !== $unknown) {
-            throw new \InvalidArgumentException(\sprintf('Unrecognized option "%s" for an allowed host, %s', implode('", "', $unknown), $usage));
-        }
-        if (!\is_array($entry) || !\is_scalar($entry['host'] ?? null)) {
-            throw new \InvalidArgumentException('An allowed host needs a host name, '.$usage);
-        }
-
-        $host = (string) $entry['host'];
-        $subdomains = $entry['subdomains'] ?? true;
-        if (!\is_bool($subdomains)) {
-            throw new \InvalidArgumentException(\sprintf('The "subdomains" option of the allowed host "%s" must be a boolean, got %s.', $host, \gettype($subdomains)));
-        }
-
-        return ['host' => $host, 'subdomains' => $subdomains];
     }
 
     private function getXssProtectionNode(): ArrayNodeDefinition

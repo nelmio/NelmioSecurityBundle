@@ -16,6 +16,7 @@ namespace Nelmio\SecurityBundle\DependencyInjection;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ConfigurationDirectiveSetBuilder;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
+use Nelmio\SecurityBundle\ExternalRedirect\AllowedHosts;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Console\Command\Command;
@@ -137,18 +138,12 @@ final class NelmioSecurityExtension extends Extension
             $container->setParameter('nelmio_security.external_redirects.abort', $config['external_redirects']['abort']);
 
             if ([] !== $config['external_redirects']['allow_list']) {
-                $subdomains = [];
-                $hosts = [];
-                foreach ($config['external_redirects']['allow_list'] as $allowed) {
+                $allowList = array_map(static function (array $allowed): array {
                     $host = parse_url($allowed['host'], \PHP_URL_HOST);
-                    $host = preg_quote(ltrim(\is_string($host) ? $host : $allowed['host'], '.'));
-                    if ($allowed['subdomains']) {
-                        $subdomains[] = '.*\.'.$host;
-                    }
-                    $hosts[] = $host;
-                }
-                $allowList = '(?:'.implode('|', array_merge($subdomains, $hosts)).')';
-                $container->setParameter('nelmio_security.external_redirects.allow_list', $allowList);
+
+                    return ['host' => \is_string($host) ? $host : $allowed['host'], 'subdomains' => $allowed['subdomains']];
+                }, $config['external_redirects']['allow_list']);
+                $container->setParameter('nelmio_security.external_redirects.allow_list', AllowedHosts::toPattern($allowList));
             }
             if (!$config['external_redirects']['log']) {
                 $def = $container->getDefinition('nelmio_security.external_redirect_listener');
