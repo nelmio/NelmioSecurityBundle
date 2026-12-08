@@ -19,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHasCrossOriginResourcePolicyTest extends TestCase
 {
+    use FailureMessageTrait;
+
     public function testMatchesWithCorrectHeader(): void
     {
         $response = new Response();
@@ -86,5 +88,27 @@ final class ResponseHasCrossOriginResourcePolicyTest extends TestCase
         $constraint = new ResponseHasCrossOriginResourcePolicy('cross-origin');
 
         $this->assertTrue($constraint->evaluate($response, '', true));
+    }
+
+    /**
+     * @dataProvider provideFailureMessages
+     *
+     * @param mixed $other
+     */
+    public function testFailureMessage($other, string $expected): void
+    {
+        $this->assertSame($expected, self::failureMessage(new ResponseHasCrossOriginResourcePolicy('same-origin'), $other));
+    }
+
+    public static function provideFailureMessages(): iterable
+    {
+        $failure = "Failed asserting that the Response has Cross-Origin-Resource-Policy header set to \"same-origin\".\n";
+
+        yield 'not a response' => ['cross-origin', $failure.'Value is not a Response object'];
+        yield 'header missing' => [new Response(), $failure.'Cross-Origin-Resource-Policy header is missing'];
+        yield 'other value' => [
+            self::responseWithHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
+            $failure.'Cross-Origin-Resource-Policy header is "cross-origin" instead of "same-origin"',
+        ];
     }
 }

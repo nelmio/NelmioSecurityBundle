@@ -297,6 +297,16 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $this->listener->onLogout($logoutEvent);
 
         $this->assertSame('https://foo', $response->headers->get('Location'));
+        $this->assertAuthCookieIsCleared($response);
+    }
+
+    public function testLogoutWithoutResponse(): void
+    {
+        $logoutEvent = new LogoutEvent($this->createStub(Request::class), $this->createStub(TokenInterface::class));
+
+        $this->listener->onLogout($logoutEvent);
+
+        $this->assertNull($logoutEvent->getResponse());
     }
 
     public function testUnsecuredLogout(): void
@@ -312,5 +322,13 @@ class FlexibleSslListenerTest extends ListenerTestCase
         $unsecuredLogoutListener->onLogout($logoutEvent);
 
         $this->assertSame('http://foo', $response->headers->get('Location'));
+        $this->assertAuthCookieIsCleared($response);
+    }
+
+    private function assertAuthCookieIsCleared(Response $response): void
+    {
+        $cookies = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY);
+        $this->assertTrue(isset($cookies['']['/']['auth']), 'The logout response clears the auth cookie.');
+        $this->assertTrue($cookies['']['/']['auth']->isCleared());
     }
 }

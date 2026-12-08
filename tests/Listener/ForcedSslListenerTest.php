@@ -64,6 +64,42 @@ class ForcedSslListenerTest extends ListenerTestCase
         $this->assertNull($response->headers->get('Strict-Transport-Security'));
     }
 
+    public function testASubRequestOverHttpIsNotRedirected(): void
+    {
+        $listener = new ForcedSslListener(60, true);
+
+        $this->assertNull($this->callListenerReq($listener, 'http://localhost/', false));
+    }
+
+    /**
+     * @dataProvider provideMethods
+     */
+    public function testOnlySafeMethodsAreRedirected(string $method, bool $redirected): void
+    {
+        $listener = new ForcedSslListener(60, true);
+
+        $event = $this->createRequestEvent(Request::create('http://localhost/form', $method), true);
+        $listener->onKernelRequest($event);
+
+        $this->assertSame($redirected, $event->hasResponse());
+    }
+
+    public static function provideMethods(): iterable
+    {
+        yield 'GET' => ['GET', true];
+        yield 'HEAD' => ['HEAD', true];
+        yield 'POST' => ['POST', false];
+        yield 'DELETE' => ['DELETE', false];
+    }
+
+    public function testHstsIsNotPreloadedByDefault(): void
+    {
+        $listener = new ForcedSslListener(31536000, true);
+
+        $response = $this->callListenerResp($listener, 'https://localhost/', true);
+        $this->assertSame('max-age=31536000; includeSubDomains', $response->headers->get('Strict-Transport-Security'));
+    }
+
     public function testForcedSslSkipsAllowedURLs(): void
     {
         $listener = new ForcedSslListener(60, true, false, ['^/foo/', 'bar']);

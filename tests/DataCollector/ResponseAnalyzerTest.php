@@ -255,6 +255,7 @@ final class ResponseAnalyzerTest extends TestCase
         yield 'short HSTS' => [['Strict-Transport-Security' => 'max-age=86400; includeSubDomains'], ['warning Strict-Transport-Security']];
         yield 'HSTS preload without subdomains' => [['Strict-Transport-Security' => 'max-age=63072000; preload'], ['warning Strict-Transport-Security', 'info Strict-Transport-Security']];
         yield 'HSTS preload' => [['Strict-Transport-Security' => 'max-age="63072000"; includeSubDomains; preload'], []];
+        yield 'HSTS preload with a max-age of exactly one year' => [['Strict-Transport-Security' => 'max-age=31536000; includeSubDomains; preload'], []];
         yield 'ALLOW-FROM' => [['X-Frame-Options' => 'ALLOW-FROM https://example.com'], ['warning X-Frame-Options']];
         yield 'invalid framing' => [['X-Frame-Options' => 'ALLOWALL'], ['warning X-Frame-Options']];
         yield 'lower-case framing' => [['X-Frame-Options' => 'sameorigin'], []];

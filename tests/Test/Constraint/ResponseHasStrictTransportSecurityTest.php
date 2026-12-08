@@ -19,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHasStrictTransportSecurityTest extends TestCase
 {
+    use FailureMessageTrait;
+
     public function testMatchesWithCorrectHeader(): void
     {
         $response = new Response();
@@ -113,5 +115,46 @@ final class ResponseHasStrictTransportSecurityTest extends TestCase
         $constraint = new ResponseHasStrictTransportSecurity();
 
         $this->assertSame('has Strict-Transport-Security header properly configured', $constraint->toString());
+    }
+
+    /**
+     * @dataProvider provideFailureMessages
+     *
+     * @param mixed $other
+     */
+    public function testFailureMessage(ResponseHasStrictTransportSecurity $constraint, $other, string $expected): void
+    {
+        $this->assertSame(
+            "Failed asserting that the Response has Strict-Transport-Security header properly configured.\n".$expected,
+            self::failureMessage($constraint, $other)
+        );
+    }
+
+    public static function provideFailureMessages(): iterable
+    {
+        $constraint = new ResponseHasStrictTransportSecurity();
+
+        yield 'not a response' => [$constraint, 'max-age=31536000', 'Value is not a Response object'];
+        yield 'header missing' => [$constraint, new Response(), 'Strict-Transport-Security header is missing'];
+        yield 'header without value' => [
+            $constraint,
+            self::responseWithHeader('Strict-Transport-Security', null),
+            'Strict-Transport-Security header is empty',
+        ];
+        yield 'every directive wrong' => [
+            $constraint,
+            self::responseWithHeader('Strict-Transport-Security', 'max-age=60'),
+            'Strict-Transport-Security header is "max-age=60" but max-age should be 31536000, should include includeSubDomains, should include preload',
+        ];
+        yield 'preload missing' => [
+            $constraint,
+            self::responseWithHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'),
+            'Strict-Transport-Security header is "max-age=31536000; includeSubDomains" but should include preload',
+        ];
+        yield 'only the max-age is required' => [
+            new ResponseHasStrictTransportSecurity(31536000, false, false),
+            self::responseWithHeader('Strict-Transport-Security', 'max-age=60'),
+            'Strict-Transport-Security header is "max-age=60" but max-age should be 31536000',
+        ];
     }
 }
