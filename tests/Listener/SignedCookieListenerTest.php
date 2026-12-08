@@ -359,6 +359,55 @@ class SignedCookieListenerTest extends ListenerTestCase
     }
 
     /**
+     * @dataProvider provideKeysOfPhpVersions
+     */
+    public function testCookieWithAnUnclosedBracketIsReadBackUnderTheKeyOfEachPhpVersion(string $phpName): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $sentCookie = $this->sendBack($signer, Cookie::create('a[b.c', 'fr'), 'http');
+
+        $this->assertSame([$phpName => 'fr'], $this->readSentCookies($signer, $sentCookie, [$phpName => $this->decodeSentValue($sentCookie)], ['*'], 'http'));
+    }
+
+    public static function provideKeysOfPhpVersions(): iterable
+    {
+        yield 'PHP 7' => ['a_b.c'];
+        yield 'PHP 8' => ['a_b_c'];
+    }
+
+    public function testSignedCookieAfterOtherCookiesInTheHeaderIsReadBack(): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $sentCookie = $this->sendBack($signer, Cookie::create('app.locale', 'fr'), 'http');
+
+        $this->assertSame(
+            ['theme' => 'dark', 'app_locale' => 'fr'],
+            $this->readSentCookies($signer, 'theme=dark; '.$sentCookie, ['theme' => 'dark', 'app_locale' => $this->decodeSentValue($sentCookie)], ['app.locale'], 'http'),
+        );
+    }
+
+    public function testCookieWithANumericNameIsReadBack(): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $sentCookie = $this->sendBack($signer, Cookie::create('42', 'fr'), 'http');
+
+        $this->assertSame(['42' => 'fr'], $this->readSentCookies($signer, $sentCookie, ['42' => $this->decodeSentValue($sentCookie)], ['*'], 'http'));
+    }
+
+    public function testCookieListedUnderBothNamesIsVerifiedOnce(): void
+    {
+        $signer = new Signer('secret', 'sha256');
+        $sentCookie = $this->sendBack($signer, Cookie::create('app.locale', 'fr'), 'http');
+
+        $this->assertSame(['app_locale' => 'fr'], $this->readSentCookies($signer, $sentCookie, ['app_locale' => $this->decodeSentValue($sentCookie)], ['app.locale', 'app_locale'], 'http'));
+    }
+
+    public function testCookieNamedLikeThePhpKeyOfAListedNameIsKeptWithoutCookieHeader(): void
+    {
+        $this->assertSame(['app_locale' => 'unsigned'], $this->readCookies(new Signer('secret', 'sha256'), ['app_locale' => 'unsigned'], ['app.locale']));
+    }
+
+    /**
      * @return string the cookie as the browser sends it back in the Cookie header: "name=value"
      */
     private function sendBack(Signer $signer, Cookie $cookie, string $scheme = 'https'): string
@@ -378,8 +427,8 @@ class SignedCookieListenerTest extends ListenerTestCase
     }
 
     /**
-     * @param array<string, string> $phpCookies        the $_COOKIE array that PHP builds from the Cookie header
-     * @param list<string>          $signedCookieNames
+     * @param array<array-key, string> $phpCookies        the $_COOKIE array that PHP builds from the Cookie header
+     * @param list<string>             $signedCookieNames
      *
      * @return array<string, mixed>
      */
