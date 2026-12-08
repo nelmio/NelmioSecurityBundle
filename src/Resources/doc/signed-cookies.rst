@@ -32,6 +32,8 @@ down your app and increase bandwidth usage for your users.
 
 However, for simplicity reasons, and to start with a high security and optimize
 later, you can specify ``*`` as a cookie name to have all cookies signed automatically.
+``['*']`` is also the default of ``names``: a ``signed_cookie`` configuration that leaves ``names``
+out, one that only sets ``secret`` for instance, signs every cookie, the session cookie included.
 
 .. code-block:: yaml
 
@@ -43,9 +45,10 @@ later, you can specify ``*`` as a cookie name to have all cookies signed automat
 .. caution::
 
     Do not sign the session cookie: users can no longer log in once it is signed. This is what
-    happens with ``*``, which includes it, and when you list its name explicitly (``PHPSESSID``
-    by default, or the value of the ``framework.session.name`` option). If your application
-    relies on the session, list the cookies to sign by name and leave the session cookie out.
+    happens with ``*``, the default of ``names``, which includes it, and when you list its name
+    explicitly (``PHPSESSID`` by default, or the value of the ``framework.session.name`` option). If
+    your application relies on the session, list the cookies to sign by name and leave the session
+    cookie out.
 
 Additional, optional configuration settings:
 

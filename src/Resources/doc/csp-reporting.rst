@@ -43,8 +43,8 @@ This part of the configuration helps to filter noise collected by this endpoint:
     nelmio_security:
         csp:
             report_endpoint:
-                log_level: "notice" # Use the appropriate log_level
-                log_formatter: ~    # Declare a service name that must implement Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Log\LogFormatterInterface
+                log_level: "notice" # One of the PSR-3 levels: emergency, alert, critical, error, warning, notice, info, debug
+                log_formatter: ~    # A service implementing Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Log\LogFormatterInterface, defaults to nelmio_security.csp_report.log_formatter
                 log_channel: ~      # Declare the channel to use with the logger
                 filters:
                     # Filter false positive reports given a domain list

@@ -59,7 +59,7 @@ Strict isolation (required for SharedArrayBuffer):
                     coop: same-origin
                     corp: same-origin
 
-Path-based configuration with different policies:
+Path-based configuration with different policies (an empty ``paths`` list is refused):
 
 .. code-block:: yaml
 
