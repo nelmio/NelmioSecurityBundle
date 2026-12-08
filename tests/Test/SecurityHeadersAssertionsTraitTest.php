@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Test;
 
 use Nelmio\SecurityBundle\Test\SecurityHeadersAssertionsTrait;
+use PHPUnit\Framework\ExpectationFailedException;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
@@ -88,5 +89,64 @@ final class SecurityHeadersAssertionsTraitTest extends WebTestCase
         $client->request('GET', '/clickjacking/deny');
 
         static::assertFrameOptions('DENY');
+    }
+
+    /**
+     * @dataProvider provideCrossOriginHeaderMismatches
+     */
+    public function testAssertCrossOriginHeadersChecksEachHeader(string $corp, string $coep, string $coop, string $message): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/admin');
+
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage($message);
+
+        static::assertCrossOriginHeaders($corp, $coep, $coop);
+    }
+
+    public static function provideCrossOriginHeaderMismatches(): iterable
+    {
+        yield 'CORP' => ['cross-origin', 'require-corp', 'same-origin', 'Cross-Origin-Resource-Policy header is "same-origin" instead of "cross-origin"'];
+        yield 'COEP' => ['same-origin', 'credentialless', 'same-origin', 'Cross-Origin-Embedder-Policy header is "require-corp" instead of "credentialless"'];
+        yield 'COOP' => ['same-origin', 'require-corp', 'same-origin-allow-popups', 'Cross-Origin-Opener-Policy header is "same-origin" instead of "same-origin-allow-popups"'];
+    }
+
+    public function testAssertReferrerPolicyExpectsNoReferrerThenStrictOriginWhenCrossOriginByDefault(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/');
+
+        static::assertReferrerPolicy();
+    }
+
+    public function testAssertIsIsolated(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/admin');
+
+        static::assertIsIsolated();
+    }
+
+    public function testAssertIsIsolatedFailsWhenAHeaderIsLessStrict(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/');
+
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage('Cross-Origin-Resource-Policy header is "cross-origin" instead of "same-origin"');
+
+        static::assertIsIsolated();
+    }
+
+    public function testAssertStrictTransportSecurityFailsWithTheMessageGiven(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/');
+
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage("HSTS is required\nFailed asserting that the Response has Strict-Transport-Security header properly configured.\nStrict-Transport-Security header is missing");
+
+        static::assertStrictTransportSecurity(31536000, true, true, 'HSTS is required');
     }
 }

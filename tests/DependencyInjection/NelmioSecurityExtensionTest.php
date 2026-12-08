@@ -33,6 +33,7 @@ use Nelmio\SecurityBundle\ExternalRedirect\AllowListBasedTargetValidator;
 use Nelmio\SecurityBundle\Signer;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 
 final class NelmioSecurityExtensionTest extends TestCase
 {
@@ -288,6 +289,201 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertSame('nelmio_security.external_redirect.target_validator.allow_list', (string) $container->getAlias('nelmio_security.external_redirect.target_validator'));
     }
 
+    /**
+     * @dataProvider provideReportFilters
+     *
+     * @param array<string, bool> $filters
+     * @param list<string>        $noiseDetectors
+     */
+    public function testEachReportFilterAddsItsNoiseDetectors(array $filters, array $noiseDetectors): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                    'report_endpoint' => ['filters' => $filters],
+                ],
+            ],
+        ], $container);
+
+        $this->assertSame($noiseDetectors, $this->getNoiseDetectors($container));
+    }
+
+    public static function provideReportFilters(): iterable
+    {
+        $none = ['domains' => false, 'schemes' => false, 'browser_bugs' => false, 'injected_scripts' => false];
+
+        yield 'every filter by default' => [[], [
+            'nelmio_security.csp_report.filter.noise_detector_domains',
+            'nelmio_security.csp_report.filter.noise_detector_domains_regex',
+            'nelmio_security.csp_report.filter.noise_detector_schemes',
+            'nelmio_security.csp_report.filter.noise_detector_injected_scripts',
+            'nelmio_security.csp_report.filter.noise_detector_browser_bugs',
+        ]];
+        yield 'no filter' => [$none, []];
+        yield 'domains' => [['domains' => true] + $none, [
+            'nelmio_security.csp_report.filter.noise_detector_domains',
+            'nelmio_security.csp_report.filter.noise_detector_domains_regex',
+        ]];
+        yield 'schemes' => [['schemes' => true] + $none, ['nelmio_security.csp_report.filter.noise_detector_schemes']];
+        yield 'injected scripts' => [['injected_scripts' => true] + $none, ['nelmio_security.csp_report.filter.noise_detector_injected_scripts']];
+        yield 'browser bugs' => [['browser_bugs' => true] + $none, ['nelmio_security.csp_report.filter.noise_detector_browser_bugs']];
+    }
+
+    public function testDismissedReportsAddTheCustomRulesNoiseDetector(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                    'report_endpoint' => [
+                        'filters' => ['domains' => false, 'schemes' => false, 'browser_bugs' => false, 'injected_scripts' => false],
+                        'dismiss' => ['cdn-assets.example.org' => ['script-src']],
+                    ],
+                ],
+            ],
+        ], $container);
+
+        $this->assertSame(['nelmio_security.csp_report.filter.noise_detector_custom_rules'], $this->getNoiseDetectors($container));
+        $this->assertSame(
+            ['cdn-assets.example.org' => ['script-src']],
+            $container->getDefinition('nelmio_security.csp_report.filter.noise_detector_custom_rules')->getArgument(0)
+        );
+    }
+
+    /**
+     * @dataProvider provideReportLogChannels
+     *
+     * @param list<array<string, string>> $tags
+     */
+    public function testTheReportLoggerUsesTheConfiguredServicesAndChannel(?string $logChannel, array $tags): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                    'report_logger_service' => 'app.csp_logger',
+                    'report_endpoint' => [
+                        'log_formatter' => 'app.csp_log_formatter',
+                        'log_channel' => $logChannel,
+                    ],
+                ],
+            ],
+        ], $container);
+
+        $logger = $container->getDefinition('nelmio_security.csp_report.logger');
+        $this->assertReferenceTo('app.csp_logger', $logger->getArgument(0));
+        $this->assertReferenceTo('app.csp_log_formatter', $logger->getArgument(1));
+        $this->assertSame($tags, $logger->getTag('monolog.logger'));
+    }
+
+    public static function provideReportLogChannels(): iterable
+    {
+        yield 'no channel' => [null, []];
+        yield 'empty channel' => ['', []];
+        yield 'a channel' => ['csp', [['channel' => 'csp']]];
+    }
+
+    public function testTheCspListenerUsesTheConfiguredRequestMatcher(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                    'request_matcher' => 'app.csp_request_matcher',
+                ],
+            ],
+        ], $container);
+
+        $this->assertReferenceTo('app.csp_request_matcher', $container->getDefinition('nelmio_security.csp_listener')->getArgument(7));
+    }
+
+    /**
+     * @dataProvider provideExternalRedirectsLog
+     */
+    public function testExternalRedirectsAreOnlyLoggedWhenAsked(?bool $log, bool $logged): void
+    {
+        $config = ['abort' => true];
+        if (null !== $log) {
+            $config['log'] = $log;
+        }
+
+        $container = new ContainerBuilder();
+        $this->extension->load([['external_redirects' => $config]], $container);
+
+        $arguments = $container->getDefinition('nelmio_security.external_redirect_listener')->getArguments();
+        $this->assertSame($logged, null !== $arguments[4]);
+        $this->assertNotNull($arguments[3], 'The target validator is still passed.');
+        $this->assertNotNull($arguments[5], 'The router is still passed.');
+    }
+
+    public static function provideExternalRedirectsLog(): iterable
+    {
+        yield 'not logged by default' => [null, false];
+        yield 'not logged' => [false, false];
+        yield 'logged' => [true, true];
+    }
+
+    public function testTheLeadingDotsOfTheAllowedHostsAreIgnored(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'external_redirects' => [
+                    'abort' => true,
+                    'allow_list' => ['.example.org', 'https://.example.net/path'],
+                ],
+            ],
+        ], $container);
+
+        $this->assertContainerWithParameterValue(
+            $container,
+            'nelmio_security.external_redirects.allow_list',
+            '(?:.*\.example\.org|.*\.example\.net|example\.org|example\.net)'
+        );
+    }
+
+    /**
+     * @dataProvider provideHstsMaxAges
+     */
+    public function testTheForcedSslListenerOnlySendsHstsWithAMaxAge(?int $maxAge, bool $hsts): void
+    {
+        $config = ['enabled' => true];
+        if (null !== $maxAge) {
+            $config['hsts_max_age'] = $maxAge;
+        }
+
+        $container = new ContainerBuilder();
+        $this->extension->load([['forced_ssl' => $config]], $container);
+
+        $responseTags = array_values(array_filter(
+            $container->getDefinition('nelmio_security.forced_ssl_listener')->getTag('kernel.event_listener'),
+            static function ($tag): bool {
+                return \is_array($tag) && 'kernel.response' === ($tag['event'] ?? null);
+            }
+        ));
+        $this->assertSame($hsts ? [['event' => 'kernel.response', 'method' => 'onKernelResponse']] : [], $responseTags);
+    }
+
+    public static function provideHstsMaxAges(): iterable
+    {
+        yield 'no max-age' => [null, false];
+        yield 'a max-age of 0' => [0, false];
+        yield 'a max-age' => [31536000, true];
+    }
+
+    public function testForcedSslRedirectsWithA302ByDefault(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([['forced_ssl' => ['enabled' => true]]], $container);
+
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.forced_ssl.redirect_status_code', 302);
+    }
+
     public function testLoadForcedSsl(): void
     {
         $container = new ContainerBuilder();
@@ -309,6 +505,7 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertContainerWithParameterValue($container, 'nelmio_security.forced_ssl.hsts_preload', false);
         $this->assertContainerWithParameterValue($container, 'nelmio_security.forced_ssl.allow_list', ['^/unsecure/']);
         $this->assertContainerWithParameterValue($container, 'nelmio_security.forced_ssl.hosts', ['^\.example\.org$']);
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.forced_ssl.redirect_status_code', 301);
 
         $this->assertServiceIdClass($container, 'nelmio_security.forced_ssl_listener', ForcedSslListener::class);
 
@@ -515,6 +712,32 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertIsArray($config['csp']);
         $this->assertIsArray($config['csp']['enforce']);
         $this->assertSame(['https://example.com/a%%20b'], $config['csp']['enforce']['img-src']);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getNoiseDetectors(ContainerBuilder $container): array
+    {
+        $noiseDetectors = [];
+        foreach ($container->getDefinition('nelmio_security.csp_report.filter')->getMethodCalls() as $call) {
+            $this->assertIsArray($call);
+            $this->assertSame('addNoiseDetector', $call[0]);
+            $this->assertIsArray($call[1]);
+            $this->assertInstanceOf(Reference::class, $call[1][0]);
+            $noiseDetectors[] = (string) $call[1][0];
+        }
+
+        return $noiseDetectors;
+    }
+
+    /**
+     * @param mixed $argument
+     */
+    private function assertReferenceTo(string $serviceId, $argument): void
+    {
+        $this->assertInstanceOf(Reference::class, $argument);
+        $this->assertSame($serviceId, (string) $argument);
     }
 
     private function assertAliasOf(ContainerBuilder $container, string $alias, string $serviceId, string $className): void

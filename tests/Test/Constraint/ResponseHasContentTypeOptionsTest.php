@@ -19,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHasContentTypeOptionsTest extends TestCase
 {
+    use FailureMessageTrait;
+
     public function testMatchesWithCorrectHeader(): void
     {
         $response = new Response();
@@ -53,5 +55,27 @@ final class ResponseHasContentTypeOptionsTest extends TestCase
         $constraint = new ResponseHasContentTypeOptions();
 
         $this->assertSame('has X-Content-Type-Options header set to "nosniff"', $constraint->toString());
+    }
+
+    /**
+     * @dataProvider provideFailureMessages
+     *
+     * @param mixed $other
+     */
+    public function testFailureMessage($other, string $expected): void
+    {
+        $this->assertSame($expected, self::failureMessage(new ResponseHasContentTypeOptions(), $other));
+    }
+
+    public static function provideFailureMessages(): iterable
+    {
+        $failure = "Failed asserting that the Response has X-Content-Type-Options header set to \"nosniff\".\n";
+
+        yield 'not a response' => ['sniff', $failure.'Value is not a Response object'];
+        yield 'header missing' => [new Response(), $failure.'X-Content-Type-Options header is missing'];
+        yield 'other value' => [
+            self::responseWithHeader('X-Content-Type-Options', 'sniff'),
+            $failure.'X-Content-Type-Options header is "sniff" instead of "nosniff"',
+        ];
     }
 }
