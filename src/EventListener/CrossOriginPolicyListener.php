@@ -49,10 +49,22 @@ final class CrossOriginPolicyListener
 
         $request = $e->getRequest();
 
-        $currentPath = '' === $request->getRequestUri() ? '/' : $request->getRequestUri();
+        // The query string is left out: whoever builds the link controls it, and could use it to select a rule
+        $currentPath = $request->getRequestUri();
+        if (false !== $pos = strpos($currentPath, '?')) {
+            $currentPath = substr($currentPath, 0, $pos);
+        }
+        if ('' === $currentPath) {
+            $currentPath = '/';
+        }
+
+        // The router decodes the path, and reads the one that follows the front controller: the rules are
+        // matched against these as well, otherwise an encoded character or the name of the front controller
+        // in the URL would move the request out of the rule written for its path
+        $candidates = array_unique([$currentPath, rawurldecode($currentPath), rawurldecode($request->getPathInfo())]);
 
         foreach ($this->paths as $path => $options) {
-            if (1 === preg_match('{'.$path.'}i', $currentPath)) {
+            if (self::matchesOneOf($path, $candidates)) {
                 $reportOnly = $options['report_only'] ?? false;
                 $reportTo = $options['report_to'] ?? null;
 
@@ -84,5 +96,19 @@ final class CrossOriginPolicyListener
                 return;
             }
         }
+    }
+
+    /**
+     * @param array<string> $candidates
+     */
+    private static function matchesOneOf(string $pattern, array $candidates): bool
+    {
+        foreach ($candidates as $candidate) {
+            if (1 === preg_match('{'.$pattern.'}i', $candidate)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

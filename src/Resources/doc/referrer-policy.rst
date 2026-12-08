@@ -57,6 +57,10 @@ These are the valid referrer policies:
 For better security of your site please use ``no-referrer``, ``same-origin``,
 ``strict-origin`` or ``strict-origin-when-cross-origin``.
 
+When ``policies`` is left out, the header is ``no-referrer, no-referrer-when-downgrade``: browsers apply
+``no-referrer-when-downgrade``, which sends the full URL to every other site reached over HTTPS. Set
+``policies`` to one of the values above.
+
 .. code-block:: yaml
 
     # config/packages/nelmio_security.yaml

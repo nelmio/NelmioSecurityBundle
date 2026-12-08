@@ -40,14 +40,23 @@ class AppKernel extends Kernel
         ];
     }
 
+    /**
+     * The kernel runs without debug, so it never checks whether its compiled container is up to date:
+     * each checkout of the bundle gets its own directory, which tests/autoload.php empties before each run.
+     */
+    public static function getVarDir(): string
+    {
+        return \sprintf('%s/nelmio-security-bundle/%s/var/', sys_get_temp_dir(), md5(__DIR__));
+    }
+
     public function getCacheDir(): string
     {
-        return \sprintf('%scache', $this->getBaseDir());
+        return \sprintf('%scache', self::getVarDir());
     }
 
     public function getLogDir(): string
     {
-        return \sprintf('%slog', $this->getBaseDir());
+        return \sprintf('%slog', self::getVarDir());
     }
 
     public function getProjectDir(): string
@@ -68,10 +77,5 @@ class AppKernel extends Kernel
     protected function configureContainer(ContainerBuilder $containerBuilder, LoaderInterface $loader): void
     {
         $loader->load(\sprintf('%s/config/config.yaml', $this->getProjectDir()));
-    }
-
-    private function getBaseDir(): string
-    {
-        return \sprintf('%s/nelmio-security-bundle/var/', sys_get_temp_dir());
     }
 }

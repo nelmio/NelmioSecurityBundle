@@ -38,7 +38,7 @@ You can log those (it's logged at warning level) by turning on logging:
         external_redirects:
             log: true
 
-You can abort (they are replaced by a 403 response) the redirects:
+You can abort the redirects (they are replaced by a 403 response):
 
 .. code-block:: yaml
 
@@ -48,7 +48,7 @@ You can abort (they are replaced by a 403 response) the redirects:
             abort: true
 
 Or you can override them, replacing the redirect's ``Location`` header by a
-route name or another URL:
+route name or another URL (``abort`` and ``override`` cannot be combined):
 
 .. code-block:: yaml
 
@@ -89,8 +89,8 @@ subdomains if needed.
                 - twitter.com
                 - facebook.com
 
-If you have a controller that can redirect to another host, you can also use `ExternalRedirectResponse` to allow the
-redirect without having to configure the hosts globally. Any hosts passed to `ExternalRedirectResponse` are in
+If you have a controller that can redirect to another host, you can also use ``ExternalRedirectResponse`` to allow the
+redirect without having to configure the hosts globally. Any hosts passed to ``ExternalRedirectResponse`` are in
 addition to those already configured globally.
 
 .. code-block:: yaml
@@ -114,3 +114,41 @@ addition to those already configured globally.
 
     // Will be allowed because "bar.com" is allowed globally through the config.
     return new ExternalRedirectResponse('https://bar.com', ['foo.com', 'auth-provider.test']);
+
+Deciding Which Targets Are Allowed
+----------------------------------
+
+The ``allow_list`` option only looks at the host of the target. To decide otherwise, for instance to also
+require HTTPS or to read the allowed hosts from a database, implement
+``Nelmio\SecurityBundle\ExternalRedirect\TargetValidator``. Its ``isTargetAllowed()`` method receives the
+``Location`` of each redirect to another host than the one of the request, and returns whether it is
+allowed:
+
+.. code-block:: php
+
+    namespace App\Security;
+
+    use Nelmio\SecurityBundle\ExternalRedirect\TargetValidator;
+
+    final class PartnerRedirectValidator implements TargetValidator
+    {
+        private const HOSTS = ['partner.example.com', 'auth.example.org'];
+
+        public function isTargetAllowed(string $targetUrl): bool
+        {
+            return 'https' === parse_url($targetUrl, \PHP_URL_SCHEME)
+                && \in_array(parse_url($targetUrl, \PHP_URL_HOST), self::HOSTS, true);
+        }
+    }
+
+Then point the ``nelmio_security.external_redirect.target_validator`` alias to your service:
+
+.. code-block:: yaml
+
+    # config/services.yaml
+    services:
+        nelmio_security.external_redirect.target_validator: '@App\Security\PartnerRedirectValidator'
+
+Your validator replaces the one built from ``allow_list``, which is then ignored. The hosts given to an
+``ExternalRedirectResponse`` are still allowed, and a target your validator refuses is logged, aborted or
+overridden as configured.

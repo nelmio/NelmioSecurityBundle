@@ -79,12 +79,17 @@ An optional ``content_types`` key lets you restrict the Content Security Policy
 headers only on some HTTP response given their content type.
 
 Finally, an optional ``hosts`` key lets you configure which hostnames (e.g. ``foo.example.org``)
-the CSP rule should be enforced on. If the list is empty (it is by default), all
-hostnames will use the CSP rule.
+the CSP rule should be enforced on. The hostnames are compared as is, they are not regular
+expressions. If the list is empty (it is by default), all hostnames will use the CSP rule.
 
 If the ``content_types`` and ``hosts`` options don’t fit your needs, you can also configure a service implementing
 ``Symfony\Component\HttpFoundation\RequestMatcherInterface`` as ``request_matcher``. Then the ``content_types`` and ``hosts``
 options are no longer used.
+
+.. note::
+
+    The headers are not added to redirect responses, and a ``Content-Security-Policy`` or
+    ``Content-Security-Policy-Report-Only`` header already set on the response is left untouched.
 
 .. code-block:: yaml
 

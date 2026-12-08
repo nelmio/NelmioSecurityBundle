@@ -6,6 +6,8 @@ The NelmioSecurityBundle provides additional security features for your Symfony 
 Installation
 ------------
 
+The bundle requires PHP 7.4 or newer and Symfony 5.4, 6.3, 6.4, 7.x or 8.x.
+
 Require the ``nelmio/security-bundle`` package in your composer.json and update
 your dependencies:
 
@@ -30,7 +32,9 @@ Features
 --------
 
 Each feature is opt-in, is configured under the ``nelmio_security`` key, and has its own page. Each page
-starts with the attacks the feature protects against.
+starts with the attacks the feature protects against. The one exception is ``csp``, enabled by default
+for backward compatibility: it sends no header until you configure directives, and ``csp.enabled: false``
+turns it off.
 
 * :doc:`Content Security Policy </content-security-policy>`: tells the browser where the scripts, styles,
   frames and other resources of your pages may come from. Protects against cross-site scripting (XSS) and
@@ -76,6 +80,10 @@ starts with the attacks the feature protects against.
   reaching your windows and reading your resources, through tabnabbing, cross-site leaks and Spectre-type
   attacks.
 
+* :doc:`Testing the Security Headers </testing>`: PHPUnit assertions that check the security headers of
+  your responses in your functional tests. Protects against a change that silently drops or weakens a
+  header.
+
 Maximum Security Configuration
 ------------------------------
 
@@ -86,9 +94,9 @@ should read the page of each feature for detailed recommendations:
 
     # config/packages/nelmio_security.yaml
     nelmio_security:
-        # signs/verifies all cookies
+        # signs/verifies the cookies listed by name, never the session cookie
         signed_cookie:
-            names: ['*'] # Beware: Login won't work if all cookies are signed.
+            names: ['my_cookie']
         # prevents framing of the entire site
         clickjacking:
             paths:

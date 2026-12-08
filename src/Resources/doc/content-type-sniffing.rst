@@ -16,8 +16,8 @@ JavaScript type, and to apply a stylesheet that is not served as ``text/css``.
 Configuration
 -------------
 
-Disables the content type sniffing for script resources. Forces the browser to only execute script files with valid
-content type headers. This requires using `a non-standard nosniff header from Microsoft`_.
+Disables the content type sniffing for script and style resources. Forces the browser to only load them when they
+are served with a valid content type, by sending the `X-Content-Type-Options`_ header with the ``nosniff`` value.
 
 .. code-block:: yaml
 
@@ -26,4 +26,4 @@ content type headers. This requires using `a non-standard nosniff header from Mi
         content_type:
             nosniff: true
 
-.. _`a non-standard nosniff header from Microsoft`: http://msdn.microsoft.com/en-us/library/ie/gg622941.aspx
+.. _`X-Content-Type-Options`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options

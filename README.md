@@ -6,6 +6,8 @@ The NelmioSecurityBundle provides additional security features for your Symfony 
 
 ## Installation
 
+The bundle requires PHP 7.4 or newer and Symfony 5.4, 6.3, 6.4, 7.x or 8.x.
+
 Require the `nelmio/security-bundle` package in your composer.json and update your dependencies:
 ```bash
 composer require nelmio/security-bundle
@@ -59,7 +61,7 @@ load content from another domain than the page's domain.
 ## Testing
 
 The bundle provides PHPUnit assertions to test security headers in your application.
-See [TESTING.md](TESTING.md) for details.
+See the "Testing the Security Headers" page of [the documentation][2].
 
 ## Usage
 

@@ -47,12 +47,15 @@ If you use the remember-me functionality, you would also mark that one as secure
 
 Now if you do this, you have two problems. First, insecure pages will not be
 able to use the session anymore, which can be inconvenient. Second, if a logged
-in user gets to a non-HTTPS page of your site, it is seen as anonymous since
-his browser will not send the session cookie. To fix this, this bundle sets a
-new insecure cookie(``flexible_ssl.cookie_name``, defaults to ``auth``) once a
+in user gets to a non-HTTPS page of your site, they are seen as anonymous since
+their browser will not send the session cookie. To fix this, this bundle sets a
+new insecure cookie (``flexible_ssl.cookie_name``, defaults to ``auth``) once a
 user logs in. That way, if any page is accessed insecurely by a logged in user,
-he is redirected to the secure version of the page, and his session is then
-visible to the framework.
+they are redirected to the secure version of the page, and their session is then
+visible to the framework. This cookie is not secure, so that it reaches the pages
+served over HTTP, but it is ``HttpOnly``: scripts cannot read it. Before 3.9.1
+it was not ``HttpOnly``: a script that read this cookie to know whether the user
+is logged in no longer sees it, and needs another signal from your application.
 
 Enabling the ``flexible_ssl`` option of the NelmioSecurityBundle will make sure
 that logged-in users are always seeing secure pages, and it will make sure
@@ -69,20 +72,11 @@ secure, even if you leave the setting to false.
             cookie_name: auth
             unsecured_logout: false
 
-You have to configure one more thing in your security configuration though:
-every firewall should have our logout listener added, so that the special
-``auth`` cookie can be cleared when users log out. You can do it as such:
-
-.. code-block:: yaml
-
-    # config/packages/security.yaml
-    security:
-        firewalls:
-            somename:
-                # ...
-                logout:
-                    handlers:
-                        - nelmio_security.flexible_ssl_listener
+The ``auth`` cookie is cleared automatically when users log out.
 
 On logout, if you would like users to be redirected to an unsecure page set
 ``unsecured_logout`` to true.
+
+.. caution::
+
+    ``flexible_ssl`` and ``forced_ssl`` can not be enabled together.
