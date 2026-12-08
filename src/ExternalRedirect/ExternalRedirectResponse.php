@@ -18,13 +18,15 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 class ExternalRedirectResponse extends RedirectResponse
 {
     /**
-     * @var string[]
+     * @var array<string|array<string, mixed>>
      */
     private array $allowedHosts;
 
     /**
-     * @param string[] $allowedHosts
-     * @param string[] $headers
+     * @param array<string|array<string, mixed>> $allowedHosts The hosts allowed in addition to those of the external_redirects.allow_list
+     *                                                         option, written as in that option: a host name allowed with its subdomains,
+     *                                                         ["example.org" => ["subdomains" => false]] or ["host" => "example.org", "subdomains" => false]
+     * @param string[]                           $headers
      */
     public function __construct(string $url, array $allowedHosts, int $status = 302, array $headers = [])
     {
@@ -33,7 +35,7 @@ class ExternalRedirectResponse extends RedirectResponse
     }
 
     /**
-     * @return string[]
+     * @return array<string|array<string, mixed>>
      */
     public function getAllowedHosts(): array
     {

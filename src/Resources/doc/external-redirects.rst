@@ -109,7 +109,8 @@ The same entry can be written ``{host: accounts.example.com, subdomains: false}`
 
 If you have a controller that can redirect to another host, you can also use ``ExternalRedirectResponse`` to allow the
 redirect without having to configure the hosts globally. Any hosts passed to ``ExternalRedirectResponse`` are in
-addition to those already configured globally, and their subdomains are allowed as well.
+addition to those already configured globally. Their subdomains are allowed as well, unless their ``subdomains``
+option is ``false`` (see below).
 
 .. code-block:: yaml
 
@@ -132,6 +133,18 @@ addition to those already configured globally, and their subdomains are allowed 
 
     // Will be allowed because "bar.com" is allowed globally through the config.
     return new ExternalRedirectResponse('https://bar.com', ['foo.com', 'auth-provider.test']);
+
+The hosts of an ``ExternalRedirectResponse`` take the ``subdomains`` option too, written as in ``allow_list``:
+
+.. code-block:: php
+
+    use Nelmio\SecurityBundle\ExternalRedirect\ExternalRedirectResponse;
+
+    // Allows accounts.example.com, but not its subdomains, and foo.com with its subdomains.
+    return new ExternalRedirectResponse('https://accounts.example.com/login', [
+        'foo.com',
+        ['host' => 'accounts.example.com', 'subdomains' => false],
+    ]);
 
 Deciding Which Targets Are Allowed
 ----------------------------------
