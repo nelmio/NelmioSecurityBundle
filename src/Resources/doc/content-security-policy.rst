@@ -167,8 +167,8 @@ to the default logger. It needs a route to be declared, see :doc:`/csp-reporting
 Changing the policy for some requests
 -------------------------------------
 
-The policy is built once from the configuration and shared by every request. To change it for some of
-them, for instance to allow WebAssembly on a single page, decorate the
+The policy is built once from the configuration, and each response gets a copy of it. To change it for
+some requests, for instance to allow WebAssembly on a single page, decorate the
 ``nelmio_security.directive_set_builder.enforce`` service (``nelmio_security.directive_set_builder.report``
 for the report-only policy):
 
@@ -200,8 +200,7 @@ for the report-only policy):
                 return $directiveSet;
             }
 
-            // Change a copy: the configured policy is shared by all the requests the process handles
-            $directiveSet = clone $directiveSet;
+            // This is a copy of the configured policy: the change ends with the response
             $directiveSet->setDirective('script-src', "'self' 'wasm-unsafe-eval'");
             $directiveSet->setDirective('worker-src', "'self'");
 

@@ -29,9 +29,13 @@ class ConfigurationDirectiveSetBuilder implements DirectiveSetBuilderInterface
         $this->directiveSet = DirectiveSet::fromConfig($policyManager, $config, $kind);
     }
 
+    /**
+     * Returns a copy of the configured policy: the one of a request can be changed, by a decorator for
+     * instance, without changing the policy of the requests the process handles next.
+     */
     public function buildDirectiveSet(): DirectiveSet
     {
-        return $this->directiveSet;
+        return clone $this->directiveSet;
     }
 
     /**

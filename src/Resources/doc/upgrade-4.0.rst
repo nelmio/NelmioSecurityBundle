@@ -57,6 +57,11 @@ Content Security Policy
   accepted: the configuration rejects it, and ``DirectiveSet::setDirective()`` and ``setDirectives()``
   throw an ``InvalidArgumentException``. A ``;`` starts another directive and a ``,`` another policy: set
   each directive on its own, and percent-encode these characters in a URL (``%3B`` and ``%2C``).
+* ``ConfigurationDirectiveSetBuilder::buildDirectiveSet()``, the ``nelmio_security.directive_set_builder.*``
+  services, returns a copy of the configured policy at each call instead of one shared object. A decorator
+  that changes what it gets no longer changes the policy of the following requests of a long-running
+  process; one that already clones it works as before. A change made once to the returned object, to
+  alter the policy of every request, is lost: make it in a decorator, at each call.
 * ``ContentSecurityPolicyListener::addSha()`` throws an ``InvalidArgumentException`` when the signature
   holds anything but letters, digits, ``+``, ``/``, ``=``, ``-`` and ``_``, deprecated since 3.10: a
   signature is sent between quotes, and what follows a quote is read as another source or directive.
