@@ -176,18 +176,22 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
     }
 
     /**
-     * @deprecated Use `nelmio_security.directive_set_builder.report` instead.
+     * @deprecated since nelmio/security-bundle 3.5, to be removed in 4.0: decorate the `nelmio_security.directive_set_builder.report` service instead.
      */
     public function getReport(): DirectiveSet
     {
+        trigger_deprecation('nelmio/security-bundle', '3.5', 'The "%s()" method is deprecated and will be removed in 4.0: decorate the "nelmio_security.directive_set_builder.report" service to change the policy.', __METHOD__);
+
         return $this->reportDirectiveSetBuilder->buildDirectiveSet();
     }
 
     /**
-     * @deprecated Use `nelmio_security.directive_set_builder.enforce` instead.
+     * @deprecated since nelmio/security-bundle 3.5, to be removed in 4.0: decorate the `nelmio_security.directive_set_builder.enforce` service instead.
      */
     public function getEnforcement(): DirectiveSet
     {
+        trigger_deprecation('nelmio/security-bundle', '3.5', 'The "%s()" method is deprecated and will be removed in 4.0: decorate the "nelmio_security.directive_set_builder.enforce" service to change the policy.', __METHOD__);
+
         return $this->enforceDirectiveSetBuilder->buildDirectiveSet();
     }
 

@@ -203,6 +203,6 @@ These were deprecated before 3.10, and are removed in 4.0 as well:
   </content-security-policy>` that does not allow ``'unsafe-inline'`` scripts.
 * Passing a ``DirectiveSet`` to the constructor of ``ContentSecurityPolicyListener`` (deprecated since
   3.5): pass a ``DirectiveSetBuilderInterface``. The ``getReport()`` and ``getEnforcement()`` methods of
-  the listener are deprecated as well: decorate the ``nelmio_security.directive_set_builder.enforce`` or
-  ``nelmio_security.directive_set_builder.report`` service to change the policy, see
-  :doc:`/content-security-policy`.
+  the listener are deprecated as well (since 3.5, and reported at runtime since 3.10): decorate the
+  ``nelmio_security.directive_set_builder.enforce`` or ``nelmio_security.directive_set_builder.report``
+  service to change the policy, see :doc:`/content-security-policy`.
