@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\Tests\Listener;
 
+use Nelmio\SecurityBundle\ContentSecurityPolicy\ConfigurationDirectiveSetBuilder;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
@@ -359,6 +360,53 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         yield 'sha512 with padding' => ['sha512-z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg=='];
         yield 'base64url' => ['sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU'];
         yield 'the value of a custom hash computer' => ['sha-script'];
+    }
+
+    public function testAPolicyChangedForARequestDoesNotReachTheNextRequest(): void
+    {
+        $config = ['enforce' => ['level1_fallback' => false, 'default-src' => ['self'], 'script-src' => ['self']]];
+
+        // a decorator that changes the policy of one page, and does not clone it
+        $builder = new class(new ConfigurationDirectiveSetBuilder(new PolicyManager(), $config, 'enforce')) implements DirectiveSetBuilderInterface {
+            public bool $relaxed = false;
+
+            private DirectiveSetBuilderInterface $inner;
+
+            public function __construct(DirectiveSetBuilderInterface $inner)
+            {
+                $this->inner = $inner;
+            }
+
+            public function buildDirectiveSet(): DirectiveSet
+            {
+                $directiveSet = $this->inner->buildDirectiveSet();
+                if ($this->relaxed) {
+                    $directiveSet->setDirective('script-src', "'self' 'unsafe-eval'");
+                }
+
+                return $directiveSet;
+            }
+        };
+
+        $listener = new ContentSecurityPolicyListener(
+            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $builder,
+            $this->nonceGenerator,
+            $this->shaComputer
+        );
+
+        $builder->relaxed = true;
+        $this->assertSame(
+            "default-src 'self'; script-src 'self' 'unsafe-eval'",
+            $this->callListener($listener, '/relaxed', true)->headers->get('Content-Security-Policy'),
+            'the change applies to the request it was made for'
+        );
+
+        $builder->relaxed = false;
+        $this->assertSame(
+            "default-src 'self'",
+            $this->callListener($listener, '/', true)->headers->get('Content-Security-Policy')
+        );
     }
 
     public function testScriptsStylesAndSignaturesAddedOutsideOfARequestAreIgnored(): void
