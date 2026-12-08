@@ -67,9 +67,26 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.hash_algo', 'hash');
         $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.legacy_hash_algo', 'legacy_hash');
         $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.separator', 'value_separator');
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.accept_legacy_signatures', false);
 
         $this->assertServiceIdClass($container, 'nelmio_security.signed_cookie_listener', SignedCookieListener::class);
         $this->assertServiceIdClass($container, 'nelmio_security.signer', Signer::class);
+    }
+
+    public function testLoadSignedCookieAcceptingLegacySignatures(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'signed_cookie' => [
+                    'hash_algo' => 'sha256',
+                    'accept_legacy_signatures' => true,
+                ],
+            ],
+        ], $container);
+
+        $this->assertContainerWithParameterValue($container, 'nelmio_security.signer.accept_legacy_signatures', true);
+        $this->assertSame('%nelmio_security.signer.accept_legacy_signatures%', $container->getDefinition('nelmio_security.signer')->getArgument(4));
     }
 
     public function testSignedCookieHashAlgorithmDefaultsToSha256(): void
@@ -835,7 +852,7 @@ final class NelmioSecurityExtensionTest extends TestCase
 
         $config = $definition->getArgument(0);
         $this->assertIsArray($config);
-        $this->assertSame(['names' => ['remember_me'], 'hash_algo' => 'sha256', 'legacy_hash_algo' => null, 'separator' => '.'], $config['signed_cookie']);
+        $this->assertSame(['names' => ['remember_me'], 'hash_algo' => 'sha256', 'legacy_hash_algo' => null, 'separator' => '.', 'accept_legacy_signatures' => false], $config['signed_cookie']);
         // Escaped, so that the container does not read it as a parameter
         $this->assertIsArray($config['csp']);
         $this->assertIsArray($config['csp']['enforce']);
@@ -880,7 +897,7 @@ final class NelmioSecurityExtensionTest extends TestCase
 
         $config = $definition->getArgument(1);
         $this->assertIsArray($config);
-        $this->assertSame(['names' => ['remember_me'], 'hash_algo' => 'sha256', 'legacy_hash_algo' => null, 'separator' => '.'], $config['signed_cookie']);
+        $this->assertSame(['names' => ['remember_me'], 'hash_algo' => 'sha256', 'legacy_hash_algo' => null, 'separator' => '.', 'accept_legacy_signatures' => false], $config['signed_cookie']);
         $this->assertIsArray($config['csp']);
         $this->assertIsArray($config['csp']['enforce']);
         $this->assertSame(['https://example.com/a%%20b'], $config['csp']['enforce']['img-src']);

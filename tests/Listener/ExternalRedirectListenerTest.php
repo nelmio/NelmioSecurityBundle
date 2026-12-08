@@ -184,6 +184,118 @@ class ExternalRedirectListenerTest extends ListenerTestCase
         $this->assertFalse($response->headers->has('Location'));
     }
 
+    /**
+     * Targets that PHP's parse_url() does not see as having a host, but that browsers
+     * resolve to another host (WHATWG URL parsing of "special" schemes).
+     *
+     * @dataProvider provideAmbiguousTargets
+     */
+    public function testAmbiguousTargetIsRejected(string $source, string $target, string $expectedMessage): void
+    {
+        $listener = new ExternalRedirectListener(true);
+
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $listener->isExternalRedirect($source, $target);
+    }
+
+    public static function provideAmbiguousTargets(): iterable
+    {
+        $emptyAuthority = 'Invalid URI: The authority of a URI cannot be empty.';
+        $missingSlashes = 'Invalid URI: The "http" and "https" schemes must be followed by "//".';
+        $unparsable = 'Invalid URI: The URI cannot be parsed.';
+
+        foreach (['http://test.org/', 'https://test.org/'] as $source) {
+            // browsers skip the extra slashes: these all lead to evil.com
+            yield [$source, '///evil.com', $emptyAuthority];
+            yield [$source, '////evil.com/foo', $emptyAuthority];
+            yield [$source, 'http:///evil.com', $emptyAuthority];
+            yield [$source, 'https:///evil.com', $emptyAuthority];
+            yield [$source, 'HTTP:///evil.com', $emptyAuthority];
+
+            // when the scheme differs from the one of the current page, browsers read an authority
+            yield [$source, 'http:evil.com', $missingSlashes];
+            yield [$source, 'https:evil.com', $missingSlashes];
+            yield [$source, 'http:/evil.com', $missingSlashes];
+            yield [$source, 'https:/evil.com', $missingSlashes];
+            yield [$source, 'HtTpS:evil.com', $missingSlashes];
+
+            // no way to tell where these lead
+            yield [$source, 'http://evil.com:99999/', $unparsable];
+            yield [$source, '//evil.com:99999/', $unparsable];
+            yield [$source, 'http://', $unparsable];
+        }
+    }
+
+    /**
+     * @dataProvider provideAmbiguousRedirectTargets
+     */
+    public function testAmbiguousTargetIsNotRedirectedTo(string $target): void
+    {
+        $listener = new ExternalRedirectListener(true, null, null, ['allowed.com']);
+
+        $this->expectException(BadRequestException::class);
+
+        $this->filterResponse($listener, 'https://test.org/login', $target);
+    }
+
+    public static function provideAmbiguousRedirectTargets(): array
+    {
+        return [
+            ['///evil.com'],
+            ['http:///evil.com'],
+            ['http:evil.com'],
+            ['http:/evil.com'],
+        ];
+    }
+
+    /**
+     * @dataProvider provideUnambiguousTargets
+     */
+    public function testUnambiguousTargetIsStillClassified(string $target, bool $expected): void
+    {
+        $listener = new ExternalRedirectListener(true);
+
+        $this->assertSame($expected, $listener->isExternalRedirect('https://test.org/login', $target));
+    }
+
+    public static function provideUnambiguousTargets(): array
+    {
+        return [
+            // internal
+            ['', false],
+            ['/', false],
+            ['/foo//bar', false],
+            ['/foo:80/bar', false],
+            ['/a:1', false],
+            ['/?next=///evil.com', false],
+            ['/?next=http:evil.com', false],
+            ['?next=http:///evil.com', false],
+            ['#http:evil.com', false],
+            ['foo/bar', false],
+            ['http/foo', false],
+            ['mailto:someone@example.org', false],
+            ['https://test.org', false],
+            ['http://test.org:8080/foo', false],
+            ['//test.org/foo', false],
+
+            // external
+            ['https://example.org/', true],
+            ['//example.org', true],
+            ['http://test.org@example.org/', true],
+        ];
+    }
+
+    public function testInternalRedirectWithColonInPathIsKept(): void
+    {
+        $listener = new ExternalRedirectListener(true);
+
+        $response = $this->filterResponse($listener, 'https://test.org/login', '/foo:80/bar');
+
+        $this->assertSame('/foo:80/bar', $response->headers->get('Location'));
+    }
+
     public function testRedirectAbort(): void
     {
         $this->expectException(HttpException::class);
@@ -312,7 +424,6 @@ class ExternalRedirectListenerTest extends ListenerTestCase
             [['bar.com', 'baz.com'], '.baz.com'],
             [['bar.com', 'baz.com'], 'foo.baz.com'],
             [['.co.uk'], 'tel.co.uk'],
-            [[], ''],
         ];
     }
 
