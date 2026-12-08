@@ -1,9 +1,9 @@
 Upgrading from 3.9 to 3.10
 ==========================
 
-3.10 is the last minor version of 3.x. It keeps the requirements of 3.9 and breaks no code: update the
-package, check the changes in behavior below, then fix the deprecations it reports: 4.0 removes what they
-announce.
+3.10 is the last minor version of 3.x. It keeps the requirements of 3.9, and code written for 3.9 keeps
+working, apart from the cases listed below: update the package, check the changes in behavior below, then
+fix the deprecations it reports: 4.0 removes what they announce.
 
 .. code-block:: terminal
 
@@ -40,14 +40,30 @@ Changes in behavior
   added in 3.4, announced a new default value for 4.0, and this change does not happen: ``sha256`` stays
   the default, and the cookies signed so far stay valid.
 * ``frame-src`` is left out of the header when it equals ``child-src``, and ``worker-src`` when it equals
-  ``child-src``, or ``script-src`` when ``child-src`` is not set. Browsers fall back to these directives,
-  so the policy they apply does not change, but a test comparing the header with a string sees it change.
-* The ``'inline-speculation-rules'`` and ``'allow-duplicates'`` keywords are quoted automatically, like
-  the other keywords. Written without quotes, they used to be sent as host names, which matched nothing.
+  ``child-src``, or ``script-src`` when ``child-src`` is not set. A hash or a nonce added twice to a
+  directive is sent once. Browsers fall back to these directives and ignore a repeated source, so the
+  policy they apply does not change, but a test comparing the header with a string sees it change.
+* The ``'inline-speculation-rules'``, ``'allow-duplicates'`` and ``'trusted-types-eval'`` keywords are
+  quoted automatically, like the other keywords. Written without quotes, they used to be sent as host
+  names, which matched nothing.
 * The report endpoint accepts the batches of reports of the Reporting API (``application/reports+json``),
   which it used to refuse with a 400 response. If a ``report-to`` directive of yours already named it,
   these violations now go through the filters, are dispatched and logged, up to the first 100 of a
   batch. See :doc:`/csp-reporting`.
+* The assertions of ``SecurityHeadersAssertionsTrait`` compare whole names and values instead of
+  substrings, so a test that passed with 3.9 can fail. ``assertCspHeader()`` requires a directive by its
+  name (``script-src`` is no longer satisfied by ``script-src-elem``) and looks for each value of
+  ``$contains`` as one whole value of a directive: ``https://cdn.example.com`` is no longer satisfied by
+  ``https://cdn.example.com.evil.test``, and a value holding a directive name, such as
+  ``"default-src 'self'"``, is never found: require the directive and its value separately.
+  ``assertStrictTransportSecurity()`` requires ``max-age`` to be exactly ``$maxAge``. See
+  :doc:`/testing`.
+* The parameters of ``ConfigurationDirectiveSetBuilder::__construct()``,
+  ``ConfigurationDirectiveSetBuilder::create()`` and ``DirectiveSet::fromConfig()`` are now named
+  ``$config``, ``$kind`` and ``$legacyKind``, since their first argument, the policy manager, is
+  deprecated (see below). Calls with positional arguments work as before. A call with named arguments
+  must use the new names, and a class extending ``ConfigurationDirectiveSetBuilder`` that overrides
+  ``create()`` must declare it as ``create($config, $kind, ?string $legacyKind = null): self``.
 
 New features
 ------------
@@ -138,7 +154,8 @@ Content Security Policy
   header, which only Internet Explorer 10 and 11, and Firefox before version 23, read. Remove the option
   from your configuration, whatever its value: until 4.0 the header is sent, and current browsers ignore
   it. The ``$compatHeaders`` argument of the ``ContentSecurityPolicyListener`` constructor is removed in
-  4.0 as well: if you build the listener yourself, the arguments that follow it move up one position.
+  4.0 as well: if you build the listener yourself, the arguments that follow it move up one position. Its
+  last argument, ``$sharedNonce``, is removed in 4.0 too.
 * Setting a directive that takes a value to ``true``, with ``DirectiveSet::setDirective()`` or
   ``setDirectives()``, is deprecated: the directive is sent without a value, as in 3.9, and 4.0 throws an
   exception instead. A source list without a value allows nothing: set it to ``'none'``. The same goes
@@ -210,9 +227,10 @@ Deprecations of earlier versions
 
 These were deprecated before 3.10, and are removed in 4.0 as well:
 
-* The ``xss_protection`` option (deprecated since 3.4), and the ``XssProtectionListener`` class. Remove the
-  option: browsers ignore the ``X-XSS-Protection`` header. Use a :doc:`Content Security Policy
-  </content-security-policy>` that does not allow ``'unsafe-inline'`` scripts.
+* The ``xss_protection`` option (deprecated since 3.4), the ``XssProtectionListener`` class and the
+  ``nelmio_security.xss_protection_listener`` service. Remove the option: browsers ignore the
+  ``X-XSS-Protection`` header. Use a :doc:`Content Security Policy </content-security-policy>` that does
+  not allow ``'unsafe-inline'`` scripts.
 * Passing a ``DirectiveSet`` to the constructor of ``ContentSecurityPolicyListener`` (deprecated since
   3.5): pass a ``DirectiveSetBuilderInterface``. The ``getReport()`` and ``getEnforcement()`` methods of
   the listener are deprecated as well (since 3.5, and reported at runtime since 3.10): decorate the

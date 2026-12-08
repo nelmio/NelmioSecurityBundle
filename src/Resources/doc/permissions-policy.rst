@@ -110,10 +110,10 @@ Directive                      Default allowlist
 =============================  ======================
 accelerometer                  self
 ambient_light_sensor           self
-attribution_reporting          \*
+attribution_reporting          \* (deprecated)
 autoplay                       self
 bluetooth                      self
-browsing_topics                \*
+browsing_topics                \* (deprecated)
 camera                         self
 captured_surface_control       self
 compute_pressure               self
