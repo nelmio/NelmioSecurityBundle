@@ -898,6 +898,79 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['self', 'https://cdn.example.com:443/js/', 'data:', 'wss://*.example.com'], $this->getCspValue($config, 'enforce', 'script-src'));
     }
 
+    /**
+     * The name is sent between double quotes: a quote would end it, and what follows would be read as
+     * another parameter of the header. Such a name is still accepted, with a deprecation.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideCrossOriginReportToNamesThatBreakTheHeader
+     */
+    public function testCrossOriginReportToNameThatBreaksTheHeaderIsDeprecated(string $yamlName, string $reportedName): void
+    {
+        $config = null;
+
+        $deprecations = $this->collectDeprecations(function () use ($yamlName, &$config): void {
+            $config = $this->processYamlConfiguration(
+                "cross_origin_isolation:\n".
+                "  enabled: true\n".
+                "  paths:\n".
+                "    '^/':\n".
+                "      coop: same-origin\n".
+                "      report_to: $yamlName\n"
+            );
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: The value %s of a "nelmio_security.cross_origin_isolation.paths.*.report_to" option is deprecated and will not be accepted anymore in 4.0: the name of a reporting endpoint only holds printable ASCII characters, without space, quote or backslash.', $reportedName),
+        ], $deprecations);
+        $this->assertIsArray($config);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideCrossOriginReportToNamesThatBreakTheHeader(): array
+    {
+        return [
+            'quote' => ['\'coop", x="y\'', '"coop\", x=\"y"'],
+            'space' => ["'my endpoint'", '"my endpoint"'],
+            'backslash' => ["'coop\\'", '"coop\\\\"'],
+            'line break' => ['"coop\\nendpoint"', '"coop\\nendpoint"'],
+            'empty' => ["''", '""'],
+        ];
+    }
+
+    public function testCrossOriginReportToNameIsNotDeprecated(): void
+    {
+        $config = null;
+
+        $deprecations = $this->collectDeprecations(function () use (&$config): void {
+            $config = $this->processYamlConfiguration(
+                "cross_origin_isolation:\n".
+                "  enabled: true\n".
+                "  paths:\n".
+                "    '^/admin':\n".
+                "      coop: same-origin\n".
+                "      report_to: coop-endpoint\n".
+                "    '^/app':\n".
+                "      coep: require-corp\n".
+                "      report_to: Default_Group.1\n".
+                "    '^/':\n".
+                "      corp: same-origin\n"
+            );
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertIsArray($config);
+        $this->assertIsArray($config['cross_origin_isolation']);
+        $this->assertIsArray($config['cross_origin_isolation']['paths']);
+        $this->assertSame(
+            ['^/admin' => 'coop-endpoint', '^/app' => 'Default_Group.1', '^/' => null],
+            array_map(static fn ($options) => \is_array($options) ? $options['report_to'] : false, $config['cross_origin_isolation']['paths'])
+        );
+    }
+
     public function testReportToSetToAnEndpointNameIsNotDeprecated(): void
     {
         $config = null;
