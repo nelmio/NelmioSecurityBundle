@@ -129,6 +129,21 @@ This part of the configuration helps to filter noise collected by this endpoint:
                     'maxcdn.bootstrapcdn.com': '*'
                     'www.gstatic.com': ['media-src', 'img-src']
 
+The ``domains`` filter drops the violations naming the hosts of browser extensions, proxies and injected
+advertisements. It keeps the ones naming a host on which anyone can publish a script, such as a storage
+bucket (``s3.amazonaws.com``), a code hosting service (``github.com``) or a tag manager
+(``www.googletagmanager.com``): such a report may be the trace of an injection. If one of these hosts
+fills your logs with reports you know to be harmless, drop them with ``dismiss``:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            report_endpoint:
+                dismiss:
+                    's3.amazonaws.com': '*'
+
 The ``browser_bugs`` filter drops the violations triggered by the extensions of Chrome, Firefox and
 Safari, and by the ``view-source`` page of Firefox.
 

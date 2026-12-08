@@ -18,6 +18,13 @@ use Symfony\Component\HttpFoundation\Request;
 
 final class DomainsNoiseDetector implements NoiseDetectorInterface
 {
+    /**
+     * Hosts whose reports come from browser extensions, proxies and injected advertisements.
+     *
+     * A host on which anyone can publish a script (storage buckets, code hosting, tag managers,
+     * URL shorteners) does not belong here, even when it is noisy: dropping its reports would
+     * hide the trace of an injection.
+     */
     private const DOMAINS = [
         '%3c' => true,
         '1087072589.rsc.cdn77.org' => true,
@@ -113,7 +120,6 @@ final class DomainsNoiseDetector implements NoiseDetectorInterface
         'code.abtasty.com' => true,
         'cofffre.com' => true,
         'com.lge.browser' => true,
-        'commondatastorage.googleapis.com' => true,
         'connect.facebook.net' => true,
         'connectionstrenth.com' => true,
         'console.teamgum.com' => true,
@@ -175,7 +181,6 @@ final class DomainsNoiseDetector implements NoiseDetectorInterface
         'ge0ip.net' => true,
         'getpingu.com' => true,
         'getpocket.com' => true,
-        'github.com' => true,
         'gln.doneticket.net' => true,
         'gocoupons.ru' => true,
         'godoc.org' => true,
@@ -183,7 +188,6 @@ final class DomainsNoiseDetector implements NoiseDetectorInterface
         'golang.org' => true,
         'goodbits.io' => true,
         'goodblock.gladly.io' => true,
-        'googledrive.com' => true,
         'gs1.wac.edgecastcdn.net' => true,
         'hades.srvtrck.com' => true,
         'hm.baidu.com' => true,
@@ -266,7 +270,6 @@ final class DomainsNoiseDetector implements NoiseDetectorInterface
         'query.yahooapis.com' => true,
         'r1---sn-huoj5hxgvvo-qa5e.googlevideo.com' => true,
         'ratexchange.net' => true,
-        'rawgit.com' => true,
         'readitlaterlist.com' => true,
         'realpython.com' => true,
         'reek.github.io' => true,
@@ -280,9 +283,6 @@ final class DomainsNoiseDetector implements NoiseDetectorInterface
         's.terasgames.com' => true,
         's.ytimg.com' => true,
         's11.cnzz.com' => true,
-        's3-us-west-1.amazonaws.com' => true,
-        's3.amazonaws.com' => true,
-        's3.eu-central-1.amazonaws.com' => true,
         's3.feedly.com' => true,
         'sandboxgamer.com' => true,
         'scontent.xx.fbcdn.net' => true,
@@ -352,7 +352,6 @@ final class DomainsNoiseDetector implements NoiseDetectorInterface
         'www.diki.pl' => true,
         'www.facebook.com' => true,
         'www.findizer.fr' => true,
-        'www.googletagmanager.com' => true,
         'www.instapaper.com' => true,
         'www.macleans.ca' => true,
         'www.mediaplusweb.com' => true,
