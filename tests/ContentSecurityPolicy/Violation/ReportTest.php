@@ -128,6 +128,179 @@ class ReportTest extends TestCase
         $this->assertNull($report->getSourceFile());
     }
 
+    /**
+     * The endpoint is public: a report only carries what the specification defines, with its type.
+     */
+    public function testFromRequestWithKnownFieldsOnlyLeavesOutTheOtherFields(): void
+    {
+        $report = Report::fromRequest(self::createReportUriRequest([
+            'document-uri' => 'https://example.org/page',
+            'blocked-uri' => 'https://example.net/script.js',
+            'effective-directive' => 'script-src-elem',
+            'status-code' => 200,
+            'line-number' => '12',
+            'column-number' => ['a' => 1],
+            'vendor-extension' => ['a' => [1, 2, 3]],
+            'another-field' => 'value',
+        ]), true);
+
+        $this->assertSame([
+            'document-uri' => 'https://example.org/page',
+            'blocked-uri' => 'https://example.net/script.js',
+            'effective-directive' => 'script-src-elem',
+            'status-code' => 200,
+            'line-number' => 12,
+        ], $report->getData());
+    }
+
+    public function testFromRequestWithKnownFieldsOnlyKeepsWhatBrowsersSend(): void
+    {
+        $data = [
+            'document-uri' => 'https://example.org/page',
+            'referrer' => '',
+            'violated-directive' => 'script-src-elem',
+            'effective-directive' => 'script-src-elem',
+            'original-policy' => "default-src 'self'; report-uri /csp/report",
+            'disposition' => 'enforce',
+            'blocked-uri' => 'https://example.net/script.js',
+            'line-number' => 12,
+            'column-number' => 3,
+            'source-file' => 'https://example.org/page',
+            'status-code' => 200,
+            'script-sample' => '',
+        ];
+
+        $this->assertSame($data, Report::fromRequest(self::createReportUriRequest($data), true)->getData());
+        $this->assertSame($data, Report::allFromRequest(self::createReportUriRequest($data), true)[0]->getData());
+    }
+
+    public function testFromRequestWithKnownFieldsOnlyStillRefusesAStringFieldOfTheWrongType(): void
+    {
+        $this->expectException(InvalidPayloadException::class);
+        $this->expectExceptionMessage('Content-Security-Policy Endpoint called with an invalid "blocked-uri" value');
+
+        Report::fromRequest(self::createReportUriRequest(['blocked-uri' => ['a']]), true);
+    }
+
+    /**
+     * @dataProvider provideLongValues
+     */
+    public function testFromRequestWithKnownFieldsOnlyCutsLongValues(string $value, string $expected): void
+    {
+        $report = Report::fromRequest(self::createReportUriRequest(['blocked-uri' => 'self', 'script-sample' => $value]), true);
+
+        $this->assertSame($expected, $report->getScriptSample());
+    }
+
+    /**
+     * @dataProvider provideLongValues
+     */
+    public function testReportingApiValuesAreCut(string $value, string $expected): void
+    {
+        $reports = Report::allFromRequest(self::createReportingApiRequest([
+            ['type' => 'csp-violation', 'body' => ['blockedURL' => 'inline', 'sample' => $value]],
+        ]));
+
+        $this->assertSame($expected, $reports[0]->getScriptSample());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideLongValues(): iterable
+    {
+        yield 'short value' => ['var a = 1;', 'var a = 1;'];
+        yield 'value of the maximum length' => [str_repeat('a', 8192), str_repeat('a', 8192)];
+        yield 'long value' => [str_repeat('a', 20000), str_repeat('a', 8192)];
+        // the cut does not leave half a character behind
+        yield 'long value cut inside a character' => ['a'.str_repeat('é', 5000), 'a'.str_repeat('é', 4095)];
+    }
+
+    /**
+     * Up to 3.10, a report is kept as it was sent, which is deprecated.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideReportsThatChangeWithKnownFieldsOnly
+     *
+     * @param array<string, mixed> $data
+     */
+    public function testFromRequestKeepsTheReportAsSentAndReportsIt(array $data): void
+    {
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $report = Report::fromRequest(self::createReportUriRequest($data));
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.10.0: Keeping the unknown fields of a CSP report, its fields of the wrong type and its values longer than 8192 bytes is deprecated: 4.0 leaves these fields out and cuts these values. Set the "nelmio_security.csp.report_endpoint.known_fields_only" option to true, or pass true as the second argument of "Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report::fromRequest()" and "allFromRequest()".',
+        ], $deprecations);
+        $this->assertSame($data + ['effective-directive' => null], $report->getData());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideReportsThatChangeWithKnownFieldsOnly(): iterable
+    {
+        yield 'unknown field' => [['blocked-uri' => 'self', 'another-field' => 'value']];
+        yield 'unknown nested field' => [['blocked-uri' => 'self', 'vendor-extension' => ['a' => [1, 2, 3]]]];
+        yield 'number of the wrong type' => [['blocked-uri' => 'self', 'status-code' => ['a' => 1]]];
+        yield 'number sent as a string' => [['blocked-uri' => 'self', 'line-number' => '12']];
+        yield 'long value' => [['blocked-uri' => 'self', 'script-sample' => str_repeat('a', 8193)]];
+    }
+
+    public function testFromRequestDoesNotReportWhatBrowsersSend(): void
+    {
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            Report::fromRequest(self::createReportUriRequest([
+                'document-uri' => 'https://example.org/page',
+                'referrer' => '',
+                'violated-directive' => 'script-src-elem',
+                'effective-directive' => 'script-src-elem',
+                'original-policy' => "default-src 'self'; report-uri /csp/report",
+                'disposition' => 'enforce',
+                'blocked-uri' => 'https://example.net/script.js',
+                'line-number' => 12,
+                'column-number' => 3,
+                'source-file' => 'https://example.org/page',
+                'status-code' => 200,
+                'script-sample' => str_repeat('a', 8192),
+            ]));
+            Report::fromRequest(self::createReportUriRequest(['blocked-uri' => null, 'document-uri' => 'https://example.org/']));
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $deprecations);
+    }
+
+    /**
+     * @group legacy
+     */
     public function testFromRequestKeepsUnknownFieldsUntouched(): void
     {
         $report = Report::fromRequest(new Request([], [], [], [], [], [], json_encode([
@@ -309,6 +482,14 @@ class ReportTest extends TestCase
         $this->expectExceptionMessage('Content-Security-Policy Endpoint called without "csp-report" data');
 
         Report::fromRequest(new Request([], [], [], [], [], [], '["no_csp"]'));
+    }
+
+    /**
+     * @param array<string, mixed> $report
+     */
+    private static function createReportUriRequest(array $report): Request
+    {
+        return new Request([], [], [], [], [], [], json_encode(['csp-report' => $report], \JSON_THROW_ON_ERROR));
     }
 
     /**
