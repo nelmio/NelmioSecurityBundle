@@ -34,6 +34,13 @@ final class Report
     public const MAX_REPORTS_PER_REQUEST = 100;
 
     /**
+     * The length, in bytes, of the request body the endpoint reads: the endpoint is public, and 1 MiB
+     * leaves room for a batch of {@see MAX_REPORTS_PER_REQUEST} reports of 10 kB each. A longer request is
+     * refused without being read.
+     */
+    public const MAX_BODY_LENGTH = 1048576;
+
+    /**
      * The length, in bytes, the values of a report are cut at: the endpoint is public, and what it
      * receives is logged.
      */
@@ -228,11 +235,24 @@ final class Report
      * In both formats, a report only keeps the fields the specification defines, when they have the
      * expected type, and its values are cut at {@see MAX_VALUE_LENGTH} bytes.
      *
+     * A request of more than {@see MAX_BODY_LENGTH} bytes is refused, without being read when it declares
+     * its length.
+     *
      * @return list<self>
      */
     public static function allFromRequest(Request $request): array
     {
+        // The declared length is checked first, so that a body known to be too long is not read
+        $declaredLength = $request->headers->get('Content-Length');
+        if (null !== $declaredLength && ctype_digit($declaredLength) && (int) $declaredLength > self::MAX_BODY_LENGTH) {
+            throw self::createBodyTooLongException();
+        }
+
         $content = $request->getContent();
+
+        if (\strlen($content) > self::MAX_BODY_LENGTH) {
+            throw self::createBodyTooLongException();
+        }
 
         if ('' === $content) {
             throw new NoDataException('Content-Security-Policy Endpoint called without data', 411);
@@ -380,6 +400,11 @@ final class Report
         }
 
         return substr($value, 0, $length);
+    }
+
+    private static function createBodyTooLongException(): InvalidPayloadException
+    {
+        return new InvalidPayloadException(\sprintf('Content-Security-Policy Endpoint called with more than %d bytes of data', self::MAX_BODY_LENGTH), 413);
     }
 
     /**

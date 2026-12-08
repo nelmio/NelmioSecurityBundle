@@ -504,6 +504,104 @@ class ReportTest extends TestCase
         $this->assertSame('inline', (new Report(['blocked-uri' => 'INLINE']))->getDomain());
     }
 
+    #[DataProvider('provideOversizedBodies')]
+    public function testARequestBodyOverTheLimitIsRefused(Request $request): void
+    {
+        try {
+            Report::allFromRequest($request);
+            $this->fail('The request should have been refused.');
+        } catch (InvalidPayloadException $e) {
+            $this->assertSame('Content-Security-Policy Endpoint called with more than 1048576 bytes of data', $e->getMessage());
+            $this->assertSame(413, $e->getCode());
+        }
+    }
+
+    #[DataProvider('provideDeclaredLengthsOverTheLimit')]
+    public function testARequestThatDeclaresABodyOverTheLimitIsNotRead(string $contentLength): void
+    {
+        $request = new class extends Request {
+            public function getContent(bool $asResource = false): never
+            {
+                throw new \LogicException('The body must not be read.');
+            }
+        };
+        $request->headers->set('Content-Length', $contentLength);
+
+        try {
+            Report::allFromRequest($request);
+            $this->fail('The request should have been refused.');
+        } catch (InvalidPayloadException $e) {
+            $this->assertSame(413, $e->getCode());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideDeclaredLengthsOverTheLimit(): iterable
+    {
+        yield 'one byte too long' => ['1048577'];
+        yield 'far too long' => ['2147483648'];
+        yield 'more than an integer holds' => ['99999999999999999999999999'];
+        yield 'with leading zeros' => ['0001048577'];
+    }
+
+    #[DataProvider('provideDeclaredLengthsThatDoNotRefuseTheRequest')]
+    public function testADeclaredLengthWithinTheLimitOrUnreadableLetsTheBodyDecide(string $contentLength): void
+    {
+        $request = self::createPaddedRequest('{"csp-report":{"blocked-uri":"self"}}', 64);
+        $request->headers->set('Content-Length', $contentLength);
+
+        $reports = Report::allFromRequest($request);
+
+        $this->assertCount(1, $reports);
+        $this->assertSame('self', $reports[0]->getUri());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideDeclaredLengthsThatDoNotRefuseTheRequest(): iterable
+    {
+        yield 'the real length' => ['64'];
+        yield 'the maximum' => ['1048576'];
+        yield 'not a number' => ['many'];
+        yield 'negative' => ['-1048577'];
+        yield 'empty' => [''];
+    }
+
+    /**
+     * @return iterable<string, array{Request}>
+     */
+    public static function provideOversizedBodies(): iterable
+    {
+        yield 'report-uri, one byte too long' => [self::createPaddedRequest('{"csp-report":{"blocked-uri":"self"}}', 1048576 + 1)];
+        yield 'report-uri, far too long' => [self::createPaddedRequest('{"csp-report":{"blocked-uri":"self"}}', 3 * 1048576)];
+
+        $batch = self::createPaddedRequest('[{"type":"csp-violation","body":{"blockedURL":"self"}}]', 1048576 + 1);
+        $batch->headers->set('Content-Type', Report::REPORTING_API_CONTENT_TYPE);
+        yield 'Reporting API, one byte too long' => [$batch];
+    }
+
+    public function testARequestBodyOfTheMaximumLengthIsRead(): void
+    {
+        $request = self::createPaddedRequest('{"csp-report":{"blocked-uri":"self"}}', 1048576);
+        $this->assertSame(1048576, \strlen($request->getContent()));
+
+        $reports = Report::allFromRequest($request);
+
+        $this->assertCount(1, $reports);
+        $this->assertSame('self', $reports[0]->getUri());
+    }
+
+    /**
+     * A request whose JSON body is followed by spaces, up to the given length.
+     */
+    private static function createPaddedRequest(string $json, int $length): Request
+    {
+        return new Request([], [], [], [], [], [], str_pad($json, $length));
+    }
+
     /**
      * @param array<string, mixed> $report
      */

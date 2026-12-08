@@ -85,8 +85,9 @@ violations of the cross-origin isolation policies sent to the same endpoint, are
 
 The endpoint is public: anyone can post reports to it. A batch is therefore read up to its first 100
 CSP violations (``Report::MAX_REPORTS_PER_REQUEST``), far more than the batch of a browser holds; the
-following ones are ignored. Limit the size of the request body and the rate of the requests on your web
-server as you would for any public endpoint.
+following ones are ignored. A request of more than 1 MiB (``Report::MAX_BODY_LENGTH``) is answered with a
+``413`` status code, without being read. These limits are a last resort: limit the size of the request
+body and the rate of the requests on your web server as you would for any public endpoint.
 
 The endpoint is public, and what it receives reaches the log context and the ``ReportEvent`` listeners.
 A report therefore only keeps the fields the specification defines (``document-uri``, ``referrer``,

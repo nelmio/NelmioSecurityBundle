@@ -115,6 +115,17 @@ class ContentSecurityPolicyControllerTest extends TestCase
         $this->assertSame([['level' => 'notice', 'message' => 'Content-Security-Policy Endpoint called without "csp-report" data']], $this->logs);
     }
 
+    public function testARequestOverTheSizeLimitIsRefused(): void
+    {
+        $body = str_pad('{"csp-report":{"blocked-uri":"https://evil.example.com/a.js"}}', 1048577);
+
+        $response = $this->createController()->indexAction(new Request([], [], [], [], [], [], $body));
+
+        $this->assertSame(413, $response->getStatusCode());
+        $this->assertSame([], $this->dispatched);
+        $this->assertSame([['level' => 'notice', 'message' => 'Content-Security-Policy Endpoint called with more than 1048576 bytes of data']], $this->logs);
+    }
+
     private function createController(): ContentSecurityPolicyController
     {
         $dispatcher = new EventDispatcher();

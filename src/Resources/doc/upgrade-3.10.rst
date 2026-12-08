@@ -103,6 +103,10 @@ Content Security Policy
   ``nelmio_security.ua_parser.ua_php.provider`` service: they only served to recognize the reports of
   Firefox 48 and older. 4.0 no longer requires ``ua-parser/uap-php``: if your application uses it,
   require it in its ``composer.json``.
+* Reading a request of more than 1 MiB (``Report::MAX_BODY_LENGTH``) on the report endpoint, or with
+  ``Report::allFromRequest()`` and ``Report::fromRequest()``, is deprecated: 4.0 answers it with a ``413``
+  status code, without reading it. 1 MiB leaves room for a batch of 100 reports of 10 kB each. The limit
+  of the web server comes first: keep one there.
 * Keeping a report sent to ``report-uri`` as the client sent it is deprecated: 4.0 only keeps the fields
   the specification defines, when they have the expected type, and cuts their values at 8192 bytes. The
   deprecation is triggered when a report holds something 4.0 drops or cuts. Set
