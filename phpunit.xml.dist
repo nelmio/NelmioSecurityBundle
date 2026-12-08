@@ -7,6 +7,13 @@
          failOnRisky="true"
          failOnPhpunitDeprecation="true"
          failOnPhpunitNotice="true"
+         failOnSelfDeprecation="true"
+         failOnDirectDeprecation="true"
+         failOnNotice="true"
+         failOnWarning="true"
+         displayDetailsOnTestsThatTriggerDeprecations="true"
+         displayDetailsOnTestsThatTriggerNotices="true"
+         displayDetailsOnTestsThatTriggerWarnings="true"
          bootstrap="tests/autoload.php"
 >
     <testsuites>
@@ -17,13 +24,21 @@
 
     <php>
         <env name="KERNEL_CLASS" value="Nelmio\SecurityBundle\Tests\App\AppKernel"/>
-        <env name="SYMFONY_DEPRECATIONS_HELPER" value="max[self]=0"/>
     </php>
 
-    <source>
+    <!--
+        A deprecation fails the run when the code of the bundle or of its tests triggers it, or calls the code
+        that does. trigger_deprecation() silences its deprecations with @ and calls trigger_error() itself:
+        report them anyway, and look at the code that called it. The other deprecations, such as those of the
+        Symfony configuration of the test application, are listed without failing the run.
+    -->
+    <source ignoreSuppressionOfDeprecations="true">
         <include>
             <directory suffix=".php">./src/</directory>
         </include>
+        <deprecationTrigger>
+            <function>trigger_deprecation</function>
+        </deprecationTrigger>
     </source>
 
     <extensions>
