@@ -149,4 +149,45 @@ final class SecurityHeadersAssertionsTraitTest extends WebTestCase
 
         static::assertStrictTransportSecurity(31536000, true, true, 'HSTS is required');
     }
+
+    public function testAssertStrictTransportSecurityExpectsOneYearWithSubdomainsAndPreloadByDefault(): void
+    {
+        self::requestWithHsts('max-age=31536000; includeSubDomains; preload');
+
+        static::assertStrictTransportSecurity();
+    }
+
+    /**
+     * @dataProvider provideHstsValuesTheDefaultsRefuse
+     */
+    public function testAssertStrictTransportSecurityRefusesByDefault(string $value, string $issue): void
+    {
+        self::requestWithHsts($value);
+
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage($issue);
+
+        static::assertStrictTransportSecurity();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideHstsValuesTheDefaultsRefuse(): iterable
+    {
+        yield 'a shorter max-age' => ['max-age=31535999; includeSubDomains; preload', 'max-age should be 31536000'];
+        yield 'a longer max-age' => ['max-age=31536001; includeSubDomains; preload', 'max-age should be 31536000'];
+        yield 'no includeSubDomains' => ['max-age=31536000; preload', 'should include includeSubDomains'];
+        yield 'no preload' => ['max-age=31536000; includeSubDomains', 'should include preload'];
+    }
+
+    /**
+     * The test application does not enable forced_ssl: the header is added to the response the assertions read.
+     */
+    private static function requestWithHsts(string $value): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/');
+        $client->getResponse()->headers->set('Strict-Transport-Security', $value);
+    }
 }

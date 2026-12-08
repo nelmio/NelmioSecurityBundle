@@ -120,6 +120,34 @@ final class NelmioSecurityDataCollectorTest extends TestCase
     }
 
     /**
+     * @dataProvider provideHeadersAnEnabledFeatureDidNotSend
+     */
+    public function testItExplainsWhyAnEnabledFeatureSentNoHeader(string $header, string $feature, Response $response, ?string $hint): void
+    {
+        $collector = $this->collect(Request::create('https://example.com/'), $response, self::settings([$feature => true]));
+
+        $headers = array_column($collector->getHeaders(), null, 'name');
+        $this->assertSame('not_sent', $headers[$header]['state']);
+        $this->assertSame($hint, $headers[$header]['hint']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, Response, string|null}>
+     */
+    public static function provideHeadersAnEnabledFeatureDidNotSend(): iterable
+    {
+        yield 'Content-Security-Policy next to a report-only policy' => ['Content-Security-Policy', 'csp', new Response('', 200, ['Content-Security-Policy-Report-Only' => "default-src 'self'"]), 'No directive is configured under csp.enforce.'];
+        yield 'X-Frame-Options on a redirect' => ['X-Frame-Options', 'clickjacking', new RedirectResponse('/elsewhere'), 'Not sent on redirects.'];
+        yield 'X-Content-Type-Options on a redirect' => ['X-Content-Type-Options', 'content_type.nosniff', new RedirectResponse('/elsewhere'), 'Not sent on redirects.'];
+        yield 'X-Content-Type-Options on a page' => ['X-Content-Type-Options', 'content_type.nosniff', new Response(), null];
+        yield 'Permissions-Policy' => ['Permissions-Policy', 'permissions_policy', new Response(), 'No feature is listed under permissions_policy.policies.'];
+        yield 'Cross-Origin-Opener-Policy' => ['Cross-Origin-Opener-Policy', 'cross_origin_isolation', new Response(), 'No cross_origin_isolation.paths rule set it for this path.'];
+        yield 'Cross-Origin-Embedder-Policy' => ['Cross-Origin-Embedder-Policy', 'cross_origin_isolation', new Response(), 'No cross_origin_isolation.paths rule set it for this path.'];
+        yield 'Cross-Origin-Resource-Policy' => ['Cross-Origin-Resource-Policy', 'cross_origin_isolation', new Response(), 'No cross_origin_isolation.paths rule set it for this path.'];
+        yield 'Reporting-Endpoints' => ['Reporting-Endpoints', 'reporting_endpoints', new Response(), null];
+    }
+
+    /**
      * @dataProvider provideMissingPolicies
      *
      * @param array{hosts: list<string>, content_types: list<string>, request_matcher: string|null} $restrictions
