@@ -91,7 +91,8 @@ Content Security Policy
   and so is a style injected by a library that was given the script nonce. Turbo is such a library: give
   its ``<meta name="csp-nonce">`` the style nonce. Then set ``csp.nonce.shared`` to ``false``. 4.0 still
   accepts this value, which changes nothing there, so the configuration works unchanged; a later 4.x
-  version deprecates the option. See :doc:`/csp-inline-scripts`.
+  version deprecates the option. Setting ``csp.nonce.shared`` to ``true`` is deprecated, as 4.0 refuses
+  it: remove the option until your nonces are ready. See :doc:`/csp-inline-scripts`.
 * The ``browser_adaptive`` option of ``csp.enforce`` and ``csp.report`` is deprecated. Remove it from your
   configuration, whatever its value: browsers ignore the directives they do not support, so every browser
   can get the whole policy.
@@ -119,8 +120,10 @@ Content Security Policy
   deprecation is triggered when a report holds something 4.0 drops or cuts. Set
   ``csp.report_endpoint.known_fields_only`` to ``true`` to get the behavior of 4.0. 4.0 still accepts this
   value, which changes nothing there, so the configuration works unchanged; a later 4.x version deprecates
-  the option. If you call ``Report::allFromRequest()`` or ``Report::fromRequest()`` yourself, pass ``true``
-  as their second argument. See :doc:`/csp-reporting`.
+  the option. Setting ``csp.report_endpoint.known_fields_only`` to ``false`` is deprecated, as 4.0 refuses
+  it: remove the option instead. If you call ``Report::allFromRequest()`` or ``Report::fromRequest()``
+  yourself, pass ``true`` as their second argument; 4.0 removes this argument, and the fourth one of the
+  ``ContentSecurityPolicyController`` constructor. See :doc:`/csp-reporting`.
 * The ``plugin-types`` and ``prefetch-src`` directives are deprecated: they left the specification.
   Remove them, and restrict plugins with ``object-src``.
 * The ``block-all-mixed-content`` directive is deprecated: browsers now block or upgrade mixed content on

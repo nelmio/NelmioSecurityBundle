@@ -133,7 +133,8 @@ one: a library that puts the nonce it was given on the styles it injects needs t
 
     Sharing the nonce is deprecated since 3.10: 4.0 always gives scripts and styles distinct nonces, and
     only accepts ``false`` for the ``shared`` option. A response that asks for both nonces while they are
-    shared triggers a deprecation.
+    shared triggers a deprecation, and so does setting ``shared`` to ``true``: leave the option out to keep
+    the shared nonce until 4.0.
 
 .. code-block:: html+twig
 
