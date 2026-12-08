@@ -281,6 +281,113 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         yield 'a redirect' => [new RedirectResponse('/elsewhere')];
     }
 
+    /**
+     * @group legacy
+     *
+     * @dataProvider provideSignaturesThatLeaveTheirQuotes
+     */
+    public function testAddingASignatureThatLeavesItsQuotesIsDeprecated(string $signature): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "'none'", 'script-src' => "'self'"]);
+        $request = Request::create('/');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $deprecations = $this->collectDeprecations(static function () use ($listener, $signature): void {
+            $listener->addSha('script-src', $signature);
+        });
+
+        $this->assertSame(
+            ['Since nelmio/security-bundle 3.10.0: Passing a signature that holds anything but letters, digits, "+", "/", "=", "-" and "_" to "Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener::addSha()" is deprecated and will throw an exception in 4.0: the signature is sent between quotes, and what follows a quote is read as another source or directive.'],
+            $deprecations
+        );
+
+        // up to 3.10, the signature is still sent as it is
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertStringContainsString("'".$signature."'", (string) $response->headers->get('Content-Security-Policy'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideSignaturesThatLeaveTheirQuotes(): iterable
+    {
+        yield 'another directive' => ["sha256-x'; script-src-elem * 'unsafe-inline"];
+        yield 'another source' => ["sha256-x' https://example.org 'sha256-y"];
+        yield 'a quote' => ["sha256-x'"];
+        yield 'a space' => ['sha256-x y'];
+        yield 'a directive separator' => ['sha256-x;y'];
+        yield 'a policy separator' => ['sha256-x,y'];
+        yield 'a tab' => ["sha256-x\ty"];
+        yield 'nothing' => [''];
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testAddingASignatureWithALineBreakIsDeprecated(): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "'none'", 'script-src' => "'self'"]);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        $deprecations = $this->collectDeprecations(static function () use ($listener): void {
+            $listener->addSha('script-src', "sha256-x\n");
+        });
+
+        $this->assertCount(1, $deprecations);
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testAddingASignatureOutsideOfARequestIsCheckedAsWell(): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "'none'"]);
+
+        $deprecations = $this->collectDeprecations(static function () use ($listener): void {
+            $listener->addSha('script-src', "sha256-x'; script-src *");
+        });
+
+        $this->assertCount(1, $deprecations);
+    }
+
+    /**
+     * @dataProvider provideRegularSignatures
+     */
+    public function testAddingARegularSignatureIsNotDeprecated(string $signature): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "'none'", 'script-src' => "'self'"]);
+        $request = Request::create('/');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $deprecations = $this->collectDeprecations(static function () use ($listener, $signature): void {
+            $listener->addSha('script-src', $signature);
+        });
+
+        $this->assertSame([], $deprecations);
+
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame(
+            "default-src 'none'; script-src 'self' 'unsafe-inline' '".$signature."'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideRegularSignatures(): iterable
+    {
+        yield 'sha256' => ['sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='];
+        yield 'sha384' => ['sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb'];
+        yield 'sha512 with padding' => ['sha512-z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg=='];
+        yield 'base64url' => ['sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU'];
+        yield 'the value of a custom hash computer' => ['sha-script'];
+    }
+
     public function testScriptsStylesAndSignaturesAddedOutsideOfARequestAreIgnored(): void
     {
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);

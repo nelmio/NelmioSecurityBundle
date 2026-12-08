@@ -133,8 +133,17 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         $this->sha = null;
     }
 
+    /**
+     * Adds a signature, the hash of an inline script or style, to a directive of the policies of the
+     * current response. It is sent between quotes: it only holds letters, digits, "+", "/", "=", "-" and "_".
+     */
     public function addSha(string $directive, string $sha): void
     {
+        // Up to 3.10, such a signature is sent as it is: what follows a quote is read as another source or directive
+        if (1 !== preg_match('/^[A-Za-z0-9+\/=_-]+$/D', $sha)) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Passing a signature that holds anything but letters, digits, "+", "/", "=", "-" and "_" to "%s()" is deprecated and will throw an exception in 4.0: the signature is sent between quotes, and what follows a quote is read as another source or directive.', __METHOD__);
+        }
+
         if (null === $this->sha) {
             // We're not in a request context, probably in a worker
             // let's disable it to avoid memory leak
