@@ -20,7 +20,10 @@ Changes in behavior
   with its query string. A pattern that relies on the query string no longer matches.
 * The ``paths`` patterns of ``clickjacking`` and ``cross_origin_isolation`` are also matched against the
   decoded path, as the router reads it: ``/%61dmin`` now gets the headers of the ``^/admin`` rule. A
-  pattern written with percent-encoded characters still matches.
+  pattern written with percent-encoded characters still matches. They are matched against the path that
+  follows the front controller as well: ``/index.php/admin`` gets the headers of the ``^/admin`` rule,
+  and so does ``/shop/admin`` when the application is installed in ``/shop``. A pattern written with the
+  directory (``^/shop/admin``) still matches.
 * With the ``browser_bugs`` filter, on by default, the report endpoint drops the violations triggered by
   Chrome extensions: they no longer show up in your logs.
 * The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
