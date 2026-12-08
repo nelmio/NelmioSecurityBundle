@@ -31,7 +31,7 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  *     ...
  * }
  * @phpstan-type NelmioSecurityConfig array{
- *     signed_cookie?: array{names: list<string>, secret: string, hash_algo: string, legacy_hash_algo: string|null, separator: string},
+ *     signed_cookie?: array{names: list<string>, secret: string, hash_algo: string, legacy_hash_algo: string|null, separator: string, accept_legacy_signatures: bool},
  *     clickjacking?: array{hosts: list<string>, paths: array<string, array{header: string}>, content_types: list<string>},
  *     external_redirects?: array{abort: bool, override: string|null, forward_as: string|null, log: bool, allow_list: list<array{host: string, subdomains: bool}>},
  *     flexible_ssl: array{enabled: bool, cookie_name: string, unsecured_logout: bool},
@@ -558,6 +558,10 @@ final class Configuration implements ConfigurationInterface
                     ->info('Fallback algorithm to allow for frictionless hash algorithm upgrades. Use with caution and as a temporary measure as it allows for downgrade attacks.')
                 ->end()
                 ->scalarNode('separator')->defaultValue('.')->end()
+                ->booleanNode('accept_legacy_signatures')
+                    ->defaultFalse()
+                    ->info('Still accept the cookies signed before signatures were bound to the cookie name and computed with a derived key. Use as a temporary measure: such a signed value is accepted for any signed cookie.')
+                ->end()
             ->end();
 
         return $node;
