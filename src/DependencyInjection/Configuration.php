@@ -45,11 +45,12 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  *             log_formatter: string,
  *             log_level: string,
  *             filters: array{domains: bool, schemes: bool, browser_bugs: bool, injected_scripts: bool},
+ *             known_fields_only: true,
  *             dismiss: array<string, list<string>>,
  *         },
  *         report_logger_service: string,
  *         hash: array{algorithm: string},
- *         nonce: array{request_headers: array{script: string|null, style: string|null}},
+ *         nonce: array{request_headers: array{script: string|null, style: string|null}, shared: false},
  *         report?: CspDirectivesConfig,
  *         enforce?: CspDirectivesConfig,
  *     },
@@ -175,6 +176,16 @@ final class Configuration implements ConfigurationInterface
                                 ->booleanNode('injected_scripts')->defaultTrue()->end()
                             ->end()
                         ->end()
+                        ->booleanNode('known_fields_only')
+                            ->info('Kept for the configurations written for 3.10, where true reduced the reports as 4.0 always does: only true is accepted')
+                            ->defaultTrue()
+                            ->validate()
+                                ->ifTrue(static function ($v): bool {
+                                    return false === $v;
+                                })
+                                ->thenInvalid('Since 4.0, a report always keeps the fields the specification defines only: set "known_fields_only" to true, or remove the option.')
+                            ->end()
+                        ->end()
                         ->arrayNode('dismiss')
                             ->normalizeKeys(false)
                             ->arrayPrototype()
@@ -220,6 +231,16 @@ final class Configuration implements ConfigurationInterface
                             ->children()
                                 ->append($this->addNonceRequestHeaderNode('script', 'X-CSP-Script-Nonce'))
                                 ->append($this->addNonceRequestHeaderNode('style', 'X-CSP-Style-Nonce'))
+                            ->end()
+                        ->end()
+                        ->booleanNode('shared')
+                            ->info('Kept for the configurations written for 3.10, where false gave scripts and styles distinct nonces as 4.0 always does: only false is accepted')
+                            ->defaultFalse()
+                            ->validate()
+                                ->ifTrue(static function ($v): bool {
+                                    return true === $v;
+                                })
+                                ->thenInvalid('Since 4.0, scripts and styles always get distinct nonces: set "shared" to false, or remove the option.')
                             ->end()
                         ->end()
                     ->end()
