@@ -157,6 +157,7 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                         ->scalarNode('log_formatter')
                             ->defaultValue('nelmio_security.csp_report.log_formatter')
+                            ->treatNullLike('nelmio_security.csp_report.log_formatter')
                         ->end()
                         ->enumNode('log_level')
                             ->values([
@@ -207,7 +208,7 @@ final class Configuration implements ConfigurationInterface
                     ->defaultValue(true)
                     ->setDeprecated('nelmio/security-bundle', '3.10.0', 'The "%path%.%node%" option is deprecated and will be removed in 4.0, which will no longer send the "X-Content-Security-Policy" header: only Internet Explorer 10 and 11, and Firefox before version 23, read it.')
                 ->end()
-                ->scalarNode('report_logger_service')->defaultValue('logger')->end()
+                ->scalarNode('report_logger_service')->defaultValue('logger')->treatNullLike('logger')->end()
                 ->arrayNode('hash')
                     ->addDefaultsIfNotSet()
                     ->children()
