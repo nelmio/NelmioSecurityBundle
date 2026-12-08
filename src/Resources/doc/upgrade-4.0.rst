@@ -47,7 +47,8 @@ Content Security Policy
 * The ``plugin-types``, ``prefetch-src`` and ``block-all-mixed-content`` directives have been removed:
   they are not part of the Content Security Policy specification any more, or are obsolete. Remove them
   from ``csp.enforce`` and ``csp.report``, whatever their value: the configuration now rejects them, and
-  ``DirectiveSet::setDirective()`` throws an ``InvalidArgumentException`` for these names. Use
+  ``DirectiveSet::setDirective()``, ``setDirectives()`` and ``getDirective()`` throw an
+  ``InvalidArgumentException`` for these names, whatever the value, including an empty one. Use
   ``object-src`` to restrict plugins and ``upgrade-insecure-requests`` to deal with mixed content.
 * The ``unsafe-allow-redirects`` keyword is not quoted automatically any more: it belonged to the
   ``navigate-to`` directive, which was removed from the specification. Remove it from your source lists.
