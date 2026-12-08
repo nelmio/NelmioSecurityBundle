@@ -208,7 +208,8 @@ Changing the policy for some requests
 The policy is built once from the configuration and shared by every request. To change it for some of
 them, for instance to allow WebAssembly on a single page, decorate the
 ``nelmio_security.directive_set_builder.enforce`` service (``nelmio_security.directive_set_builder.report``
-for the report-only policy):
+for the report-only policy). The examples below use the attributes of Symfony 6.3 and later, on PHP 8; with
+older versions, declare the decorator in your service configuration instead:
 
 .. code-block:: php
 
@@ -384,6 +385,14 @@ quoted automatically:
 
 ``report-to`` takes the name of a single reporting endpoint, see :doc:`/csp-reporting`.
 
+.. caution::
+
+    Setting a directive that takes a value to ``true``, such as ``report-to: true`` in the
+    configuration or ``setDirective('script-src', true)``, is deprecated since 3.10: the directive
+    is sent without a value, as in 3.9, and 4.0 refuses it. Give it a value, or ``'none'`` for a
+    source list that allows nothing. ``sandbox: true`` and the directives that take no value are
+    not concerned.
+
 Browsers do not report an invalid value: they ignore it, or the whole directive. So
 the configuration refuses the values these directives do not accept:
 
@@ -427,8 +436,11 @@ Using browser adaptive directives (DEPRECATED)
     all of them. Remove the option from your configuration, whatever its value.
 
     The user agent parsers of the ``Nelmio\SecurityBundle\UserAgent`` namespace, the
-    ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the
-    argument of the ``PolicyManager`` constructor only serve this option: they are deprecated too.
+    ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, the
+    ``PolicyManager`` class and the ``nelmio_security.policy_manager`` service only serve this
+    option: they are deprecated too. Passing a policy manager to ``DirectiveSet`` or
+    ``ConfigurationDirectiveSetBuilder`` is deprecated: leave it out, as in
+    ``DirectiveSet::fromConfig($config, $kind)``.
 
 The NelmioSecurityBundle can be configured to only send directives that can be
 understood by the browser. This reduces noise provided via the report URI.

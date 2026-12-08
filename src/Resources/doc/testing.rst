@@ -66,6 +66,12 @@ Available Assertions
     ``https://example.com.evil.test``, and ``"script-src 'self'"`` is never found. A forbidden value
     is searched anywhere in the header, so ``http://`` forbids every source that starts with it.
 
+.. versionchanged:: 3.10
+
+    ``assertCspHeader()`` and ``assertStrictTransportSecurity()`` compare whole directive names and
+    values since 3.10. Before, they looked for substrings of the header, so a test could pass on a
+    header that did not hold what it required.
+
 ``assertCrossOriginResourcePolicy(string $expected = 'same-origin')``
     The ``Cross-Origin-Resource-Policy`` header.
 

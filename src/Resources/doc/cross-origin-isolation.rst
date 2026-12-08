@@ -138,6 +138,13 @@ Combine Report-Only with reporting endpoint (test and monitor):
     header. Declare it under ``nelmio_security.reporting_endpoints`` to have the bundle
     send that header, see :doc:`/csp-reporting`.
 
+.. caution::
+
+    A ``report_to`` name holding a space, a quote, a backslash or a character that is not
+    printable ASCII is deprecated since 3.10, and so is an empty one: 4.0 refuses them. The
+    name is sent between quotes in the header, where these characters end it or make browsers
+    ignore the header.
+
 The first path matching the request applies. Only the headers set for that path are sent, and
 no header is added to redirect responses.
 
