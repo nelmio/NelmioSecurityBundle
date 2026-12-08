@@ -19,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHasContentSecurityPolicyTest extends TestCase
 {
+    use FailureMessageTrait;
+
     public function testMatchesWithHeader(): void
     {
         $response = new Response();
@@ -200,5 +202,48 @@ final class ResponseHasContentSecurityPolicyTest extends TestCase
             "has Content-Security-Policy header with directives: default-src; containing: 'self'; not containing: 'unsafe-inline'",
             $constraint->toString()
         );
+    }
+
+    /**
+     * @dataProvider provideFailureMessages
+     *
+     * @param mixed $other
+     */
+    public function testFailureMessage(ResponseHasContentSecurityPolicy $constraint, $other, string $expected): void
+    {
+        $this->assertSame($expected, self::failureMessage($constraint, $other));
+    }
+
+    public static function provideFailureMessages(): iterable
+    {
+        $constraint = new ResponseHasContentSecurityPolicy();
+        $failure = "Failed asserting that the Response has Content-Security-Policy header.\n";
+
+        yield 'not a response' => [$constraint, "default-src 'self'", $failure.'Value is not a Response object'];
+        yield 'header missing' => [$constraint, new Response(), $failure.'Content-Security-Policy header is missing'];
+        yield 'empty header' => [
+            $constraint,
+            self::responseWithHeader('Content-Security-Policy', ''),
+            $failure.'Content-Security-Policy header is empty',
+        ];
+        yield 'report-only header missing' => [
+            new ResponseHasContentSecurityPolicy(null, true),
+            self::responseWithHeader('Content-Security-Policy', "default-src 'self'"),
+            "Failed asserting that the Response has Content-Security-Policy-Report-Only header.\nContent-Security-Policy-Report-Only header is missing",
+        ];
+        yield 'every check failing' => [
+            new ResponseHasContentSecurityPolicy(['default-src', 'script-src', 'frame-ancestors'], false, ["'self'", 'cdn.example.org'], ["'unsafe-inline'", "'unsafe-eval'"]),
+            self::responseWithHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline'"),
+            "Failed asserting that the Response has Content-Security-Policy header with directives: default-src, script-src, frame-ancestors; containing: 'self', cdn.example.org; not containing: 'unsafe-inline', 'unsafe-eval'.\n".
+            "Content-Security-Policy has issues: missing directives: script-src, frame-ancestors; missing values: cdn.example.org; forbidden values found: 'unsafe-inline'\n".
+            "Actual header: default-src 'self' 'unsafe-inline'",
+        ];
+        yield 'only a forbidden value' => [
+            new ResponseHasContentSecurityPolicy(['default-src'], false, ["'self'"], ["'unsafe-eval'"]),
+            self::responseWithHeader('Content-Security-Policy', "default-src 'self' 'unsafe-eval'"),
+            "Failed asserting that the Response has Content-Security-Policy header with directives: default-src; containing: 'self'; not containing: 'unsafe-eval'.\n".
+            "Content-Security-Policy has issues: forbidden values found: 'unsafe-eval'\n".
+            "Actual header: default-src 'self' 'unsafe-eval'",
+        ];
     }
 }
