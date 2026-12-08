@@ -319,6 +319,45 @@ class ReportTest extends TestCase
         $this->assertSame('script-src', $report->getDirective());
     }
 
+    /**
+     * @dataProvider provideReportingApiUserAgents
+     */
+    public function testUserAgentOfAReportingApiReportIsCut(string $userAgent, string $expected): void
+    {
+        $request = self::createReportingApiRequest([
+            ['type' => 'csp-violation', 'user_agent' => $userAgent, 'body' => ['blockedURL' => 'inline']],
+        ]);
+
+        $reports = Report::allFromRequest($request);
+
+        $this->assertCount(1, $reports);
+        $this->assertSame($expected, $reports[0]->getUserAgent());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideReportingApiUserAgents(): iterable
+    {
+        yield 'short value' => ['Reporting UA', 'Reporting UA'];
+        yield 'value of the maximum length' => [str_repeat('a', 8192), str_repeat('a', 8192)];
+        yield 'one byte too long' => [str_repeat('a', 8193), str_repeat('a', 8192)];
+        yield 'long value' => [str_repeat('a', 200000), str_repeat('a', 8192)];
+        yield 'long value cut inside a character' => ['a'.str_repeat('é', 5000), 'a'.str_repeat('é', 4095)];
+    }
+
+    public function testUserAgentGivenWithAReportingApiBodyIsCut(): void
+    {
+        $report = Report::fromReportingApiBody(['blockedURL' => 'inline'], str_repeat('a', 20000));
+
+        $this->assertSame(str_repeat('a', 8192), $report->getUserAgent());
+    }
+
+    public function testNoUserAgentWithAReportingApiBody(): void
+    {
+        $this->assertNull(Report::fromReportingApiBody(['blockedURL' => 'inline'])->getUserAgent());
+    }
+
     public function testFromRequestWithReportingApiPayload(): void
     {
         $request = self::createReportingApiRequest([
