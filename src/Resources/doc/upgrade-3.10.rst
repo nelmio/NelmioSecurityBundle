@@ -89,8 +89,9 @@ Content Security Policy
   both nonces triggers the deprecation. Check that each element, and each library you give a nonce, gets
   the nonce of its kind: in 4.0 a ``<style>`` or ``<link>`` element carrying the script nonce is blocked,
   and so is a style injected by a library that was given the script nonce. Turbo is such a library: give
-  its ``<meta name="csp-nonce">`` the style nonce. Then set ``csp.nonce.shared`` to ``false``, and remove
-  the option when you upgrade to 4.0. See :doc:`/csp-inline-scripts`.
+  its ``<meta name="csp-nonce">`` the style nonce. Then set ``csp.nonce.shared`` to ``false``. 4.0 still
+  accepts this value, which changes nothing there, so the configuration works unchanged; a later 4.x
+  version deprecates the option. See :doc:`/csp-inline-scripts`.
 * The ``browser_adaptive`` option of ``csp.enforce`` and ``csp.report`` is deprecated. Remove it from your
   configuration, whatever its value: browsers ignore the directives they do not support, so every browser
   can get the whole policy.
@@ -110,9 +111,10 @@ Content Security Policy
 * Keeping a report sent to ``report-uri`` as the client sent it is deprecated: 4.0 only keeps the fields
   the specification defines, when they have the expected type, and cuts their values at 8192 bytes. The
   deprecation is triggered when a report holds something 4.0 drops or cuts. Set
-  ``csp.report_endpoint.known_fields_only`` to ``true`` to get the behavior of 4.0, and remove the option
-  when you upgrade to 4.0. If you call ``Report::allFromRequest()`` or ``Report::fromRequest()`` yourself,
-  pass ``true`` as their second argument. See :doc:`/csp-reporting`.
+  ``csp.report_endpoint.known_fields_only`` to ``true`` to get the behavior of 4.0. 4.0 still accepts this
+  value, which changes nothing there, so the configuration works unchanged; a later 4.x version deprecates
+  the option. If you call ``Report::allFromRequest()`` or ``Report::fromRequest()`` yourself, pass ``true``
+  as their second argument. See :doc:`/csp-reporting`.
 * The ``plugin-types`` and ``prefetch-src`` directives are deprecated: they left the specification.
   Remove them, and restrict plugins with ``object-src``.
 * The ``block-all-mixed-content`` directive is deprecated: browsers now block or upgrade mixed content on
