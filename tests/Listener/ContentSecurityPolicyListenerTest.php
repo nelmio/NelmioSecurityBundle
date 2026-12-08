@@ -1114,7 +1114,13 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             $this->shaComputer
         );
 
-        $report = $listener->getReport();
+        $report = null;
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.5: The "Nelmio\\SecurityBundle\\EventListener\\ContentSecurityPolicyListener::getReport()" method is deprecated and will be removed in 4.0: decorate the "nelmio_security.directive_set_builder.report" service to change the policy.',
+        ], $this->collectDeprecations(static function () use ($listener, &$report): void {
+            $report = $listener->getReport();
+        }));
+        $this->assertInstanceOf(DirectiveSet::class, $report);
         $report->setDirective('script-src', 'https://example.test');
 
         $response = $this->callListener($listener, '/', true);
@@ -1132,7 +1138,13 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             $this->shaComputer
         );
 
-        $enforce = $listener->getEnforcement();
+        $enforce = null;
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.5: The "Nelmio\\SecurityBundle\\EventListener\\ContentSecurityPolicyListener::getEnforcement()" method is deprecated and will be removed in 4.0: decorate the "nelmio_security.directive_set_builder.enforce" service to change the policy.',
+        ], $this->collectDeprecations(static function () use ($listener, &$enforce): void {
+            $enforce = $listener->getEnforcement();
+        }));
+        $this->assertInstanceOf(DirectiveSet::class, $enforce);
         $enforce->setDirective('script-src', 'https://example.test');
 
         $response = $this->callListener($listener, '/', true);
