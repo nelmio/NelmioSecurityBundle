@@ -27,9 +27,9 @@ final class Report
 
     /**
      * The number of CSP violations read from a Reporting API batch, the following ones are left out.
-     * Browsers do not queue more reports than this for a delivery, while each report read is filtered,
-     * dispatched and logged: without a limit, a single request can have the application write as many
-     * log entries as its body holds reports.
+     * The batch of a browser holds the violations of a page over a short time, far fewer than this, while
+     * each report read is filtered, dispatched and logged: without a limit, a single request can have the
+     * application write as many log entries as its body holds reports.
      */
     public const MAX_REPORTS_PER_REQUEST = 100;
 
