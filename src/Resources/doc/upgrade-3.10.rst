@@ -15,15 +15,15 @@ Changes in behavior
 * When the DebugBundle is installed, a response carrying the output of ``dump()`` is sent without a
   Content Security Policy, so that the dump can be displayed. This only happens in your development
   environment.
-* The ``paths`` patterns of ``cross_origin_isolation`` are matched against the path of the request,
-  without its query string, as those of ``clickjacking`` are since 3.9.1: a link could select a rule
-  with its query string. A pattern that relies on the query string no longer matches.
-* The ``paths`` patterns of ``clickjacking`` and ``cross_origin_isolation`` are also matched against the
-  decoded path, as the router reads it: ``/%61dmin`` now gets the headers of the ``^/admin`` rule. A
-  pattern written with percent-encoded characters still matches. They are matched against the path that
-  follows the front controller as well: ``/index.php/admin`` gets the headers of the ``^/admin`` rule,
-  and so does ``/shop/admin`` when the application is installed in ``/shop``. A pattern written with the
-  directory (``^/shop/admin``) still matches.
+* As in 3.9.1, the ``paths`` patterns of ``clickjacking`` and ``cross_origin_isolation`` are matched
+  against the path of the request, without its query string: a link could select a rule with its query
+  string. A pattern that relies on the query string no longer matches.
+* As in 3.9.1, these patterns are also matched against the decoded path, as the router reads it:
+  ``/%61dmin`` now gets the headers of the ``^/admin`` rule. A pattern written with percent-encoded
+  characters still matches. They are matched against the path that follows the front controller as well:
+  ``/index.php/admin`` gets the headers of the ``^/admin`` rule, and so does ``/shop/admin`` when the
+  application is installed in ``/shop``. A pattern written with the directory (``^/shop/admin``) still
+  matches.
 * With the ``browser_bugs`` filter, on by default, the report endpoint drops the violations triggered by
   Chrome extensions: they no longer show up in your logs.
 * The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
