@@ -193,7 +193,8 @@ final class DirectiveSet
     public static function fromConfig(PolicyManager $policyManager, array $config, string $kind): self
     {
         $directiveSet = new self($policyManager);
-        $directiveSet->setLevel1Fallback(isset($config[$kind]) ? $config[$kind]['level1_fallback'] : false);
+        // a policy left out of the configuration keeps the default fallback for the directives added at runtime
+        $directiveSet->setLevel1Fallback(isset($config[$kind]) ? $config[$kind]['level1_fallback'] : true);
 
         if (!\array_key_exists($kind, $config)) {
             return $directiveSet;
