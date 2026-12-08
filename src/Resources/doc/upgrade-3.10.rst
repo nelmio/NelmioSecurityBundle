@@ -15,8 +15,8 @@ Changes in behavior
 * When the DebugBundle is installed, a response carrying the output of ``dump()`` is sent without a
   Content Security Policy, so that the dump can be displayed. This only happens in your development
   environment.
-* The report endpoint drops the violations triggered by Chrome extensions: they no longer show up in
-  your logs.
+* With the ``browser_bugs`` filter, on by default, the report endpoint drops the violations triggered by
+  Chrome extensions: they no longer show up in your logs.
 * The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
   drops the false positives of Firefox 48 and older, released in 2016. The other browser bugs it knows
   are still dropped.

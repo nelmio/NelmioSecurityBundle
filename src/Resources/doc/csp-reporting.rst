@@ -76,6 +76,9 @@ The above configuration sends the following headers:
   ``report-uri``. So when no ``report-uri`` is configured next to ``report-to``, the URL
   of the endpoint is also sent as ``report-uri``. Set ``report-uri`` yourself to send
   these browsers elsewhere.
+* The ``Reporting-Endpoints`` header goes on every main response, redirects and responses
+  that are not HTML included: ``csp.hosts``, ``csp.content_types`` and ``csp.request_matcher``
+  only restrict the policy. The header is harmless where no policy names its endpoints.
 
 The ``ContentSecurityPolicyController`` accepts both formats on the same route: the
 single report sent to ``report-uri``, and the batches of reports the Reporting API sends
@@ -120,5 +123,19 @@ This part of the configuration helps to filter noise collected by this endpoint:
                     '/^https?:\/\/\d+\.\d+\.\d+\.\d+(:\d+)*/': '*'
                     'maxcdn.bootstrapcdn.com': '*'
                     'www.gstatic.com': ['media-src', 'img-src']
+
+The ``browser_bugs`` filter drops the violations triggered by the extensions of Chrome, Firefox and
+Safari, and by the ``view-source`` page of Firefox.
+
+.. versionadded:: 3.10
+
+    Dropping the violations triggered by Chrome extensions was introduced in 3.10.
+
+.. caution::
+
+    Since 3.10, the bundle no longer passes a user agent parser to the filter, so it keeps the false
+    positives of Firefox 48 and older, released in 2016, which only the user agent tells apart.
+    Passing a parser to ``BrowserBugsNoiseDetector``, and the ``nelmio_security.ua_parser.ua_php.provider``
+    service, are deprecated and removed in 4.0, see :doc:`/upgrade-3.10`.
 
 .. _`Reporting API`: https://www.w3.org/TR/reporting-1/

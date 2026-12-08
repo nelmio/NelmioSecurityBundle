@@ -99,6 +99,11 @@ The keywords are quoted automatically, so you can write them with or without the
 ``strict-dynamic``, ``report-sample``, ``inline-speculation-rules``, ``trusted-types-eval`` and
 ``allow-duplicates`` (as well as the deprecated ``unsafe-allow-redirects``). Any other value is sent as is.
 
+.. versionadded:: 3.10
+
+    ``trusted-types-eval``, ``inline-speculation-rules`` and ``allow-duplicates`` are quoted
+    automatically since 3.10. Up to 3.9, written without quotes, they were sent as host names.
+
 .. caution::
 
     By using ``'unsafe-inline'`` or ``'unsafe-eval'`` you're effectively
