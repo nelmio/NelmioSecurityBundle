@@ -368,7 +368,7 @@ class ConfigurationTest extends TestCase
         $config = $this->processYamlConfiguration("csp: ~\n");
 
         $this->assertIsArray($config['csp']);
-        $this->assertSame(['request_headers' => ['script' => null, 'style' => null]], $config['csp']['nonce']);
+        $this->assertSame(['request_headers' => ['script' => null, 'style' => null], 'shared' => false], $config['csp']['nonce']);
     }
 
     public function testCspNonceRequestHeaders(): void
@@ -382,53 +382,61 @@ class ConfigurationTest extends TestCase
         );
 
         $this->assertIsArray($config['csp']);
-        $this->assertSame(['request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce']], $config['csp']['nonce']);
+        $this->assertSame(['request_headers' => ['script' => 'X-CSP-Script-Nonce', 'style' => 'X-CSP-Style-Nonce'], 'shared' => false], $config['csp']['nonce']);
     }
 
     /**
-     * The option let 3.10 reduce the reports to their known fields, which 4.0 always does.
+     * 3.10 asked to set these options to get the behavior of 4.0. As Symfony does with such options, 4.0 still accepts
+     * that value, which changes nothing, so that a 3.10 configuration free of deprecations works unchanged.
      */
-    #[DataProvider('provideKnownFieldsOnlyConfig')]
-    public function testKnownFieldsOnlyIsRejected(string $config): void
+    public function testTheOptInOptionsOf310AreStillAcceptedWithTheValueOf40(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "csp:\n".
+            "  report_endpoint:\n".
+            "    known_fields_only: true\n".
+            "  nonce:\n".
+            "    shared: false\n"
+        );
+
+        $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['report_endpoint']);
+        $this->assertTrue($config['csp']['report_endpoint']['known_fields_only']);
+        $this->assertIsArray($config['csp']['nonce']);
+        $this->assertFalse($config['csp']['nonce']['shared']);
+    }
+
+    public function testTheOptInOptionsOf310DefaultToTheValueOf40(): void
+    {
+        $config = $this->processYamlConfiguration("csp: ~\n");
+
+        $this->assertIsArray($config['csp']);
+        $this->assertIsArray($config['csp']['report_endpoint']);
+        $this->assertTrue($config['csp']['report_endpoint']['known_fields_only']);
+        $this->assertIsArray($config['csp']['nonce']);
+        $this->assertFalse($config['csp']['nonce']['shared']);
+    }
+
+    /**
+     * 4.0 always reduces the reports to their known fields.
+     */
+    public function testKnownFieldsOnlyCannotBeTurnedOff(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessageIsOrContains('Unrecognized option "known_fields_only" under "nelmio_security.csp.report_endpoint"');
+        $this->expectExceptionMessageIsOrContains('Invalid configuration for path "nelmio_security.csp.report_endpoint.known_fields_only": Since 4.0, a report always keeps the fields the specification defines only: set "known_fields_only" to true, or remove the option.');
 
-        $this->processYamlConfiguration($config);
+        $this->processYamlConfiguration("csp:\n  report_endpoint:\n    known_fields_only: false\n");
     }
 
     /**
-     * @return array<string, array{string}>
+     * 4.0 always gives scripts and styles distinct nonces.
      */
-    public static function provideKnownFieldsOnlyConfig(): array
-    {
-        return [
-            'known fields only' => ["csp:\n  report_endpoint:\n    known_fields_only: true\n"],
-            'as sent' => ["csp:\n  report_endpoint:\n    known_fields_only: false\n"],
-        ];
-    }
-
-    /**
-     * The option was deprecated in 3.10 and removed in 4.0, which always gives scripts and styles distinct nonces.
-     */
-    #[DataProvider('provideSharedNonceConfig')]
-    public function testSharedNonceIsRejected(string $config): void
+    public function testTheNonceCannotBeShared(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessageIsOrContains('Unrecognized option "shared" under "nelmio_security.csp.nonce"');
+        $this->expectExceptionMessageIsOrContains('Invalid configuration for path "nelmio_security.csp.nonce.shared": Since 4.0, scripts and styles always get distinct nonces: set "shared" to false, or remove the option.');
 
-        $this->processYamlConfiguration($config);
-    }
-
-    /**
-     * @return array<string, array{string}>
-     */
-    public static function provideSharedNonceConfig(): array
-    {
-        return [
-            'shared' => ["csp:\n  nonce:\n    shared: true\n"],
-            'distinct' => ["csp:\n  nonce:\n    shared: false\n"],
-        ];
+        $this->processYamlConfiguration("csp:\n  nonce:\n    shared: true\n");
     }
 
     /**

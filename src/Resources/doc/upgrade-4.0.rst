@@ -75,10 +75,11 @@ Content Security Policy
   such a ``Content-Length`` is not read. Keep a limit on your web server: it comes first.
 * A report sent to ``report-uri`` only keeps the fields the specification defines, when they have the
   expected type, and its values are cut at 8192 bytes: keeping it as the client sent it, deprecated since
-  3.10, is no longer possible. The ``csp.report_endpoint.known_fields_only`` option has been removed, as
-  well as the second argument of ``Report::allFromRequest()`` and ``Report::fromRequest()``, and the
-  fourth one of the ``ContentSecurityPolicyController`` constructor: remove them, the reports are always
-  reduced this way.
+  3.10, is no longer possible. The second argument of ``Report::allFromRequest()`` and
+  ``Report::fromRequest()``, and the fourth one of the ``ContentSecurityPolicyController`` constructor,
+  have been removed: remove them, the reports are always reduced this way. The
+  ``csp.report_endpoint.known_fields_only`` option is still accepted when set to ``true``, as 3.10 asked,
+  and changes nothing; ``false`` is refused. A later 4.x version deprecates the option.
 * The constructor of ``ContentSecurityPolicyListener`` only accepts ``DirectiveSetBuilderInterface``
   instances for its first two arguments: passing a ``DirectiveSet``, deprecated since 3.5, is no longer
   possible. The internal ``LegacyDirectiveSetBuilder`` class has been removed.
@@ -90,11 +91,12 @@ Content Security Policy
   in the ``X-Content-Security-Policy`` and ``X-Content-Security-Policy-Report-Only`` headers, which only
   Internet Explorer 10 and 11, and Firefox before version 23, read. Remove the option from your
   configuration, whatever its value.
-* The ``csp.nonce.shared`` option, deprecated since 3.10, has been removed: scripts and styles always get
+* Sharing the CSP nonce, deprecated since 3.10, is no longer possible: scripts and styles always get
   distinct nonces. ``csp_nonce('script')`` is only accepted on scripts, and ``csp_nonce('style')`` only on
-  styles. If you did not set the option to ``false`` in 3.10, give each element, and each library you
-  give a nonce, the nonce of its kind (see :doc:`/csp-inline-scripts`), then remove the option from your
-  configuration.
+  styles. If you did not set ``csp.nonce.shared`` to ``false`` in 3.10, give each element, and each
+  library you give a nonce, the nonce of its kind (see :doc:`/csp-inline-scripts`). The option is still
+  accepted when set to ``false``, as 3.10 asked, and changes nothing; ``true`` is refused. A later 4.x
+  version deprecates the option.
 * The constructor of ``ContentSecurityPolicyListener`` no longer takes the ``$compatHeaders`` argument,
   its fifth one, nor the ``$sharedNonce`` argument, its last one: the arguments that followed
   ``$compatHeaders`` move up by one. This only matters if you build the listener yourself.
