@@ -106,6 +106,20 @@ final class ConfigurationCheckerTest extends TestCase
         yield 'clickjacking without paths' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => []]]), self::SESSION, ['framing.missing']];
         yield 'ALLOW-FROM without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'DENY']]]), self::SESSION, ['framing.allow_from']];
         yield 'ALLOW-FROM with frame-ancestors' => [self::baselineWith('clickjacking', ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'DENY']]), self::SESSION, []];
+        yield 'ALLOW for every path without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/.*' => 'ALLOW']]]), self::SESSION, ['framing.missing']];
+        yield 'only ALLOW rules without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW', '^/widget' => 'ALLOW']]]), self::SESSION, ['framing.missing']];
+        yield 'only ALLOW rules with frame-ancestors' => [self::baselineWith('clickjacking', ['paths' => ['^/.*' => 'ALLOW']]), self::SESSION, []];
+        yield 'ALLOW before DENY without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW', '^/.*' => 'DENY']]]), self::SESSION, []];
+        yield 'ALLOW before SAMEORIGIN without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW', '^/.*' => 'SAMEORIGIN']]]), self::SESSION, []];
+        yield 'ALLOW and ALLOW-FROM without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'ALLOW']]]), self::SESSION, ['framing.allow_from']];
+        yield 'frame-ancestors open to any site' => [self::baselineWithFrameAncestors(['*']), self::SESSION, ['framing.missing']];
+        yield 'frame-ancestors open to any site, next to another source' => [self::baselineWithFrameAncestors(['self', '*']), self::SESSION, ['framing.missing']];
+        yield 'frame-ancestors open to any HTTPS site' => [self::baselineWithFrameAncestors(['https:']), self::SESSION, ['framing.missing']];
+        yield 'frame-ancestors open to any HTTP site' => [self::baselineWithFrameAncestors(['HTTP:']), self::SESSION, ['framing.missing']];
+        yield 'frame-ancestors open to any site, without clickjacking' => [array_replace(self::baselineWithFrameAncestors(['*']), ['clickjacking' => ['paths' => []]]), self::SESSION, ['framing.missing']];
+        yield 'frame-ancestors open to any site, with ALLOW-FROM' => [array_replace(self::baselineWithFrameAncestors(['*']), ['clickjacking' => ['paths' => ['^/.*' => 'ALLOW-FROM https://partner.example.com']]]), self::SESSION, ['framing.missing']];
+        yield 'frame-ancestors open to the subdomains of a site' => [self::baselineWithFrameAncestors(['https://*.example.com']), self::SESSION, []];
+        yield 'frame-ancestors set to self' => [self::baselineWithFrameAncestors(['self']), self::SESSION, []];
         yield 'catch-all clickjacking rule first' => [self::baselineWith('clickjacking', ['paths' => ['^/.*' => 'DENY', '^/embed' => 'SAMEORIGIN', '^/widget' => 'ALLOW']]), self::SESSION, ['framing.unreachable_rule']];
         yield 'catch-all clickjacking rule last' => [self::baselineWith('clickjacking', ['paths' => ['^/embed' => 'SAMEORIGIN', '^/.*' => 'DENY']]), self::SESSION, []];
         yield 'home page rule first' => [self::baselineWith('clickjacking', ['paths' => ['^/$' => 'SAMEORIGIN', '^/.*' => 'DENY']]), self::SESSION, []];
@@ -229,6 +243,43 @@ final class ConfigurationCheckerTest extends TestCase
             'csp.unsafe_inline' => 'script-src-attr in csp.enforce allows \'unsafe-inline\': unless the response carries a nonce or a hash, any injected inline script runs.',
             'session_cookie.prefix' => 'The name of the session cookie "PHPSESSID" has no __Host- prefix.',
         ], $messages);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('provideOpenFramingMessages')]
+    public function testOpenFramingMessages(array $config, string $message, string $recommendation): void
+    {
+        $findings = [];
+        foreach ($this->checker()->check($this->process($config), self::SESSION) as $finding) {
+            if ('framing.missing' === $finding->getId()) {
+                $findings[] = [$finding->getLevel(), $finding->getMessage(), $finding->getRecommendation()];
+            }
+        }
+
+        self::assertSame([[Finding::WARNING, $message, $recommendation]], $findings);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string, string}>
+     */
+    public static function provideOpenFramingMessages(): iterable
+    {
+        $withoutFrameAncestors = self::baseline();
+        $withoutFrameAncestors['csp']['enforce']['frame-ancestors'] = [];
+
+        yield 'only ALLOW rules' => [
+            array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW', '^/.*' => 'ALLOW']]]),
+            'Any site can frame the pages: every clickjacking rule is set to ALLOW, which sends no X-Frame-Options header, and no enforced frame-ancestors directive is configured.',
+            'Set the clickjacking path \'^/.*\' to DENY, after the paths that may be framed, or add frame-ancestors: [\'none\'] to csp.enforce.',
+        ];
+
+        yield 'frame-ancestors open to any site' => [
+            self::baselineWithFrameAncestors(['self', '*', 'https:']),
+            'Any site can frame the pages: frame-ancestors in csp.enforce allows *, https:, and browsers ignore X-Frame-Options when an enforced policy sets frame-ancestors.',
+            'List the sites that may frame the pages in frame-ancestors, or set it to [\'none\'] or [\'self\'].',
+        ];
     }
 
     public function testEveryCheckIsCovered(): void
@@ -363,6 +414,19 @@ final class ConfigurationCheckerTest extends TestCase
     {
         $config = self::baseline();
         unset($config[$name]);
+
+        return $config;
+    }
+
+    /**
+     * @param list<string> $sources
+     *
+     * @return array<string, mixed>
+     */
+    private static function baselineWithFrameAncestors(array $sources): array
+    {
+        $config = self::baseline();
+        $config['csp']['enforce']['frame-ancestors'] = $sources;
 
         return $config;
     }
