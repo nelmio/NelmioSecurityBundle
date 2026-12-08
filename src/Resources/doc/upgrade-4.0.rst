@@ -87,6 +87,12 @@ Permissions Policy
   ``http://`` or ``https://``, without space, quote or backslash, deprecated since 3.10, is no longer
   accepted: the configuration rejects it, even when the other values of the list are valid.
 
+Cross-Origin Isolation
+----------------------
+
+* A ``report_to`` name holding a space, a quote, a backslash or a character that is not printable ASCII,
+  or an empty one, deprecated since 3.10, is no longer accepted: the configuration rejects it.
+
 XSS Protection
 --------------
 

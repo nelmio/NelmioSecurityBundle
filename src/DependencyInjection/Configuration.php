@@ -729,6 +729,13 @@ final class Configuration implements ConfigurationInterface
                             ->scalarNode('report_to')
                                 ->defaultNull()
                                 ->info('Reporting endpoint name for violations (requires Reporting API configuration, applies to COEP and COOP only)')
+                                ->validate()
+                                    // The name is sent between double quotes, as it is
+                                    ->ifTrue(static function ($name): bool {
+                                        return null !== $name && (!\is_string($name) || 1 !== preg_match('/^[\x21\x23-\x5B\x5D-\x7E]+$/D', $name));
+                                    })
+                                    ->thenInvalid('The name of a reporting endpoint only holds printable ASCII characters, without space, quote or backslash, got %s.')
+                                ->end()
                             ->end()
                         ->end()
                     ->end()

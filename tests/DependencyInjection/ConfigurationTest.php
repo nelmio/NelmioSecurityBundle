@@ -476,6 +476,64 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['/csp/report?a=1%3Bb=2%2Cc', 'https://report.example.com/csp?a=b&c=d'], $this->getCspValue($config, 'enforce', 'report-uri'));
     }
 
+    /**
+     * The name is sent between double quotes: a quote would end it, and what follows would be read as
+     * another parameter of the header.
+     */
+    #[DataProvider('provideCrossOriginReportToNamesThatBreakTheHeader')]
+    public function testCrossOriginReportToNameThatBreaksTheHeaderIsRejected(string $yamlName): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('Invalid configuration for path "nelmio_security.cross_origin_isolation.paths.^/.report_to": The name of a reporting endpoint only holds printable ASCII characters, without space, quote or backslash, got');
+
+        $this->processYamlConfiguration(
+            "cross_origin_isolation:\n".
+            "  enabled: true\n".
+            "  paths:\n".
+            "    '^/':\n".
+            "      coop: same-origin\n".
+            "      report_to: $yamlName\n"
+        );
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideCrossOriginReportToNamesThatBreakTheHeader(): array
+    {
+        return [
+            'quote' => ['\'coop", x="y\''],
+            'space' => ["'my endpoint'"],
+            'backslash' => ["'coop\\'"],
+            'line break' => ['"coop\\nendpoint"'],
+            'empty' => ["''"],
+        ];
+    }
+
+    public function testCrossOriginReportToNameIsAccepted(): void
+    {
+        $config = $this->processYamlConfiguration(
+            "cross_origin_isolation:\n".
+            "  enabled: true\n".
+            "  paths:\n".
+            "    '^/admin':\n".
+            "      coop: same-origin\n".
+            "      report_to: coop-endpoint\n".
+            "    '^/app':\n".
+            "      coep: require-corp\n".
+            "      report_to: Default_Group.1\n".
+            "    '^/':\n".
+            "      corp: same-origin\n"
+        );
+
+        $this->assertIsArray($config['cross_origin_isolation']);
+        $this->assertIsArray($config['cross_origin_isolation']['paths']);
+        $this->assertSame(
+            ['^/admin' => 'coop-endpoint', '^/app' => 'Default_Group.1', '^/' => null],
+            array_map(static fn ($options) => \is_array($options) ? $options['report_to'] : false, $config['cross_origin_isolation']['paths'])
+        );
+    }
+
     public function testReportToAcceptsTheNameOfAnEndpoint(): void
     {
         $config = $this->processYamlConfiguration("csp:\n  enforce:\n    report-to: csp-endpoint\n");
