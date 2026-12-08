@@ -76,6 +76,11 @@ final class ConfigurationChecker
     private const WILDCARD_SCRIPT_SOURCES = ['*', 'http:', 'https:', 'data:'];
 
     /**
+     * Sources of frame-ancestors that let any site frame the pages.
+     */
+    private const ANY_SITE_ANCESTORS = ['*', 'http:', 'https:'];
+
+    /**
      * Fallback chains of the directives the checks read.
      *
      * @see https://www.w3.org/TR/CSP3/#directive-fallback-list
@@ -234,8 +239,24 @@ final class ConfigurationChecker
      */
     private function checkFraming(array $config): \Generator
     {
-        $frameAncestors = isset(self::getEnforcedDirectives($config)['frame-ancestors']);
+        $ancestors = self::getEffectiveSources(self::getEnforcedDirectives($config), 'frame-ancestors');
+        $openAncestors = null === $ancestors ? [] : array_values(array_intersect($ancestors[1], self::ANY_SITE_ANCESTORS));
+        $frameAncestors = null !== $ancestors && [] === $openAncestors;
         $paths = self::getArray(self::getArray($config, 'clickjacking') ?? [], 'paths') ?? [];
+
+        if ([] !== $openAncestors) {
+            // X-Frame-Options does not make up for it: browsers ignore it when an enforced policy sets frame-ancestors
+            yield new Finding(
+                Finding::WARNING,
+                'framing.missing',
+                \sprintf('Any site can frame the pages: frame-ancestors in csp.enforce allows %s, and browsers ignore X-Frame-Options when an enforced policy sets frame-ancestors.', implode(', ', $openAncestors)),
+                'List the sites that may frame the pages in frame-ancestors, or set it to [\'none\'] or [\'self\'].'
+            );
+
+            yield from self::checkRuleOrder('clickjacking', 'framing.unreachable_rule', $paths);
+
+            return;
+        }
 
         if ([] === $paths && !$frameAncestors) {
             yield new Finding(
@@ -249,11 +270,22 @@ final class ConfigurationChecker
         }
 
         $allowFrom = [];
+        $onlyAllow = true;
         foreach ($paths as $pattern => $options) {
             $header = \is_array($options) ? ($options['header'] ?? null) : null;
             if (\is_string($header) && 0 === strpos($header, 'ALLOW-FROM')) {
                 $allowFrom[] = (string) $pattern;
             }
+            $onlyAllow = $onlyAllow && 'ALLOW' === $header;
+        }
+
+        if ($onlyAllow && !$frameAncestors) {
+            yield new Finding(
+                Finding::WARNING,
+                'framing.missing',
+                'Any site can frame the pages: every clickjacking rule is set to ALLOW, which sends no X-Frame-Options header, and no enforced frame-ancestors directive is configured.',
+                'Set the clickjacking path \'^/.*\' to DENY, after the paths that may be framed, or add frame-ancestors: [\'none\'] to csp.enforce.'
+            );
         }
 
         if ([] !== $allowFrom && !$frameAncestors) {
