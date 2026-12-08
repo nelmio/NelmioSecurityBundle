@@ -40,6 +40,11 @@ final class SecurityCheckCommand extends Command
     ];
 
     /**
+     * The checks 4.0 removes, with the deprecated option or value they look at: 4.0 refuses to ignore them.
+     */
+    private const CHECKS_REMOVED_IN_4_0 = ['framing.allow_from', 'xss_protection.enabled'];
+
+    /**
      * @var array<mixed>
      */
     private array $config;
@@ -104,6 +109,14 @@ HELP
                 $io->error(\sprintf('Unknown check "%s". The checks are "%s".', $check, implode('", "', ConfigurationChecker::CHECKS)));
 
                 return self::INVALID;
+            }
+
+            // up to 3.10, a filter may only match checks that 4.0 removes
+            if ([] === self::filterChecks(array_values(array_diff(ConfigurationChecker::CHECKS, self::CHECKS_REMOVED_IN_4_0)), [$check])) {
+                $message = \sprintf('Ignoring "%s" with the "nelmio:security:check" command is deprecated: 4.0 removes the "%s" check, and refuses to ignore a check it does not know. Remove "--ignore=%1$s".', $check, implode('", "', self::filterChecks(self::CHECKS_REMOVED_IN_4_0, [$check])));
+                trigger_deprecation('nelmio/security-bundle', '3.10.0', $message);
+                // the error output keeps the JSON format readable
+                $io->getErrorStyle()->warning($message);
             }
         }
 

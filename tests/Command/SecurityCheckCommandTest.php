@@ -129,6 +129,54 @@ final class SecurityCheckCommandTest extends TestCase
     }
 
     /**
+     * 4.0 removes these checks, and refuses to ignore a check it does not know.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideIgnoredChecksRemovedIn40
+     */
+    public function testIgnoringACheckRemovedIn40IsDeprecated(string $ignored, string $removed): void
+    {
+        $tester = null;
+
+        $deprecations = self::collectDeprecations(function () use ($ignored, &$tester): void {
+            $tester = $this->execute(self::INFO_ONLY, ['--format' => 'json', '--ignore' => [$ignored]], null, true);
+        });
+
+        $message = \sprintf('Ignoring "%s" with the "nelmio:security:check" command is deprecated: 4.0 removes the "%s" check, and refuses to ignore a check it does not know. Remove "--ignore=%1$s".', $ignored, $removed);
+        self::assertSame(['Since nelmio/security-bundle 3.10.0: '.$message], $deprecations);
+        self::assertInstanceOf(CommandTester::class, $tester);
+        // the check is still ignored, the output stays valid JSON, and the warning goes to the error output
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertSame(['external_redirects.missing'], self::ids($tester->getDisplay()));
+        self::assertStringContainsString($message, preg_replace('/\s+/', ' ', $tester->getErrorOutput()) ?? '');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideIgnoredChecksRemovedIn40(): iterable
+    {
+        yield 'xss_protection.enabled' => ['xss_protection.enabled', 'xss_protection.enabled'];
+        yield 'the xss_protection group' => ['xss_protection', 'xss_protection.enabled'];
+        yield 'framing.allow_from' => ['framing.allow_from', 'framing.allow_from'];
+    }
+
+    public function testIgnoringAGroupThat40KeepsIsNotDeprecated(): void
+    {
+        $tester = null;
+
+        $deprecations = self::collectDeprecations(function () use (&$tester): void {
+            $tester = $this->execute([], ['--format' => 'json', '--ignore' => ['framing', 'hsts', 'csp.missing']], null, true);
+        });
+
+        self::assertSame([], $deprecations);
+        self::assertInstanceOf(CommandTester::class, $tester);
+        self::assertNotContains('framing.missing', self::ids($tester->getDisplay()));
+        self::assertSame('', $tester->getErrorOutput());
+    }
+
+    /**
      * @dataProvider provideInvalidOptions
      *
      * @param array<string, string> $options
@@ -172,11 +220,11 @@ final class SecurityCheckCommandTest extends TestCase
      * @param array<string, mixed> $config
      * @param array<string, mixed> $options
      */
-    private function execute(array $config, array $options = [], ?ContainerBag $parameters = null): CommandTester
+    private function execute(array $config, array $options = [], ?ContainerBag $parameters = null, bool $separateErrorOutput = false): CommandTester
     {
         $processed = (new Processor())->processConfiguration(new Configuration(), [$config]);
         $tester = new CommandTester(new SecurityCheckCommand($processed, $parameters));
-        $tester->execute($options, ['decorated' => false]);
+        $tester->execute($options, ['decorated' => false, 'capture_stderr_separately' => $separateErrorOutput]);
 
         return $tester;
     }
@@ -190,5 +238,30 @@ final class SecurityCheckCommandTest extends TestCase
         $output = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
 
         return array_column($output['findings'], 'id');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function collectDeprecations(callable $callback): array
+    {
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $callback();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
     }
 }
