@@ -125,6 +125,9 @@ Content Security Policy
   Remove them, and restrict plugins with ``object-src``.
 * The ``block-all-mixed-content`` directive is deprecated: browsers now block or upgrade mixed content on
   their own. Remove it, or use ``upgrade-insecure-requests``.
+* 4.0 refuses the names of these three directives in ``DirectiveSet::setDirective()``,
+  ``setDirectives()`` and ``getDirective()``, whatever the value: setting one to an empty value or to
+  ``false``, or reading one, is deprecated too. Remove these calls from the code that changes the policy.
 * The ``'unsafe-allow-redirects'`` keyword is deprecated, and will not be quoted anymore in 4.0: it
   belonged to the ``navigate-to`` directive, which left the specification. Remove it from your source
   lists.

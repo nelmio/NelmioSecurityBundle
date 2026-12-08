@@ -83,6 +83,10 @@ The policy contains many different directives; ``default-src``, ``script-src``,
     it is obsolete, browsers now block or upgrade mixed content on their own. Use
     ``upgrade-insecure-requests`` instead.
 
+    4.0 refuses the names of these three directives: the code that sets, clears or reads one of
+    them with ``DirectiveSet::setDirective()``, ``setDirectives()`` or ``getDirective()`` triggers
+    the deprecation as well.
+
 You can provide an array of directives per content type, except for ``block-all-mixed-content``
 and ``upgrade-insecure-requests`` that only accept boolean values, and ``sandbox``
 that accepts either a boolean or a list of tokens. Empty content
