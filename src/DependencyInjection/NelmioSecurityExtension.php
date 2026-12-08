@@ -137,16 +137,17 @@ final class NelmioSecurityExtension extends Extension
             $container->setParameter('nelmio_security.external_redirects.abort', $config['external_redirects']['abort']);
 
             if ([] !== $config['external_redirects']['allow_list']) {
-                $allowList = array_map(static function (string $el): string {
-                    $host = parse_url($el, \PHP_URL_HOST);
-                    if (\is_string($host)) {
-                        return ltrim($host, '.');
+                $subdomains = [];
+                $hosts = [];
+                foreach ($config['external_redirects']['allow_list'] as $allowed) {
+                    $host = parse_url($allowed['host'], \PHP_URL_HOST);
+                    $host = preg_quote(ltrim(\is_string($host) ? $host : $allowed['host'], '.'));
+                    if ($allowed['subdomains']) {
+                        $subdomains[] = '.*\.'.$host;
                     }
-
-                    return ltrim($el, '.');
-                }, $config['external_redirects']['allow_list']);
-                $allowList = array_map('preg_quote', $allowList);
-                $allowList = '(?:.*\.'.implode('|.*\.', $allowList).'|'.implode('|', $allowList).')';
+                    $hosts[] = $host;
+                }
+                $allowList = '(?:'.implode('|', array_merge($subdomains, $hosts)).')';
                 $container->setParameter('nelmio_security.external_redirects.allow_list', $allowList);
             }
             if (!$config['external_redirects']['log']) {

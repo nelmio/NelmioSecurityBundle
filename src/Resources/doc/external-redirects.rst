@@ -20,7 +20,8 @@ Option          Effect
 ``log``         Logged at the warning level; the redirect still happens, so this only detects
 ``abort``       Replaced by a 403 response
 ``override``    Replaced by a redirect to a route or a URL of your own
-``allow_list``  Allowed when its host, or one of its parent domains, is listed
+``allow_list``  Allowed when its host is listed, or one of its parent domains unless that domain
+                sets ``subdomains: false``
 ==============  ===================================================================================
 
 Configuration
@@ -89,9 +90,30 @@ subdomains if needed.
                 - twitter.com
                 - facebook.com
 
+Allowing a domain allows all its subdomains, including those you do not control: the pages a hosting
+platform gives its users, or a forgotten subdomain that still points to a service you no longer use, and
+that anyone can take over. To allow a host without its subdomains, set its ``subdomains`` option to
+``false``:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        external_redirects:
+            abort: true
+            allow_list:
+                - twitter.com                                 # twitter.com and its subdomains
+                - accounts.example.com: {subdomains: false}   # accounts.example.com only
+
+The same entry can be written ``{host: accounts.example.com, subdomains: false}``.
+
+.. versionadded:: 3.10
+
+    The ``subdomains`` option was introduced in 3.10.
+
 If you have a controller that can redirect to another host, you can also use ``ExternalRedirectResponse`` to allow the
 redirect without having to configure the hosts globally. Any hosts passed to ``ExternalRedirectResponse`` are in
-addition to those already configured globally.
+addition to those already configured globally, and their subdomains are allowed as well.
 
 .. code-block:: yaml
 

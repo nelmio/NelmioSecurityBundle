@@ -6,6 +6,9 @@ framework:
 nelmio_security:
   external_redirects:
     override: home
+    allow_list:
+      - example.org: {subdomains: false}
+      - example.net
 
   clickjacking:
     paths:
