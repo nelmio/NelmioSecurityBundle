@@ -58,7 +58,7 @@ Additional, optional configuration settings:
     nelmio_security:
         signed_cookie:
             secret: this_is_very_secret # defaults to the %kernel.secret% parameter
-            hash_algo: sha512 # defaults to sha256, see ``hash_algos()`` for available algorithms
+            hash_algo: sha512 # defaults to sha256, see ``hash_hmac_algos()`` for available algorithms
             separator: '.' # separates the value from its signature in the cookie, defaults to .
 
 Upgrading the Hash Algorithm
