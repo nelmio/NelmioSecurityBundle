@@ -98,6 +98,48 @@ class FlexibleSslLoginListenerTest extends ListenerTestCase
         $this->assertSame(['auth'], $this->getCookieNames($response));
     }
 
+    /**
+     * The response of a login may never reach the listener, when the worker serving it is stopped
+     * for instance: the next request must not inherit that login.
+     */
+    public function testLoginWithoutResponseDoesNotAffectTheNextRequest(): void
+    {
+        $this->login(Request::create('https://example.org/login'));
+
+        // another visitor, served by the same worker
+        $request = Request::create('https://example.org/');
+        $this->listener->onKernelRequest($this->createRequestEvent($request, true));
+        $response = $this->dispatchResponse($request);
+
+        $this->assertSame([], $this->getCookieNames($response));
+        $this->assertSame([], $this->dispatcher->getListeners(KernelEvents::RESPONSE));
+    }
+
+    public function testLoginAfterALoginWithoutResponseGetsTheAuthCookie(): void
+    {
+        $this->login(Request::create('https://example.org/login'));
+
+        $request = Request::create('https://example.org/login');
+        $this->listener->onKernelRequest($this->createRequestEvent($request, true));
+        $this->login($request);
+        $response = $this->dispatchResponse($request);
+
+        $this->assertSame(['auth'], $this->getCookieNames($response));
+        $this->assertSame([], $this->dispatcher->getListeners(KernelEvents::RESPONSE));
+    }
+
+    public function testSubRequestDoesNotEndTheLogin(): void
+    {
+        $request = Request::create('https://example.org/login');
+        $this->listener->onKernelRequest($this->createRequestEvent($request, true));
+        $this->login($request);
+        $this->listener->onKernelRequest($this->createRequestEvent(Request::create('https://example.org/_fragment'), false));
+
+        $response = $this->dispatchResponse($request);
+
+        $this->assertSame(['auth'], $this->getCookieNames($response));
+    }
+
     private function login(Request $request): void
     {
         $this->listener->onLogin(new InteractiveLoginEvent($request, $this->createStub(TokenInterface::class)));
