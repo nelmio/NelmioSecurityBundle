@@ -779,6 +779,19 @@ final class Configuration implements ConfigurationInterface
                         })
                         ->thenInvalid('Possible header values are *, self, src or a valid url starting with https:// got: %s')
                     ->end()
+                    ->validate()
+                        // The check above accepts a list as soon as one of its values is valid
+                        ->ifTrue(static function ($values): bool {
+                            foreach (\is_array($values) ? $values : [] as $value) {
+                                if (!self::isPermissionsPolicyAllowlistValue($value)) {
+                                    return true;
+                                }
+                            }
+
+                            return false;
+                        })
+                        ->thenInvalid('Each value of an allowlist must be "*", "self", "src" or an origin starting with "http://" or "https://", without space, quote or backslash, got %s')
+                    ->end()
                 ->end();
         }
 
@@ -786,5 +799,18 @@ final class Configuration implements ConfigurationInterface
             ->end()
             ->end()
             ->end();
+    }
+
+    /**
+     * An origin is sent between double quotes: a space, a quote or a backslash would end it,
+     * and what follows would be read as another value or another directive.
+     */
+    private static function isPermissionsPolicyAllowlistValue(mixed $value): bool
+    {
+        if (\in_array($value, Mapping::ALLOWED_VALUES, true)) {
+            return true;
+        }
+
+        return \is_string($value) && 1 === preg_match('#^https?://[^\s"\\\\]+$#D', $value);
     }
 }

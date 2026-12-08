@@ -83,6 +83,9 @@ Permissions Policy
 * The ``interest_cohort`` directive, deprecated since 3.10, has been removed: it controlled FLoC, an
   experiment Chrome ended in 2021. Remove it from ``permissions_policy.policies``, whatever its value: the
   configuration now rejects it.
+* An allowlist holding a value that is neither ``*``, ``self``, ``src`` nor an origin starting with
+  ``http://`` or ``https://``, without space, quote or backslash, deprecated since 3.10, is no longer
+  accepted: the configuration rejects it, even when the other values of the list are valid.
 
 XSS Protection
 --------------
