@@ -35,7 +35,8 @@ disabled. For each request, the "Nelmio Security" panel shows:
 
 The toolbar shows the grade, or the number of security headers on a redirect, and turns yellow when the
 policy is missing or a signed cookie was rejected.
-The grade alone never changes its color.
+The grade only colors its own badge, green for A, yellow for B and C, red below: it never changes the
+color of the toolbar item or of the profiler menu.
 
 The policy is shown as the bundle sent it: the web debug toolbar then adds its own nonces to it.
 

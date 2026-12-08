@@ -15,8 +15,8 @@ Changes in behavior
 * When the DebugBundle is installed, a response carrying the output of ``dump()`` is sent without a
   Content Security Policy, so that the dump can be displayed. This only happens in your development
   environment.
-* The report endpoint drops the violations triggered by Chrome extensions: they no longer show up in
-  your logs.
+* With the ``browser_bugs`` filter, on by default, the report endpoint drops the violations triggered by
+  Chrome extensions: they no longer show up in your logs.
 * The ``browser_bugs`` filter of the report endpoint no longer parses the user agent, so it no longer
   drops the false positives of Firefox 48 and older, released in 2016. The other browser bugs it knows
   are still dropped.
@@ -96,6 +96,16 @@ Content Security Policy
   from your configuration, whatever its value: until 4.0 the header is sent, and current browsers ignore
   it. The ``$compatHeaders`` argument of the ``ContentSecurityPolicyListener`` constructor is removed in
   4.0 as well: if you build the listener yourself, the arguments that follow it move up one position.
+* Setting a directive that takes a value to ``true``, with ``DirectiveSet::setDirective()`` or
+  ``setDirectives()``, is deprecated: the directive is sent without a value, as in 3.9, and 4.0 throws an
+  exception instead. A source list without a value allows nothing: set it to ``'none'``. The same goes
+  for ``report-to: true`` in the configuration: set ``report-to`` to the name of a reporting endpoint.
+  ``sandbox: true`` and the directives that take no value, such as ``upgrade-insecure-requests``, are
+  not concerned.
+* The ``$tag`` argument of the ``Nelmio\SecurityBundle\Twig\Node\CSPNode`` constructor, its third one, is
+  removed in 4.0, which requires Twig 3.21: Twig sets the tag of a node itself since version 3.12, and the
+  bundle already ignores the argument with these versions. If you build this node yourself, the arguments
+  that follow it move up one position. Nothing reports this one at runtime.
 
 Permissions Policy
 ~~~~~~~~~~~~~~~~~~
