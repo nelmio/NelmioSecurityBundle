@@ -46,6 +46,7 @@ final class NelmioSecurityExtension extends Extension
             $container->setParameter('nelmio_security.signer.hash_algo', $config['signed_cookie']['hash_algo']);
             $container->setParameter('nelmio_security.signer.legacy_hash_algo', $config['signed_cookie']['legacy_hash_algo']);
             $container->setParameter('nelmio_security.signer.separator', $config['signed_cookie']['separator']);
+            $container->setParameter('nelmio_security.signer.accept_legacy_signatures', $config['signed_cookie']['accept_legacy_signatures']);
         }
 
         if (isset($config['clickjacking']) && [] !== $config['clickjacking']) {
