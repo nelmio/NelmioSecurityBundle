@@ -84,6 +84,11 @@ Apply to certain hosts, given as regular expressions:
                 - '^foo\.com$'
                 - '\.example\.org$'
 
+.. caution::
+
+    A host pattern matches anywhere in the host name unless you anchor it: ``example\.org`` also matches
+    ``example.org.attacker.test``. Start it with ``^`` or ``\.`` and end it with ``$``, and escape the dots.
+
 You can also of course only deny a few critical URLs, while leaving the rest alone:
 
 .. code-block:: yaml
