@@ -64,15 +64,17 @@ final class UserAgentParserDeprecationTest extends TestCase
         $parser = $this->createStub(\Nelmio\SecurityBundle\UserAgent\UserAgentParserInterface::class);
 
         $this->assertSame([
-            'Since nelmio/security-bundle 3.10.0: Passing a user agent parser to "Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager" is deprecated and will not be possible in 4.0: browsers ignore the CSP directives they do not support.',
+            'Since nelmio/security-bundle 3.10.0: The "Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager" class is deprecated and will be removed in 4.0: every browser gets the whole policy, and ignores the directives it does not support.',
         ], $this->collectDeprecations(static function () use ($parser): void {
             new PolicyManager($parser);
         }));
     }
 
-    public function testThePolicyManagerWithoutParserIsNotDeprecated(): void
+    public function testThePolicyManagerWithoutParserIsDeprecatedAsWell(): void
     {
-        $this->assertSame([], $this->collectDeprecations(static function (): void {
+        $this->assertSame([
+            'Since nelmio/security-bundle 3.10.0: The "Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager" class is deprecated and will be removed in 4.0: every browser gets the whole policy, and ignores the directives it does not support.',
+        ], $this->collectDeprecations(static function (): void {
             new PolicyManager();
         }));
     }

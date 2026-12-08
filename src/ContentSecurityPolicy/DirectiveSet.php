@@ -35,6 +35,7 @@ final class DirectiveSet
     public const TYPE_SANDBOX = 'sandbox';
     /** @internal */
     public const TYPE_TOKEN_LIST = 'token-list';
+    private const POLICY_MANAGER_DEPRECATION = 'Passing a "%s" to "%s()" is deprecated and will not be possible in 4.0: leave it out, every browser gets the whole policy.';
 
     /**
      * @var array<string, string>
@@ -120,10 +121,17 @@ final class DirectiveSet
      */
     private array $directiveValues = [];
     private bool $level1Fallback = true;
-    private PolicyManager $policyManager;
+    private ?PolicyManager $policyManager;
 
-    public function __construct(PolicyManager $policyManager)
+    /**
+     * @param PolicyManager|null $policyManager deprecated since 3.10: every browser gets the whole policy
+     */
+    public function __construct(?PolicyManager $policyManager = null)
     {
+        if (null !== $policyManager) {
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', self::POLICY_MANAGER_DEPRECATION, PolicyManager::class, __METHOD__);
+        }
+
         $this->policyManager = $policyManager;
     }
 
@@ -203,10 +211,11 @@ final class DirectiveSet
 
         $signatures = $this->normalizeSignatures($signatures);
 
-        $availableDirectives = $this->policyManager->getAvailableDirective($request);
+        // Until 4.0, a deprecated policy manager can leave out the directives a browser does not support
+        $availableDirectives = null !== $this->policyManager ? $this->policyManager->getAvailableDirective($request) : null;
 
         foreach ($this->directiveValues as $name => $value) {
-            if (!\in_array($name, $availableDirectives, true)) {
+            if (null !== $availableDirectives && !\in_array($name, $availableDirectives, true)) {
                 continue;
             }
             if (true === $value) {
@@ -247,15 +256,77 @@ final class DirectiveSet
     }
 
     /**
-     * @phpstan-param array{
-     *     enforce?: array<string, mixed>,
-     *     report?: array<string, mixed>,
-     * } $config
+     * Builds the policy of the given kind from the configuration of the bundle.
+     *
+     * Passing a policy manager first, as before 3.10, is deprecated: fromConfig($policyManager, $config, $kind).
+     *
+     * @param array<string, mixed>|PolicyManager $config
+     * @param string|array<string, mixed>        $kind
+     *
+     * @phpstan-param array{enforce?: array<string, mixed>, report?: array<string, mixed>}|PolicyManager $config
+     * @phpstan-param 'enforce'|'report'|array{enforce?: array<string, mixed>, report?: array<string, mixed>} $kind
+     * @phpstan-param 'enforce'|'report'|null $legacyKind
+     */
+    public static function fromConfig($config, $kind, ?string $legacyKind = null): self
+    {
+        if ($config instanceof PolicyManager) {
+            if (!\is_array($kind) || null === $legacyKind) {
+                throw new \InvalidArgumentException(\sprintf('%s() expects the configuration and the kind of policy after the policy manager.', __METHOD__));
+            }
+
+            trigger_deprecation('nelmio/security-bundle', '3.10.0', self::POLICY_MANAGER_DEPRECATION, PolicyManager::class, __METHOD__);
+
+            return self::fromConfigWithPolicyManager($config, $kind, $legacyKind);
+        }
+
+        if (!\is_string($kind)) {
+            throw new \InvalidArgumentException(\sprintf('%s() expects the kind of policy, "enforce" or "report", as second argument.', __METHOD__));
+        }
+
+        return self::doFromConfig(null, $config, $kind);
+    }
+
+    /**
+     * Builds the policy of browser_adaptive, whose option reports the deprecation.
+     *
+     * @internal
+     *
+     * @phpstan-param array{enforce?: array<string, mixed>, report?: array<string, mixed>} $config
      * @phpstan-param 'enforce'|'report' $kind
      */
-    public static function fromConfig(PolicyManager $policyManager, array $config, string $kind): self
+    public static function fromConfigWithPolicyManager(PolicyManager $policyManager, array $config, string $kind): self
     {
-        $directiveSet = new self($policyManager);
+        return self::doFromConfig($policyManager, $config, $kind);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getNames(): array
+    {
+        return self::$directiveNames;
+    }
+
+    /**
+     * Returns the deprecated directives, with the reason of their deprecation.
+     *
+     * @internal
+     *
+     * @return array<string, string>
+     */
+    public static function getDeprecatedNames(): array
+    {
+        return self::$deprecatedDirectives;
+    }
+
+    /**
+     * @phpstan-param array{enforce?: array<string, mixed>, report?: array<string, mixed>} $config
+     * @phpstan-param 'enforce'|'report' $kind
+     */
+    private static function doFromConfig(?PolicyManager $policyManager, array $config, string $kind): self
+    {
+        $directiveSet = new self();
+        $directiveSet->policyManager = $policyManager;
         // a policy left out of the configuration keeps the default fallback for the directives added at runtime
         $directiveSet->setLevel1Fallback(isset($config[$kind]) ? $config[$kind]['level1_fallback'] : true);
 
@@ -279,26 +350,6 @@ final class DirectiveSet
         }
 
         return $directiveSet;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public static function getNames(): array
-    {
-        return self::$directiveNames;
-    }
-
-    /**
-     * Returns the deprecated directives, with the reason of their deprecation.
-     *
-     * @internal
-     *
-     * @return array<string, string>
-     */
-    public static function getDeprecatedNames(): array
-    {
-        return self::$deprecatedDirectives;
     }
 
     /**

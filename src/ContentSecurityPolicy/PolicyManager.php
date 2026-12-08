@@ -16,15 +16,16 @@ namespace Nelmio\SecurityBundle\ContentSecurityPolicy;
 use Nelmio\SecurityBundle\UserAgent\UserAgentParserInterface;
 use Symfony\Component\HttpFoundation\Request;
 
+/**
+ * @deprecated since nelmio/security-bundle 3.10.0, to be removed in 4.0: every browser gets the whole policy.
+ */
 final class PolicyManager
 {
     private ?UserAgentParserInterface $uaParser;
 
     public function __construct(?UserAgentParserInterface $uaParser = null)
     {
-        if (null !== $uaParser) {
-            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Passing a user agent parser to "%s" is deprecated and will not be possible in 4.0: browsers ignore the CSP directives they do not support.', self::class);
-        }
+        trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The "%s" class is deprecated and will be removed in 4.0: every browser gets the whole policy, and ignores the directives it does not support.', self::class);
 
         $this->uaParser = $uaParser;
     }

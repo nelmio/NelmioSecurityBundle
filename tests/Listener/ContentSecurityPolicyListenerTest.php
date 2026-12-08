@@ -18,7 +18,6 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -411,7 +410,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
      */
     public function testARequestMatcherAloneDecidesWhichResponsesGetThePolicy(bool $matches, ?string $expected): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives(['default-src' => "'self'"]);
 
         $requestMatcher = $this->createMock(RequestMatcherInterface::class);
@@ -421,7 +420,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
         // neither the host nor the content type of the response is allowed: the request matcher replaces both checks
         $listener = new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $this->createDirectiveSetBuilderMock($directiveSet),
             $this->nonceGenerator,
             $this->shaComputer,
@@ -487,10 +486,10 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
     public function testScriptsAndStylesGetDistinctNoncesFromTheDefaultGenerator(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives(['default-src' => "'self'"]);
         $listener = new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $this->createDirectiveSetBuilderMock($directiveSet),
             new NonceGenerator(16),
             $this->shaComputer,
@@ -604,8 +603,8 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $this->expectExceptionMessage('The nonces sent back in request headers need distinct nonces for scripts and styles: the nonce cannot be shared.');
 
         new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $this->nonceGenerator,
             $this->shaComputer,
             true,
@@ -720,8 +719,8 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         $nonceGenerator->expects($this->never())->method('generate');
 
         $listener = new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $nonceGenerator,
             $this->shaComputer
         );
@@ -1039,7 +1038,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
     public function testDirectiveSetUnset(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives(['default-src' => 'foo']);
         $this->assertSame('default-src foo', $directiveSet->buildHeaderValue(new Request()));
         $directiveSet->setDirective('default-src', '');
@@ -1091,10 +1090,10 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
     public function testLegacyConstructorCreatesDirectiveSetBuilder(): void
     {
-        $reportDirectiveSet = new DirectiveSet(new PolicyManager());
+        $reportDirectiveSet = new DirectiveSet();
         $reportDirectiveSet->setDirective('script-src', 'https://report.deprecation-test.example.com');
 
-        $enforceDirectiveSet = new DirectiveSet(new PolicyManager());
+        $enforceDirectiveSet = new DirectiveSet();
         $enforceDirectiveSet->setDirective('script-src', 'https://enforce.deprecation-test.example.com');
 
         $listener = new ContentSecurityPolicyListener($reportDirectiveSet, $enforceDirectiveSet, $this->nonceGenerator, $this->shaComputer, true, []);
@@ -1108,8 +1107,8 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     public function testChangesThroughGetReportAreReflectedInTheHeader(): void
     {
         $listener = new ContentSecurityPolicyListener(
-            new ConfigurationDirectiveSetBuilder(new PolicyManager(), [], 'report'),
-            new ConfigurationDirectiveSetBuilder(new PolicyManager(), [], 'enforce'),
+            new ConfigurationDirectiveSetBuilder([], 'report'),
+            new ConfigurationDirectiveSetBuilder([], 'enforce'),
             $this->nonceGenerator,
             $this->shaComputer
         );
@@ -1126,8 +1125,8 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
     public function testChangesThroughGetEnforcementAreReflectedInTheHeader(): void
     {
         $listener = new ContentSecurityPolicyListener(
-            new ConfigurationDirectiveSetBuilder(new PolicyManager(), [], 'report'),
-            new ConfigurationDirectiveSetBuilder(new PolicyManager(), [], 'enforce'),
+            new ConfigurationDirectiveSetBuilder([], 'report'),
+            new ConfigurationDirectiveSetBuilder([], 'enforce'),
             $this->nonceGenerator,
             $this->shaComputer
         );
@@ -1368,11 +1367,11 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
     private function buildListenerWithNonceRequestHeaders(?string $scriptHeader, ?string $styleHeader, ?NonceGeneratorInterface $nonceGenerator = null): ContentSecurityPolicyListener
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives(['default-src' => "'self'"]);
 
         return new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $this->createDirectiveSetBuilderMock($directiveSet),
             $nonceGenerator ?? $this->nonceGenerator,
             $this->shaComputer,
@@ -1411,11 +1410,11 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
      */
     private function buildSimpleListener(array $directives, bool $reportOnly = false, bool $compatHeaders = true, array $contentTypes = [], array $hosts = []): ContentSecurityPolicyListener
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives($directives);
 
         $builder = $this->createDirectiveSetBuilderMock($directiveSet);
-        $dummyBuilder = $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager()));
+        $dummyBuilder = $this->createDirectiveSetBuilderMock(new DirectiveSet());
 
         // Scripts and styles get the distinct nonces of 4.0, see buildListenerWithDefaultNonces() for the shared one
         if ($reportOnly) {
@@ -1432,11 +1431,11 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
      */
     private function buildListenerWithDefaultNonces(array $directives): ContentSecurityPolicyListener
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives($directives);
 
         return new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $this->createDirectiveSetBuilderMock($directiveSet),
             $this->nonceGenerator,
             $this->shaComputer
@@ -1470,7 +1469,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
 
     private function buildListenerWithDumpDataCollector(int $dumpsCount): ContentSecurityPolicyListener
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives(['default-src' => "default.example.org 'self'"]);
 
         $dumpDataCollector = $this->createMock(DumpDataCollector::class);
@@ -1479,7 +1478,7 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
             ->willReturn($dumpsCount);
 
         return new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet(new PolicyManager())),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $this->createDirectiveSetBuilderMock($directiveSet),
             $this->nonceGenerator,
             $this->shaComputer,
