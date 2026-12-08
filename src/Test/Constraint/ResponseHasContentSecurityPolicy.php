@@ -101,30 +101,7 @@ final class ResponseHasContentSecurityPolicy extends Constraint
             return false;
         }
 
-        // Check required directives
-        if (null !== $this->requiredDirectives) {
-            foreach ($this->requiredDirectives as $directive) {
-                if (false === strpos($cspValue, $directive)) {
-                    return false;
-                }
-            }
-        }
-
-        // Check values that must be present
-        foreach ($this->contains as $value) {
-            if (false === strpos($cspValue, $value)) {
-                return false;
-            }
-        }
-
-        // Check values that must NOT be present
-        foreach ($this->notContains as $value) {
-            if (false !== strpos($cspValue, $value)) {
-                return false;
-            }
-        }
-
-        return true;
+        return [] === $this->findIssues($cspValue);
     }
 
     /**
@@ -156,42 +133,7 @@ final class ResponseHasContentSecurityPolicy extends Constraint
             return \sprintf('%s header is empty', $headerName);
         }
 
-        $issues = [];
-
-        // Check missing directives
-        if (null !== $this->requiredDirectives) {
-            $missingDirectives = [];
-            foreach ($this->requiredDirectives as $directive) {
-                if (false === strpos($cspValue, $directive)) {
-                    $missingDirectives[] = $directive;
-                }
-            }
-            if ([] !== $missingDirectives) {
-                $issues[] = \sprintf('missing directives: %s', implode(', ', $missingDirectives));
-            }
-        }
-
-        // Check missing values
-        $missingValues = [];
-        foreach ($this->contains as $value) {
-            if (false === strpos($cspValue, $value)) {
-                $missingValues[] = $value;
-            }
-        }
-        if ([] !== $missingValues) {
-            $issues[] = \sprintf('missing values: %s', implode(', ', $missingValues));
-        }
-
-        // Check forbidden values that are present
-        $forbiddenFound = [];
-        foreach ($this->notContains as $value) {
-            if (false !== strpos($cspValue, $value)) {
-                $forbiddenFound[] = $value;
-            }
-        }
-        if ([] !== $forbiddenFound) {
-            $issues[] = \sprintf('forbidden values found: %s', implode(', ', $forbiddenFound));
-        }
+        $issues = $this->findIssues($cspValue);
 
         if ([] !== $issues) {
             return \sprintf(
@@ -203,5 +145,74 @@ final class ResponseHasContentSecurityPolicy extends Constraint
         }
 
         return \sprintf('%s header validation failed', $headerName);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findIssues(string $cspValue): array
+    {
+        $directives = self::parse($cspValue);
+        $values = [] === $directives ? [] : array_merge(...array_values($directives));
+        $issues = [];
+
+        // A directive is required by its name: "script-src" is not found in "script-src-elem"
+        $missingDirectives = [];
+        foreach ($this->requiredDirectives ?? [] as $directive) {
+            if (!isset($directives[strtolower($directive)])) {
+                $missingDirectives[] = $directive;
+            }
+        }
+        if ([] !== $missingDirectives) {
+            $issues[] = \sprintf('missing directives: %s', implode(', ', $missingDirectives));
+        }
+
+        // A value is required as a whole: "https://example.com" is not found in "https://example.com.evil.test"
+        $missingValues = [];
+        foreach ($this->contains as $value) {
+            if (!\in_array($value, $values, true)) {
+                $missingValues[] = $value;
+            }
+        }
+        if ([] !== $missingValues) {
+            $issues[] = \sprintf('missing values: %s', implode(', ', $missingValues));
+        }
+
+        // A forbidden value is searched anywhere in the header, so that "http://" forbids every source that starts with it
+        $forbiddenFound = [];
+        foreach ($this->notContains as $value) {
+            if (false !== strpos($cspValue, $value)) {
+                $forbiddenFound[] = $value;
+            }
+        }
+        if ([] !== $forbiddenFound) {
+            $issues[] = \sprintf('forbidden values found: %s', implode(', ', $forbiddenFound));
+        }
+
+        return $issues;
+    }
+
+    /**
+     * @return array<string, list<string>> The values of each directive, by lowercase directive name
+     */
+    private static function parse(string $cspValue): array
+    {
+        $directives = [];
+
+        foreach (explode(';', $cspValue) as $directive) {
+            $tokens = preg_split('/[\x09\x0A\x0C\x0D\x20]+/', $directive, -1, \PREG_SPLIT_NO_EMPTY);
+            if (false === $tokens || [] === $tokens) {
+                continue;
+            }
+
+            $name = strtolower(array_shift($tokens));
+
+            // Browsers ignore a directive that comes a second time
+            if (!isset($directives[$name])) {
+                $directives[$name] = $tokens;
+            }
+        }
+
+        return $directives;
     }
 }

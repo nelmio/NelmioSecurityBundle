@@ -53,12 +53,18 @@ Available Assertions
     The ``Referrer-Policy`` header.
 
 ``assertStrictTransportSecurity(int $maxAge = 31536000, bool $includeSubDomains = true, bool $preload = true)``
-    The ``Strict-Transport-Security`` header.
+    The ``Strict-Transport-Security`` header. ``max-age`` has to be exactly ``$maxAge``;
+    ``includeSubDomains`` and ``preload`` are only looked for when their argument is ``true``.
 
 ``assertCspHeader(?array $requiredDirectives = null, bool $reportOnly = false, array $contains = [], array $notContains = [])``
     That the ``Content-Security-Policy`` header, or ``Content-Security-Policy-Report-Only`` when
     ``$reportOnly`` is ``true``, exists, has the required directives, contains the given values and none
     of the forbidden ones.
+
+    A directive is required by its name: ``script-src`` is not satisfied by ``script-src-elem``. A
+    required value is one whole value of any directive: ``https://example.com`` is not satisfied by
+    ``https://example.com.evil.test``, and ``"script-src 'self'"`` is never found. A forbidden value
+    is searched anywhere in the header, so ``http://`` forbids every source that starts with it.
 
 ``assertCrossOriginResourcePolicy(string $expected = 'same-origin')``
     The ``Cross-Origin-Resource-Policy`` header.
