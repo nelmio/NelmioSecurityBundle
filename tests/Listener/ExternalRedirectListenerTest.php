@@ -16,9 +16,11 @@ namespace Nelmio\SecurityBundle\Tests\Listener;
 use Nelmio\SecurityBundle\EventListener\ExternalRedirectListener;
 use Nelmio\SecurityBundle\ExternalRedirect\AllowListBasedTargetValidator;
 use Nelmio\SecurityBundle\ExternalRedirect\ExternalRedirectResponse;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ExternalRedirectListenerTest extends ListenerTestCase
@@ -63,6 +65,123 @@ class ExternalRedirectListenerTest extends ListenerTestCase
             ['http://test.org/', 'http://\test.org/', true],
             ['http://test.org/', 'http://evil.com\@test.org/', true],
         ];
+    }
+
+    /**
+     * @dataProvider provideInvalidTargets
+     */
+    public function testRejectsAnInvalidTarget(string $target, string $message): void
+    {
+        $listener = new ExternalRedirectListener(true);
+
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage($message);
+
+        $listener->isExternalRedirect('http://test.org/', $target);
+    }
+
+    public static function provideInvalidTargets(): iterable
+    {
+        yield 'backslash in the authority' => ['http://\test.org/', 'Invalid URI: A URI cannot contain a backslash.'];
+        yield 'carriage return in the path' => ["http://test.org/a\rb", 'Invalid URI: A URI cannot contain CR/LF/TAB characters.'];
+        yield 'line feed in the path' => ["http://test.org/a\nSet-Cookie: a=b", 'Invalid URI: A URI cannot contain CR/LF/TAB characters.'];
+        yield 'tab in the host' => ["http://test.org\t.evil.com/", 'Invalid URI: A URI cannot contain CR/LF/TAB characters.'];
+        yield 'leading control character' => ["\0http://test.org/", 'Invalid URI: A URI must not start nor end with ASCII control characters or spaces.'];
+        yield 'trailing space' => ['http://test.org/ ', 'Invalid URI: A URI must not start nor end with ASCII control characters or spaces.'];
+        yield 'trailing control character' => ["http://test.org/\x1f", 'Invalid URI: A URI must not start nor end with ASCII control characters or spaces.'];
+    }
+
+    public function testTheSourceMustIncludeAHost(): void
+    {
+        $listener = new ExternalRedirectListener(true);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The source url must include a host name.');
+
+        $listener->isExternalRedirect('/foo', 'http://bar.com/');
+    }
+
+    public function testRedirectsAreAbortedByDefaultWithA403(): void
+    {
+        $listener = new ExternalRedirectListener();
+
+        try {
+            $this->filterResponse($listener, 'http://foo.com/', 'http://bar.com/');
+            $this->fail('The redirect should have been aborted.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+            $this->assertSame('Invalid Redirect Given: http://bar.com/', $e->getMessage());
+        }
+    }
+
+    public function testARedirectNeitherAbortedNorOverriddenIsLogged(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('warning')
+            ->with('External redirect detected from http://foo.com/ to http://bar.com/');
+
+        $listener = new ExternalRedirectListener(false, null, null, null, $logger);
+        $response = $this->filterResponse($listener, 'http://foo.com/', 'http://bar.com/');
+
+        $this->assertSame('http://bar.com/', $response->headers->get('Location'));
+    }
+
+    public function testAnAllowedRedirectIsNotLogged(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('warning');
+
+        $listener = new ExternalRedirectListener(false, null, null, ['bar.com'], $logger);
+        $response = $this->filterResponse($listener, 'http://foo.com/', 'http://bar.com/');
+
+        $this->assertSame('http://bar.com/', $response->headers->get('Location'));
+    }
+
+    public function testRedirectsCannotBeAbortedAndOverridden(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The ExternalRedirectListener can not abort *and* override redirects at the same time.');
+
+        new ExternalRedirectListener(true, '/override');
+    }
+
+    public function testTheTargetValidatorMustBeAHostListARegularExpressionOrATargetValidator(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('$targetValidator should be an array of hosts, a regular expression, or an implementation of TargetValidator.');
+
+        new ExternalRedirectListener(true, null, null, new \stdClass()); // @phpstan-ignore argument.type
+    }
+
+    public function testAnOverrideRouteNeedsAUrlGenerator(): void
+    {
+        $listener = new ExternalRedirectListener(false, 'blocked_redirect');
+
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessage('The listener needs a router/UrlGeneratorInterface object to override invalid redirects with routes');
+
+        $this->filterResponse($listener, 'http://foo.com/', 'http://bar.com/');
+    }
+
+    public function testOnlyRedirectsAreChecked(): void
+    {
+        $listener = new ExternalRedirectListener(true);
+        $response = new Response('', 200, ['Location' => 'http://bar.com/']);
+
+        $listener->onKernelResponse($this->createResponseEvent(Request::create('http://foo.com/'), true, $response));
+
+        $this->assertSame('http://bar.com/', $response->headers->get('Location'));
+    }
+
+    public function testARedirectWithoutLocationIsLeftAlone(): void
+    {
+        $listener = new ExternalRedirectListener(true);
+        $response = new Response('', 302);
+
+        $listener->onKernelResponse($this->createResponseEvent(Request::create('http://foo.com/'), true, $response));
+
+        $this->assertFalse($response->headers->has('Location'));
     }
 
     public function testRedirectAbort(): void
