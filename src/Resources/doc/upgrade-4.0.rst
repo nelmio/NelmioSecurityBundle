@@ -115,6 +115,10 @@ Permissions Policy
 * The ``interest_cohort`` directive, deprecated since 3.10, has been removed: it controlled FLoC, an
   experiment Chrome ended in 2021. Remove it from ``permissions_policy.policies``, whatever its value: the
   configuration now rejects it.
+* The ``browsing_topics`` and ``attribution_reporting`` directives, deprecated since 3.10, have been
+  removed: they controlled the Topics and Attribution Reporting APIs, which Google retired with the other
+  Privacy Sandbox APIs. Remove them from ``permissions_policy.policies``, whatever their value: the
+  configuration now rejects them, and the ``Permissions-Policy`` header no longer holds them.
 * An allowlist holding a value that is neither ``*``, ``self``, ``src`` nor an origin starting with
   ``http://`` or ``https://``, without space, quote or backslash, deprecated since 3.10, is no longer
   accepted: the configuration rejects it, even when the other values of the list are valid.

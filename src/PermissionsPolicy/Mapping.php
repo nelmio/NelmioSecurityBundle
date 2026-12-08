@@ -51,10 +51,8 @@ final class Mapping
         return [
             'accelerometer' => ['self'],
             'ambient-light-sensor' => ['self'],
-            'attribution-reporting' => ['*'],
             'autoplay' => ['self'],
             'bluetooth' => ['self'],
-            'browsing-topics' => ['*'],
             'camera' => ['self'],
             'captured-surface-control' => ['self'],
             'compute-pressure' => ['self'],

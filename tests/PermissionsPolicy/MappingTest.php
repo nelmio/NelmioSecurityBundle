@@ -25,10 +25,8 @@ final class MappingTest extends ListenerTestCase
         $this->assertSame([
             'accelerometer' => ['self'],
             'ambient-light-sensor' => ['self'],
-            'attribution-reporting' => ['*'],
             'autoplay' => ['self'],
             'bluetooth' => ['self'],
-            'browsing-topics' => ['*'],
             'camera' => ['self'],
             'captured-surface-control' => ['self'],
             'compute-pressure' => ['self'],

@@ -904,6 +904,31 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    /**
+     * The directives were deprecated in 3.10 and removed in 4.0: Google retired the Privacy Sandbox APIs they controlled.
+     */
+    #[DataProvider('providePrivacySandboxConfig')]
+    public function testPrivacySandboxPoliciesAreRejected(string $option, string $value): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains(\sprintf('Unrecognized option "%s" under "nelmio_security.permissions_policy.policies"', $option));
+
+        $this->processYamlConfiguration("permissions_policy:\n  policies:\n    $option: $value\n");
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function providePrivacySandboxConfig(): array
+    {
+        return [
+            'browsing_topics disabled' => ['browsing_topics', '[]'],
+            'browsing_topics default allowlist' => ['browsing_topics', 'default'],
+            'attribution_reporting disabled' => ['attribution_reporting', '[]'],
+            'attribution_reporting default allowlist' => ['attribution_reporting', 'default'],
+        ];
+    }
+
     public function testPermissionsPolicyWithEmptyPolicies(): void
     {
         $config = $this->processYamlConfiguration(
