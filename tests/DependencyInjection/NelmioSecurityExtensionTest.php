@@ -562,6 +562,64 @@ final class NelmioSecurityExtensionTest extends TestCase
     }
 
     /**
+     * @dataProvider provideRedirectTargets
+     */
+    public function testAnAllowedHostCanLeaveOutItsSubdomains(string $target, bool $allowed): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'external_redirects' => [
+                    'abort' => true,
+                    'allow_list' => [
+                        'twitter.com',
+                        ['symfony.com' => ['subdomains' => false]],
+                        ['https://.example.org/path' => ['subdomains' => false]],
+                        ['host' => 'example.net', 'subdomains' => true],
+                    ],
+                ],
+            ],
+        ], $container);
+
+        $allowList = $container->getParameter('nelmio_security.external_redirects.allow_list');
+        $this->assertIsString($allowList);
+
+        $this->assertSame($allowed, (new AllowListBasedTargetValidator($allowList))->isTargetAllowed($target));
+    }
+
+    public static function provideRedirectTargets(): iterable
+    {
+        yield 'a host allowed with its subdomains' => ['https://twitter.com/', true];
+        yield 'a subdomain of a host allowed with its subdomains' => ['https://api.twitter.com/', true];
+        yield 'a host allowed without its subdomains' => ['https://symfony.com/', true];
+        yield 'a subdomain of a host allowed without its subdomains' => ['https://www.symfony.com/', false];
+        yield 'a deeper subdomain of a host allowed without its subdomains' => ['https://a.b.symfony.com/', false];
+        yield 'the host of a URL allowed without its subdomains' => ['https://example.org/', true];
+        yield 'a subdomain of the host of a URL allowed without its subdomains' => ['https://www.example.org/', false];
+        yield 'the host key allowing the subdomains' => ['https://www.example.net/', true];
+        yield 'a host not listed' => ['https://example.com/', false];
+    }
+
+    public function testTheAllowedHostsKeepTheirPatternWhenAllAllowTheirSubdomains(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'external_redirects' => [
+                    'abort' => true,
+                    'allow_list' => ['twitter.com', ['symfony.com' => ['subdomains' => true]], ['host' => 'example.org']],
+                ],
+            ],
+        ], $container);
+
+        $this->assertContainerWithParameterValue(
+            $container,
+            'nelmio_security.external_redirects.allow_list',
+            '(?:.*\.twitter\.com|.*\.symfony\.com|.*\.example\.org|twitter\.com|symfony\.com|example\.org)'
+        );
+    }
+
+    /**
      * @dataProvider provideHstsMaxAges
      */
     public function testTheForcedSslListenerOnlySendsHstsWithAMaxAge(?int $maxAge, bool $hsts): void
