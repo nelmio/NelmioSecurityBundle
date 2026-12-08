@@ -76,6 +76,13 @@ proxy or a CDN. Skip those checks with ``--ignore``, by identifier or by group:
 
     $ php bin/console nelmio:security:check --ignore=hsts --ignore=corp.missing
 
+.. caution::
+
+    Ignoring ``xss_protection.enabled``, the ``xss_protection`` group or ``framing.allow_from`` is
+    deprecated since 3.10. These checks look at the ``xss_protection`` option and the ``ALLOW-FROM``
+    value of ``clickjacking``, both deprecated: 4.0 removes them, and refuses to ignore a check it does
+    not know. Fix what they report, then remove these ``--ignore`` options.
+
 The command fails when a finding reaches the level of ``--fail-on``: ``error``, ``warning``
 (the default), ``info``, or ``none`` to never fail. Its exit code is ``0`` when it passes, ``1``
 when it fails, and ``2`` when an option is invalid: an unknown ``--format`` or ``--fail-on``
