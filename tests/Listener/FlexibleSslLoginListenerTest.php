@@ -112,7 +112,7 @@ class FlexibleSslLoginListenerTest extends ListenerTestCase
     }
 
     /**
-     * @return list<string>
+     * @return array<int, string>
      */
     private function getCookieNames(Response $response): array
     {
