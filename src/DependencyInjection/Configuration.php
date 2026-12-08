@@ -365,6 +365,17 @@ final class Configuration implements ConfigurationInterface
                     ->end();
             } elseif (\in_array($type, [DirectiveSet::TYPE_URI_REFERENCE, DirectiveSet::TYPE_REPORTING_GROUP], true)) {
                 $children->scalarNode($name)
+                    ->validate()
+                        // Up to 3.9, true sent the directive without a value
+                        ->ifTrue(static function ($v): bool {
+                            return true === $v;
+                        })
+                        ->then(static function ($v) use ($reportOrEnforce, $name) {
+                            trigger_deprecation('nelmio/security-bundle', '3.10.0', 'Setting the "nelmio_security.csp.%s.%s" option to true, which sends the directive without a value, is deprecated and will not be accepted anymore in 4.0: set it to the name of a reporting endpoint.', $reportOrEnforce, $name);
+
+                            return $v;
+                        })
+                    ->end()
                     ->end();
             } else {
                 $directiveNode = $children->arrayNode($name);
