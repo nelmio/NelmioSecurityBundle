@@ -1120,18 +1120,69 @@ class DirectiveSetTest extends TestCase
         $this->assertStringContainsString('The "plugin-types" CSP directive is deprecated', $deprecations[0]);
     }
 
-    public function testNoDeprecationWhenADeprecatedDirectiveIsLeftEmptyOrRead(): void
+    /**
+     * 4.0 refuses the name of a removed directive, whatever the call: clearing or reading one must
+     * be reported as well, or the code doing it breaks on 4.0 without a warning.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideCallsClearingOrReadingADeprecatedDirective
+     */
+    public function testClearingOrReadingADeprecatedDirectiveIsDeprecated(string $name, string $call, string $reason): void
+    {
+        $directiveSet = new DirectiveSet();
+        $result = null;
+
+        $deprecations = $this->collectDeprecations(static function () use ($directiveSet, $name, $call, &$result): void {
+            if ('get' === $call) {
+                $result = $directiveSet->getDirective($name);
+            } elseif ('set false' === $call) {
+                // Not in the documented types, but what turns a directive without value off
+                // @phpstan-ignore argument.type
+                $directiveSet->setDirective($name, false);
+            } else {
+                $directiveSet->setDirective($name, '');
+            }
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: The "%s" CSP directive is deprecated and will be removed in 4.0: %s.', $name, $reason),
+        ], $deprecations);
+        // The behavior does not change until the removal
+        $this->assertSame('get' === $call ? '' : null, $result);
+        $this->assertSame('', $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideCallsClearingOrReadingADeprecatedDirective(): iterable
+    {
+        $pluginTypes = 'it was removed from the Content Security Policy specification and browsers ignore it, use "object-src" to restrict plugins';
+        $prefetchSrc = 'it was removed from the Content Security Policy specification before browsers implemented it';
+        $blockAllMixedContent = 'it is obsolete and browsers block or upgrade mixed content on their own, use "upgrade-insecure-requests"';
+
+        yield 'plugin-types cleared' => ['plugin-types', 'set empty', $pluginTypes];
+        yield 'plugin-types read' => ['plugin-types', 'get', $pluginTypes];
+        yield 'prefetch-src cleared' => ['prefetch-src', 'set empty', $prefetchSrc];
+        yield 'prefetch-src read' => ['prefetch-src', 'get', $prefetchSrc];
+        yield 'block-all-mixed-content set to false' => ['block-all-mixed-content', 'set false', $blockAllMixedContent];
+        yield 'block-all-mixed-content cleared' => ['block-all-mixed-content', 'set empty', $blockAllMixedContent];
+        yield 'block-all-mixed-content read' => ['block-all-mixed-content', 'get', $blockAllMixedContent];
+    }
+
+    public function testNoDeprecationForTheDirectivesThatStay(): void
     {
         $directiveSet = new DirectiveSet();
 
         $this->assertSame([], $this->collectDeprecations(static function () use ($directiveSet): void {
-            $directiveSet->setDirective('plugin-types', '');
-            $directiveSet->setDirective('prefetch-src', '');
-            $directiveSet->setDirective('block-all-mixed-content', '');
             $directiveSet->setDirective('upgrade-insecure-requests', true);
-            $directiveSet->getDirective('plugin-types');
             $directiveSet->setDirective('object-src', "'none'");
+            $directiveSet->setDirective('script-src', '');
+            $directiveSet->getDirective('object-src');
+            $directiveSet->getDirective('script-src');
         }));
+        $this->assertSame("upgrade-insecure-requests; object-src 'none'", $directiveSet->buildHeaderValue(new Request()));
     }
 
     /**
