@@ -15,9 +15,11 @@ namespace Nelmio\SecurityBundle\Tests\Listener;
 
 use Nelmio\SecurityBundle\EventListener\ClickjackingListener;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\KernelEvents;
 
 class ClickjackingListenerTest extends ListenerTestCase
 {
@@ -177,6 +179,7 @@ class ClickjackingListenerTest extends ListenerTestCase
 
         yield 'pattern with the directory' => [$wholePath, '/shop/admin/users', '/shop/index.php', 'DENY'];
         yield 'pattern with the directory, another path' => [$wholePath, '/shop/public', '/shop/index.php', null];
+        yield 'pattern with the directory and a query string' => [$wholePath, '/shop/admin/users?a=b', '/shop/index.php', 'DENY'];
     }
 
     /**
@@ -240,6 +243,17 @@ class ClickjackingListenerTest extends ListenerTestCase
         yield [['^/message/write' => ['header' => 'DENY']], '/message/write?to=1', 'DENY'];
         yield [['^/message/write' => ['header' => 'DENY']], '/message/read?next=/message/write', null];
         yield [['^/local/' => ['header' => 'SAMEORIGIN']], '/local/page?x=1', 'SAMEORIGIN'];
+    }
+
+    public function testTheHeaderIsSetWhenTheResponseIsDispatched(): void
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->listener);
+        $response = new Response();
+
+        $dispatcher->dispatch($this->createResponseEvent(Request::create('/test'), true, $response), KernelEvents::RESPONSE);
+
+        $this->assertSame('DENY', $response->headers->get('X-Frame-Options'));
     }
 
     public function testClickjackingSkipsSubReqs(): void

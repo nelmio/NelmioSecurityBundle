@@ -212,6 +212,32 @@ class ReportTest extends TestCase
         yield 'long value cut inside a character' => ['a'.str_repeat('é', 5000), 'a'.str_repeat('é', 4095)];
     }
 
+    /**
+     * A number sent as a string is read when it only holds digits, and is short enough to fit an integer
+     * on every platform.
+     */
+    #[DataProvider('provideNumbersSentAsStrings')]
+    public function testFromRequestReadsANumberSentAsAString(string $value, ?int $expected): void
+    {
+        $report = Report::fromRequest(self::createReportUriRequest(['blocked-uri' => 'self', 'line-number' => $value]));
+
+        $this->assertSame($expected, $report->getData()['line-number'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, int|null}>
+     */
+    public static function provideNumbersSentAsStrings(): iterable
+    {
+        yield 'digits' => ['12', 12];
+        yield 'nine digits' => ['123456789', 123456789];
+        yield 'ten digits' => ['1234567890', null];
+        yield 'digits followed by a letter' => ['12a', null];
+        yield 'letters only' => ['abc', null];
+        yield 'empty' => ['', null];
+        yield 'negative' => ['-1', null];
+    }
+
     public function testFromRequestUsesTheViolatedDirectiveWhenTheEffectiveOneIsMissing(): void
     {
         $report = Report::fromRequest(new Request([], [], [], [], [], [], json_encode([
