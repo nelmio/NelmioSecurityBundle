@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\DependencyInjection;
 
 use Nelmio\SecurityBundle\Command\SecurityCheckCommand;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\ConfigurationDirectiveSetBuilder;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputer;
@@ -233,8 +234,29 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition('nelmio_security.ua_parser'));
         $this->assertFalse($container->hasDefinition('nelmio_security.ua_parser.ua_php'));
         $this->assertFalse($container->hasDefinition('nelmio_security.ua_parser.ua_php.provider'));
-        $this->assertSame([], $container->getDefinition('nelmio_security.policy_manager')->getArguments());
+        $this->assertFalse($container->hasDefinition('nelmio_security.policy_manager'));
         $this->assertSame([], $container->getDefinition('nelmio_security.csp_report.filter.noise_detector_browser_bugs')->getArguments());
+    }
+
+    public function testTheDirectiveSetBuildersAreBuiltFromTheConfiguration(): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([
+            [
+                'csp' => [
+                    'enforce' => ['default-src' => ['self']],
+                    'report' => ['script-src' => ['self']],
+                ],
+            ],
+        ], $container);
+
+        foreach (['enforce', 'report'] as $kind) {
+            $definition = $container->getDefinition('nelmio_security.directive_set_builder.'.$kind);
+            $this->assertSame([ConfigurationDirectiveSetBuilder::class, 'create'], $definition->getFactory(), $kind);
+            $this->assertCount(2, $definition->getArguments(), $kind);
+            $this->assertIsArray($definition->getArgument(0), $kind);
+            $this->assertSame($kind, $definition->getArgument(1), $kind);
+        }
     }
 
     public function testLoadClickJacking(): void

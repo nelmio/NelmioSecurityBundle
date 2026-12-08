@@ -59,8 +59,8 @@ final class NelmioSecurityExtension extends Extension
 
             $cspConfig = $config['csp'];
 
-            $enforceDefinition = $this->createDirectiveSetBuilder($container, $cspConfig, 'enforce');
-            $reportDefinition = $this->createDirectiveSetBuilder($container, $cspConfig, 'report');
+            $enforceDefinition = $this->createDirectiveSetBuilder($cspConfig, 'enforce');
+            $reportDefinition = $this->createDirectiveSetBuilder($cspConfig, 'report');
 
             $container->addDefinitions([
                 'nelmio_security.directive_set_builder.report' => $reportDefinition,
@@ -243,13 +243,13 @@ final class NelmioSecurityExtension extends Extension
      *
      * @phpstan-param 'enforce'|'report' $type
      */
-    private function createDirectiveSetBuilder(ContainerBuilder $container, array $config, string $type): Definition
+    private function createDirectiveSetBuilder(array $config, string $type): Definition
     {
         $builderDefinition = new Definition(DirectiveSetBuilderInterface::class);
 
         $builderDefinition->setFactory([ConfigurationDirectiveSetBuilder::class, 'create']);
 
-        $builderDefinition->setArguments([$container->getDefinition('nelmio_security.policy_manager'), $config, $type]);
+        $builderDefinition->setArguments([$config, $type]);
 
         return $builderDefinition;
     }

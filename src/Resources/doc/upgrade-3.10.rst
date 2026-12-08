@@ -97,8 +97,14 @@ Content Security Policy
 * The user agent parsers, which only served ``browser_adaptive``, are deprecated: the classes of the
   ``Nelmio\SecurityBundle\UserAgent`` namespace (``UserAgentParser``, ``UserAgentParserInterface``,
   ``UAFamilyParser``, ``UAFamilyParserInterface`` and ``PsrCacheUAFamilyParser``), the
-  ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the argument of the
-  ``PolicyManager`` constructor. Remove the parser you declared for ``browser_adaptive.parser``.
+  ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the
+  ``PolicyManager`` class (see below). Remove the parser you declared for ``browser_adaptive.parser``.
+* The ``PolicyManager`` class and the ``nelmio_security.policy_manager`` service are deprecated: every
+  browser gets the whole policy, so there is nothing left to choose. If you build a policy yourself,
+  leave the policy manager out: ``new DirectiveSet()``, ``DirectiveSet::fromConfig($config, $kind)``,
+  ``new ConfigurationDirectiveSetBuilder($config, $kind)`` and
+  ``ConfigurationDirectiveSetBuilder::create($config, $kind)``. Passing one as their first argument is
+  deprecated.
 * Passing a user agent parser to ``BrowserBugsNoiseDetector`` is deprecated, and so is the
   ``nelmio_security.ua_parser.ua_php.provider`` service: they only served to recognize the reports of
   Firefox 48 and older. 4.0 no longer requires ``ua-parser/uap-php``: if your application uses it,

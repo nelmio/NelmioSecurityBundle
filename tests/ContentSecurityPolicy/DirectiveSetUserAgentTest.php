@@ -14,12 +14,11 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
-class PolicyManagerTest extends TestCase
+final class DirectiveSetUserAgentTest extends TestCase
 {
     private const UA_CHROME = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
     private const UA_FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0';
@@ -53,7 +52,7 @@ class PolicyManagerTest extends TestCase
     #[DataProvider('provideUserAgents')]
     public function testEveryClientGetsTheWholePolicy(?string $userAgent): void
     {
-        $this->assertSame(self::FULL_POLICY, $this->buildPolicy(new PolicyManager(), $userAgent));
+        $this->assertSame(self::FULL_POLICY, $this->buildPolicy($userAgent));
     }
 
     public static function provideUserAgents(): array
@@ -73,9 +72,9 @@ class PolicyManagerTest extends TestCase
     /**
      * @param array<string, string|true> $directives
      */
-    private function buildPolicy(PolicyManager $policyManager, ?string $userAgent, array $directives = self::DIRECTIVES): string
+    private function buildPolicy(?string $userAgent, array $directives = self::DIRECTIVES): string
     {
-        $directiveSet = new DirectiveSet($policyManager);
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives($directives);
 
         $request = Request::create('/');

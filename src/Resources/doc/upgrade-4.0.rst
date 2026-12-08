@@ -35,7 +35,11 @@ Content Security Policy
   ``UserAgentParserInterface``, ``UAFamilyParser``, ``UAFamilyParserInterface`` and
   ``PsrCacheUAFamilyParser``. A parser declared for ``browser_adaptive.parser`` can be removed as well.
 * The ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services have been removed.
-* The constructor of ``PolicyManager`` has no argument any more.
+* The ``PolicyManager`` class and the ``nelmio_security.policy_manager`` service, deprecated since 3.10, have
+  been removed. ``DirectiveSet`` and ``ConfigurationDirectiveSetBuilder`` no longer take a policy manager:
+  ``new DirectiveSet()``, ``DirectiveSet::fromConfig($config, $kind)``,
+  ``new ConfigurationDirectiveSetBuilder($config, $kind)`` and
+  ``ConfigurationDirectiveSetBuilder::create($config, $kind)``.
 * The ``nelmio_security.ua_parser.ua_php.provider`` service has been removed, and the constructor of
   ``BrowserBugsNoiseDetector`` has no argument any more: passing a user agent parser, deprecated since
   3.10, is no longer possible. The ``browser_bugs`` filter no longer recognizes the false positives of

@@ -103,12 +103,6 @@ final class DirectiveSet
      */
     private array $directiveValues = [];
     private bool $level1Fallback = true;
-    private PolicyManager $policyManager;
-
-    public function __construct(PolicyManager $policyManager)
-    {
-        $this->policyManager = $policyManager;
-    }
 
     public function setLevel1Fallback(bool $bool): void
     {
@@ -169,12 +163,7 @@ final class DirectiveSet
 
         $signatures = $this->normalizeSignatures($signatures);
 
-        $availableDirectives = $this->policyManager->getAvailableDirective($request);
-
         foreach ($this->directiveValues as $name => $value) {
-            if (!\in_array($name, $availableDirectives, true)) {
-                continue;
-            }
             if (true === $value) {
                 $policy[] = $name;
             } elseif (isset($signatures[$name])) {
@@ -219,9 +208,9 @@ final class DirectiveSet
      * } $config
      * @phpstan-param 'enforce'|'report' $kind
      */
-    public static function fromConfig(PolicyManager $policyManager, array $config, string $kind): self
+    public static function fromConfig(array $config, string $kind): self
     {
-        $directiveSet = new self($policyManager);
+        $directiveSet = new self();
         // a policy left out of the configuration keeps the default fallback for the directives added at runtime
         $directiveSet->setLevel1Fallback(isset($config[$kind]) ? $config[$kind]['level1_fallback'] : true);
 
