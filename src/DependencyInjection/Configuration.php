@@ -48,6 +48,7 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  *             log_level: string,
  *             filters: array{domains: bool, schemes: bool, browser_bugs: bool, injected_scripts: bool},
  *             dismiss: array<string, list<string>>,
+ *             known_fields_only: bool,
  *         },
  *         compat_headers: bool,
  *         report_logger_service: string,
@@ -178,6 +179,10 @@ final class Configuration implements ConfigurationInterface
                                 ->booleanNode('browser_bugs')->defaultTrue()->end()
                                 ->booleanNode('injected_scripts')->defaultTrue()->end()
                             ->end()
+                        ->end()
+                        ->booleanNode('known_fields_only')
+                            ->info('Whether a report only keeps the fields the specification defines, with their expected type, and values of at most 8192 bytes, as it always does in 4.0')
+                            ->defaultFalse()
                         ->end()
                         ->arrayNode('dismiss')
                             ->normalizeKeys(false)

@@ -93,10 +93,32 @@ CSP violations (``Report::MAX_REPORTS_PER_REQUEST``), far more than the batch of
 following ones are ignored. Limit the size of the request body and the rate of the requests on your web
 server as you would for any public endpoint.
 
+A report sent to ``report-uri`` is kept as the client sent it, with any field it holds, whatever its
+size and structure, and all of it reaches the log context and the ``ReportEvent`` listeners. Set
+``known_fields_only`` to keep the fields the specification defines only (``document-uri``, ``referrer``,
+``blocked-uri``, ``effective-directive``, ``violated-directive``, ``original-policy``, ``disposition``,
+``script-sample``, ``source-file``, ``status-code``, ``line-number`` and ``column-number``), when they
+have the expected type, with values cut at 8192 bytes:
+
+.. code-block:: yaml
+
+    # config/packages/nelmio_security.yaml
+    nelmio_security:
+        csp:
+            report_endpoint:
+                known_fields_only: true
+
+.. versionadded:: 3.10
+
+    The ``known_fields_only`` option was introduced in 3.10. Leaving it off is deprecated once a report
+    holds something the option would drop or cut: 4.0 always reduces the reports this way, and removes
+    the option. The reports of the Reporting API are always reduced.
+
 To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
 formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
 one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single
-Reporting API report.
+Reporting API report. Pass ``true`` as their second argument to the first two to keep the known fields
+only, as ``known_fields_only`` does.
 
 This part of the configuration helps to filter noise collected by this endpoint:
 

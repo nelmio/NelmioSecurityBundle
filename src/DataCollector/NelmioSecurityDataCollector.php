@@ -706,7 +706,8 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         }
 
         try {
-            $reports = Report::allFromRequest($request);
+            // the panel only shows known fields
+            $reports = Report::allFromRequest($request, true);
         } catch (ExceptionInterface $e) {
             return ['error' => $e->getMessage(), 'items' => []];
         }

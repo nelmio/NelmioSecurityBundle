@@ -27,9 +27,14 @@ final class ContentSecurityPolicyController
     private Logger $logger;
     private Filter $filter;
     private EventDispatcherInterface $dispatcher;
+    private bool $knownFieldsOnly;
 
-    public function __construct(Logger $logger, EventDispatcherInterface $dispatcher, Filter $filter)
+    /**
+     * @param bool $knownFieldsOnly whether the reports only keep the fields the specification defines, as they always do in 4.0, where this argument is removed
+     */
+    public function __construct(Logger $logger, EventDispatcherInterface $dispatcher, Filter $filter, bool $knownFieldsOnly = false)
     {
+        $this->knownFieldsOnly = $knownFieldsOnly;
         $this->logger = $logger;
         $this->filter = $filter;
         $this->dispatcher = $dispatcher;
@@ -38,7 +43,7 @@ final class ContentSecurityPolicyController
     public function indexAction(Request $request): Response
     {
         try {
-            $reports = Report::allFromRequest($request);
+            $reports = Report::allFromRequest($request, $this->knownFieldsOnly);
         } catch (ExceptionInterface $e) {
             $this->logger->getLogger()->notice($e->getMessage());
 
