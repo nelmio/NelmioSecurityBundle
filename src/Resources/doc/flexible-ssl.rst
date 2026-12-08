@@ -53,7 +53,9 @@ new insecure cookie (``flexible_ssl.cookie_name``, defaults to ``auth``) once a
 user logs in. That way, if any page is accessed insecurely by a logged in user,
 they are redirected to the secure version of the page, and their session is then
 visible to the framework. This cookie is not secure, so that it reaches the pages
-served over HTTP, but it is ``HttpOnly``: scripts cannot read it.
+served over HTTP, but it is ``HttpOnly``: scripts cannot read it. Before 3.9.1
+it was not ``HttpOnly``: a script that read this cookie to know whether the user
+is logged in no longer sees it, and needs another signal from your application.
 
 Enabling the ``flexible_ssl`` option of the NelmioSecurityBundle will make sure
 that logged-in users are always seeing secure pages, and it will make sure
