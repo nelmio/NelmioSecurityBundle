@@ -73,6 +73,55 @@ final class ConfigurationCheckerTest extends TestCase
     }
 
     /**
+     * ALLOW-FROM is deprecated since 3.10: the configuration reports it, and 4.0 refuses it.
+     *
+     * @group legacy
+     *
+     * @dataProvider provideAllowFromDeviations
+     *
+     * @param array<string, mixed> $config
+     * @param list<string>         $expected
+     */
+    public function testDeviationFromTheBaselineWithAllowFrom(array $config, array $expected): void
+    {
+        $findings = null;
+        $deprecations = [];
+        $previousHandler = set_error_handler(static function (int $type, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previousHandler): bool {
+            if (\E_USER_DEPRECATED === $type) {
+                $deprecations[] = $message;
+
+                return true;
+            }
+
+            return null !== $previousHandler && false !== $previousHandler($type, $message, $file, $line);
+        });
+
+        try {
+            $findings = $this->check($config, self::SESSION);
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame($expected, $findings);
+        self::assertCount(1, $deprecations);
+        self::assertStringContainsString('"ALLOW-FROM https://partner.example.com" of a "nelmio_security.clickjacking.paths" option is deprecated', $deprecations[0]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function provideAllowFromDeviations(): iterable
+    {
+        $withoutFrameAncestors = self::baseline();
+        $withoutFrameAncestors['csp']['enforce']['frame-ancestors'] = [];
+
+        yield 'ALLOW-FROM without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'DENY']]]), ['framing.allow_from']];
+        yield 'ALLOW-FROM with frame-ancestors' => [self::baselineWith('clickjacking', ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'DENY']]), []];
+        yield 'ALLOW and ALLOW-FROM without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'ALLOW']]]), ['framing.allow_from']];
+        yield 'frame-ancestors open to any site, with ALLOW-FROM' => [array_replace(self::baselineWithFrameAncestors(['*']), ['clickjacking' => ['paths' => ['^/.*' => 'ALLOW-FROM https://partner.example.com']]]), ['framing.missing']];
+    }
+
+    /**
      * @return iterable<string, array{array<string, mixed>, array<string, mixed>|null, list<string>}>
      */
     public static function provideDeviations(): iterable
@@ -104,20 +153,16 @@ final class ConfigurationCheckerTest extends TestCase
         yield 'neither clickjacking nor frame-ancestors' => [$withoutFrameAncestors, self::SESSION, ['framing.missing']];
         yield 'frame-ancestors reported only' => [$reportedFrameAncestors, self::SESSION, ['framing.missing']];
         yield 'clickjacking without paths' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => []]]), self::SESSION, ['framing.missing']];
-        yield 'ALLOW-FROM without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'DENY']]]), self::SESSION, ['framing.allow_from']];
-        yield 'ALLOW-FROM with frame-ancestors' => [self::baselineWith('clickjacking', ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'DENY']]), self::SESSION, []];
         yield 'ALLOW for every path without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/.*' => 'ALLOW']]]), self::SESSION, ['framing.missing']];
         yield 'only ALLOW rules without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW', '^/widget' => 'ALLOW']]]), self::SESSION, ['framing.missing']];
         yield 'only ALLOW rules with frame-ancestors' => [self::baselineWith('clickjacking', ['paths' => ['^/.*' => 'ALLOW']]), self::SESSION, []];
         yield 'ALLOW before DENY without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW', '^/.*' => 'DENY']]]), self::SESSION, []];
         yield 'ALLOW before SAMEORIGIN without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW', '^/.*' => 'SAMEORIGIN']]]), self::SESSION, []];
-        yield 'ALLOW and ALLOW-FROM without frame-ancestors' => [array_replace($withoutFrameAncestors, ['clickjacking' => ['paths' => ['^/embed' => 'ALLOW-FROM https://partner.example.com', '^/.*' => 'ALLOW']]]), self::SESSION, ['framing.allow_from']];
         yield 'frame-ancestors open to any site' => [self::baselineWithFrameAncestors(['*']), self::SESSION, ['framing.missing']];
         yield 'frame-ancestors open to any site, next to another source' => [self::baselineWithFrameAncestors(['self', '*']), self::SESSION, ['framing.missing']];
         yield 'frame-ancestors open to any HTTPS site' => [self::baselineWithFrameAncestors(['https:']), self::SESSION, ['framing.missing']];
         yield 'frame-ancestors open to any HTTP site' => [self::baselineWithFrameAncestors(['HTTP:']), self::SESSION, ['framing.missing']];
         yield 'frame-ancestors open to any site, without clickjacking' => [array_replace(self::baselineWithFrameAncestors(['*']), ['clickjacking' => ['paths' => []]]), self::SESSION, ['framing.missing']];
-        yield 'frame-ancestors open to any site, with ALLOW-FROM' => [array_replace(self::baselineWithFrameAncestors(['*']), ['clickjacking' => ['paths' => ['^/.*' => 'ALLOW-FROM https://partner.example.com']]]), self::SESSION, ['framing.missing']];
         yield 'frame-ancestors open to the subdomains of a site' => [self::baselineWithFrameAncestors(['https://*.example.com']), self::SESSION, []];
         yield 'frame-ancestors set to self' => [self::baselineWithFrameAncestors(['self']), self::SESSION, []];
         yield 'catch-all clickjacking rule first' => [self::baselineWith('clickjacking', ['paths' => ['^/.*' => 'DENY', '^/embed' => 'SAMEORIGIN', '^/widget' => 'ALLOW']]), self::SESSION, ['framing.unreachable_rule']];
@@ -301,6 +346,9 @@ final class ConfigurationCheckerTest extends TestCase
     {
         $covered = ['xss_protection.enabled'];
         foreach (self::provideDeviations() as [, , $expected]) {
+            $covered = array_merge($covered, $expected);
+        }
+        foreach (self::provideAllowFromDeviations() as [, $expected]) {
             $covered = array_merge($covered, $expected);
         }
 

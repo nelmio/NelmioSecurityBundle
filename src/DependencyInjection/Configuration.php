@@ -577,6 +577,16 @@ final class Configuration implements ConfigurationInterface
                             })
                             ->thenInvalid('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url], got: %s')
                         ->end()
+                        ->validate()
+                            // Up to 3.10, ALLOW-FROM is sent as configured, and browsers ignore the header
+                            ->always(static function (array $v): array {
+                                if (isset($v['header']) && \is_string($v['header']) && 0 === strpos($v['header'], 'ALLOW-FROM')) {
+                                    trigger_deprecation('nelmio/security-bundle', '3.10.0', 'The value %s of a "nelmio_security.clickjacking.paths" option is deprecated and will not be accepted anymore in 4.0: browsers ignore "ALLOW-FROM", so any site can display these pages in a frame. Use "ALLOW" there, and list the sites allowed to frame them in the "frame-ancestors" directive of the Content Security Policy.', json_encode($v['header'], \JSON_UNESCAPED_SLASHES | \JSON_PARTIAL_OUTPUT_ON_ERROR));
+                                }
+
+                                return $v;
+                            })
+                        ->end()
                         ->children()
                             ->scalarNode('header')->defaultValue('DENY')->end()
                         ->end()

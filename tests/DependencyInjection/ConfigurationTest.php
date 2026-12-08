@@ -1165,20 +1165,69 @@ class ConfigurationTest extends TestCase
 
     public function testClickjackingNormalizesHeaderCase(): void
     {
-        $config = $this->processYamlConfiguration(
-            "clickjacking:\n".
-            "  paths:\n".
-            "    '^/a': sameorigin\n".
-            "    '^/b': { header: 'ALLOW-FROM https://example.com' }\n".
-            "    '^/c': ''\n"
-        );
+        $config = null;
 
+        $this->assertSame([], $this->collectDeprecations(function () use (&$config): void {
+            $config = $this->processYamlConfiguration(
+                "clickjacking:\n".
+                "  paths:\n".
+                "    '^/a': sameorigin\n".
+                "    '^/b': { header: 'allow' }\n".
+                "    '^/c': ''\n".
+                "    '^/d': deny\n"
+            );
+        }));
+
+        $this->assertIsArray($config);
         $this->assertIsArray($config['clickjacking']);
         $this->assertSame([
             '^/a' => ['header' => 'SAMEORIGIN'],
-            '^/b' => ['header' => 'ALLOW-FROM https://example.com'],
+            '^/b' => ['header' => 'ALLOW'],
             '^/c' => ['header' => 'DENY'],
+            '^/d' => ['header' => 'DENY'],
         ], $config['clickjacking']['paths']);
+    }
+
+    /**
+     * @group legacy
+     *
+     * @dataProvider provideAllowFromHeaders
+     */
+    public function testClickjackingAllowFromIsDeprecated(string $yamlHeader, string $header): void
+    {
+        $config = null;
+
+        $deprecations = $this->collectDeprecations(function () use ($yamlHeader, &$config): void {
+            $config = $this->processYamlConfiguration(
+                "clickjacking:\n".
+                "  paths:\n".
+                "    '^/embed': $yamlHeader\n".
+                "    '^/.*': DENY\n"
+            );
+        });
+
+        $this->assertSame([
+            \sprintf('Since nelmio/security-bundle 3.10.0: The value "%s" of a "nelmio_security.clickjacking.paths" option is deprecated and will not be accepted anymore in 4.0: browsers ignore "ALLOW-FROM", so any site can display these pages in a frame. Use "ALLOW" there, and list the sites allowed to frame them in the "frame-ancestors" directive of the Content Security Policy.', $header),
+        ], $deprecations);
+
+        // the header is still sent as configured until 4.0
+        $this->assertIsArray($config);
+        $this->assertIsArray($config['clickjacking']);
+        $this->assertSame([
+            '^/embed' => ['header' => $header],
+            '^/.*' => ['header' => 'DENY'],
+        ], $config['clickjacking']['paths']);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideAllowFromHeaders(): array
+    {
+        return [
+            'shorthand' => ["'ALLOW-FROM https://partner.example.com'", 'ALLOW-FROM https://partner.example.com'],
+            'header key' => ["{ header: 'ALLOW-FROM https://partner.example.com' }", 'ALLOW-FROM https://partner.example.com'],
+        ];
     }
 
     public function testPermissionsPolicyWithAllValidValues(): void

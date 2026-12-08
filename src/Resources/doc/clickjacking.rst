@@ -16,7 +16,7 @@ Value           Effect
 ==============  ===================================================================================
 ``DENY``        No site can display the page in a frame, yours included
 ``SAMEORIGIN``  Only pages of the same origin can display it in a frame; other sites cannot
-``ALLOW-FROM``  Current browsers ignore it: any site can display the page in a frame
+``ALLOW-FROM``  Current browsers ignore it: any site can display the page in a frame (deprecated)
 ``ALLOW``       No header is sent: any site can display the page in a frame, and nothing protects it
 ==============  ===================================================================================
 
@@ -42,6 +42,12 @@ One more option is ``ALLOW-FROM uri``, where ``uri`` can be any origin URL, from
 by current browsers: to specify exactly which domains can embed your site, use the
 ``frame-ancestors`` directive of the :doc:`Content Security Policy </content-security-policy>` instead.
 
+.. caution::
+
+    ``ALLOW-FROM`` is deprecated since 3.10, and 4.0 no longer accepts it. Browsers ignore the header
+    then, so any site can display these pages in a frame. Set these paths to ``ALLOW``, and list the
+    sites allowed to frame them in ``frame-ancestors``.
+
 Default configuration (deny everything):
 
 .. code-block:: yaml
@@ -63,7 +69,6 @@ Allow list configuration (deny all but a few URLs):
         clickjacking:
             paths:
                 '^/iframes/': ALLOW
-                '^/business/': 'ALLOW-FROM https://biz.example.org'
                 '^/local/': SAMEORIGIN
                 '^/.*': DENY
             content_types: []
