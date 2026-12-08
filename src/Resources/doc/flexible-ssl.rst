@@ -52,7 +52,8 @@ their browser will not send the session cookie. To fix this, this bundle sets a
 new insecure cookie (``flexible_ssl.cookie_name``, defaults to ``auth``) once a
 user logs in. That way, if any page is accessed insecurely by a logged in user,
 they are redirected to the secure version of the page, and their session is then
-visible to the framework.
+visible to the framework. This cookie is not secure, so that it reaches the pages
+served over HTTP, but it is ``HttpOnly``: scripts cannot read it.
 
 Enabling the ``flexible_ssl`` option of the NelmioSecurityBundle will make sure
 that logged-in users are always seeing secure pages, and it will make sure

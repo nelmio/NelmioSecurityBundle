@@ -73,7 +73,8 @@ final class FlexibleSslListener
         }
 
         if (null === $e->getRequest()->cookies->get($this->cookieName)) {
-            // set the auth cookie
+            // set the auth cookie: not secure, as it must reach the pages served over HTTP to have them
+            // redirect to HTTPS, but hidden from scripts, which have no use for it
             $response->headers->setCookie(new Cookie(
                 $this->cookieName,
                 '1',
@@ -81,7 +82,7 @@ final class FlexibleSslListener
                 '/',
                 null,
                 false,
-                false,
+                true,
                 false,
                 Cookie::SAMESITE_LAX
             ));
