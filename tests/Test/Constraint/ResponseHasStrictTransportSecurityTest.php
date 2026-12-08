@@ -146,6 +146,8 @@ final class ResponseHasStrictTransportSecurityTest extends TestCase
         yield 'zero expected, a day sent' => ['max-age=86400', 8];
         yield 'another directive that ends with the name' => ['x-max-age=31536000; max-age=0', 31536000];
         yield 'not a number' => ['max-age=31536000x', 31536000];
+        yield 'a second equals sign' => ['max-age=31536000=1', 31536000];
+        yield 'a closing quote without an opening one' => ['max-age=131536000"', 31536000];
     }
 
     /**
@@ -173,6 +175,7 @@ final class ResponseHasStrictTransportSecurityTest extends TestCase
         yield 'with spaces around' => [' max-age = 31536000 ; includeSubDomains', 31536000];
         yield 'quoted' => ['max-age="31536000"', 31536000];
         yield 'name in another case' => ['Max-Age=31536000', 31536000];
+        yield 'after an empty directive' => ['includeSubDomains;; max-age=31536000', 31536000];
     }
 
     /**

@@ -258,6 +258,8 @@ final class ResponseHasContentSecurityPolicyTest extends TestCase
         yield 'without space after the separator' => ["default-src 'self';script-src 'self'", 'script-src'];
         yield 'with spaces around' => ["default-src 'self' ;  script-src   'self' ; ", 'script-src'];
         yield 'in another case' => ["default-src 'self'; Script-Src 'self'", 'script-src'];
+        yield 'required in another case' => ["default-src 'self'; script-src 'self'", 'Script-Src'];
+        yield 'after an empty directive' => ["default-src 'self';; script-src 'self'", 'script-src'];
     }
 
     /**
