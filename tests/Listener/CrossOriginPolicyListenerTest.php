@@ -51,7 +51,7 @@ class CrossOriginPolicyListenerTest extends ListenerTestCase
      *
      * @dataProvider provideEncodedPaths
      *
-     * @param array<string, array<string, string>> $paths
+     * @param array<string, array{coop: string}> $paths
      */
     public function testEncodedPathDoesNotEscapeTheRule(array $paths, string $uri, ?string $expectedCoop): void
     {
