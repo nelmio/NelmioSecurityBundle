@@ -42,6 +42,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 '%nelmio_security.signer.hash_algo%',
                 '%nelmio_security.signer.legacy_hash_algo%',
                 '%nelmio_security.signer.separator%',
+                '%nelmio_security.signer.accept_legacy_signatures%',
             ])
 
         ->alias(SignerInterface::class, 'nelmio_security.signer')
