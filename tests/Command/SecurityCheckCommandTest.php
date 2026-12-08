@@ -66,6 +66,33 @@ final class SecurityCheckCommandTest extends TestCase
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
         self::assertStringContainsString('[OK] No finding.', $tester->getDisplay());
+        self::assertStringNotContainsString('Errors:', $tester->getDisplay());
+    }
+
+    public function testTheTextReportListsTheFindingsUnderTheTitle(): void
+    {
+        $tester = $this->execute(self::withAnIncompleteIsolation(self::INFO_ONLY));
+
+        // The summary that follows is padded to the width of the terminal
+        $expected = <<<'TXT'
+
+NelmioSecurityBundle security headers check
+===========================================
+
+ Only the headers this bundle sends, and the session cookie, are checked.
+ Skip with --ignore the checks of the headers set by the web server, a proxy or a CDN.
+
+  INFO  isolation.incomplete
+   The path "^/embed" sends Cross-Origin-Embedder-Policy without Cross-Origin-Opener-Policy: same-origin, so its pages are not cross-origin isolated.
+   → Add coop: same-origin to this path if its pages need cross-origin isolation (SharedArrayBuffer, precise timers), otherwise COEP is not needed.
+
+  INFO  external_redirects.missing
+   Redirects to other sites are not checked: external_redirects is not configured.
+   → Set external_redirects.abort to true, or override to a route or a URL, and list the hosts the application redirects to in allow_list.
+
+TXT;
+
+        self::assertStringStartsWith($expected, $tester->getDisplay());
     }
 
     /**
@@ -118,6 +145,20 @@ final class SecurityCheckCommandTest extends TestCase
             'permissions_policy.missing',
             'corp.missing',
         ], self::ids($tester->getDisplay()));
+    }
+
+    public function testTheJsonFindingsStayAListWhenTheFirstOneIsIgnored(): void
+    {
+        $tester = $this->execute([], ['--format' => 'json', '--ignore' => ['hsts']]);
+
+        self::assertStringStartsWith("{\n    \"findings\": [\n        {\n            \"id\": \"nosniff.missing\",", $tester->getDisplay());
+    }
+
+    public function testTheJsonOutputLeavesTheSlashesUnescaped(): void
+    {
+        $tester = $this->execute(self::withAnIncompleteIsolation(self::INFO_ONLY), ['--format' => 'json']);
+
+        self::assertStringContainsString('"message": "The path \\"^/embed\\" sends Cross-Origin-Embedder-Policy', $tester->getDisplay());
     }
 
     public function testIgnoreDoesNotMatchAPartialName(): void
@@ -227,6 +268,23 @@ final class SecurityCheckCommandTest extends TestCase
         $tester->execute($options, ['decorated' => false, 'capture_stderr_separately' => $separateErrorOutput]);
 
         return $tester;
+    }
+
+    /**
+     * Sends Cross-Origin-Embedder-Policy without Cross-Origin-Opener-Policy on /embed: an isolation.incomplete info finding.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
+    private static function withAnIncompleteIsolation(array $config): array
+    {
+        $config['cross_origin_isolation'] = ['enabled' => true, 'paths' => [
+            '^/embed' => ['coep' => 'require-corp'],
+            '^/.*' => ['corp' => 'same-site'],
+        ]];
+
+        return $config;
     }
 
     /**
