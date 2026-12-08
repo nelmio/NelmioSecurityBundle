@@ -81,8 +81,12 @@ final class ClickjackingListener extends AbstractContentTypeRestrictableListener
             $currentPath = '/';
         }
 
+        // The router decodes the path: the rules are matched against the decoded path as well,
+        // otherwise an encoded character would move the request out of the rule written for its path
+        $decodedPath = rawurldecode($currentPath);
+
         foreach ($this->paths as $path => $options) {
-            if (1 === preg_match('{'.$path.'}i', $currentPath)) {
+            if (1 === preg_match('{'.$path.'}i', $currentPath) || ($decodedPath !== $currentPath && 1 === preg_match('{'.$path.'}i', $decodedPath))) {
                 if ('ALLOW' === $options['header']) {
                     $response->headers->remove('X-Frame-Options');
                 } else {

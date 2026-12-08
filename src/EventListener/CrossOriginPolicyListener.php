@@ -49,10 +49,21 @@ final class CrossOriginPolicyListener
 
         $request = $e->getRequest();
 
-        $currentPath = '' === $request->getRequestUri() ? '/' : $request->getRequestUri();
+        // The query string is left out: whoever builds the link controls it, and could use it to select a rule
+        $currentPath = $request->getRequestUri();
+        if (false !== $pos = strpos($currentPath, '?')) {
+            $currentPath = substr($currentPath, 0, $pos);
+        }
+        if ('' === $currentPath) {
+            $currentPath = '/';
+        }
+
+        // The router decodes the path: the rules are matched against the decoded path as well,
+        // otherwise an encoded character would move the request out of the rule written for its path
+        $decodedPath = rawurldecode($currentPath);
 
         foreach ($this->paths as $path => $options) {
-            if (1 === preg_match('{'.$path.'}i', $currentPath)) {
+            if (1 === preg_match('{'.$path.'}i', $currentPath) || ($decodedPath !== $currentPath && 1 === preg_match('{'.$path.'}i', $decodedPath))) {
                 $reportOnly = $options['report_only'] ?? false;
                 $reportTo = $options['report_to'] ?? null;
 
