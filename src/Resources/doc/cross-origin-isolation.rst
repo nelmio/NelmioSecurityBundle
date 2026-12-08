@@ -59,7 +59,7 @@ Strict isolation (required for SharedArrayBuffer):
                     coop: same-origin
                     corp: same-origin
 
-Path-based configuration with different policies:
+Path-based configuration with different policies (an empty ``paths`` list is refused):
 
 .. code-block:: yaml
 
@@ -134,6 +134,10 @@ Combine Report-Only with reporting endpoint (test and monitor):
     header. Declare it under ``nelmio_security.reporting_endpoints`` to have the bundle
     send that header, see :doc:`/csp-reporting`.
 
+    A ``report_to`` name holding a space, a quote, a backslash or a character that is not
+    printable ASCII is refused, and so is an empty one: the name is sent between quotes in the
+    header, where these characters end it or make browsers ignore the header.
+
 The first path matching the request applies. Only the headers set for that path are sent, and
 no header is added to redirect responses.
 
@@ -143,7 +147,10 @@ no header is added to redirect responses.
     string is chosen by whoever builds the link to your page, and must not decide which rule applies.
     A percent-encoded character of the path is matched decoded as well, as the router reads it: ``^/admin``
     applies to ``/%61dmin``. So is the path that follows the front controller when the URL names it:
-    ``^/admin`` applies to ``/index.php/admin``.
+    ``^/admin`` applies to ``/index.php/admin``, and to ``/shop/admin`` when the application is installed in
+    ``/shop``. A pattern written with percent-encoded characters, or with the directory (``^/shop/admin``),
+    still matches. Before 3.9.1 the patterns were matched against the URL as requested, query string
+    included: a pattern that relies on the query string no longer matches.
 
 Header descriptions:
 

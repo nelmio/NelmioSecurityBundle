@@ -941,6 +941,40 @@ class DirectiveSetTest extends TestCase
         ];
     }
 
+    /**
+     * 3.10 reports these calls too: 4.0 refuses the name whatever the call.
+     */
+    #[DataProvider('provideCallsClearingOrReadingARemovedDirective')]
+    public function testClearingOrReadingARemovedDirectiveIsRejected(string $name, string $call): void
+    {
+        $directiveSet = new DirectiveSet();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: '.$name);
+
+        if ('get' === $call) {
+            $directiveSet->getDirective($name);
+        } elseif ('set false' === $call) {
+            // @phpstan-ignore argument.type
+            $directiveSet->setDirective($name, false);
+        } else {
+            $directiveSet->setDirective($name, '');
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideCallsClearingOrReadingARemovedDirective(): iterable
+    {
+        foreach (['plugin-types', 'prefetch-src', 'block-all-mixed-content'] as $name) {
+            yield $name.' cleared' => [$name, 'set empty'];
+            yield $name.' read' => [$name, 'get'];
+        }
+
+        yield 'block-all-mixed-content set to false' => ['block-all-mixed-content', 'set false'];
+    }
+
     public function testRemovedDirectivesAreNotListed(): void
     {
         $names = DirectiveSet::getNames();

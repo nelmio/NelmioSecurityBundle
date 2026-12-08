@@ -33,7 +33,9 @@ Features
 --------
 
 Each feature is opt-in, is configured under the ``nelmio_security`` key, and has its own page. Each page
-starts with the attacks the feature protects against.
+starts with the attacks the feature protects against. The one exception is ``csp``, enabled by default
+for backward compatibility: it sends no header until you configure directives, and ``csp.enabled: false``
+turns it off.
 
 * :doc:`Content Security Policy </content-security-policy>`: tells the browser where the scripts, styles,
   frames and other resources of your pages may come from. Protects against cross-site scripting (XSS) and
