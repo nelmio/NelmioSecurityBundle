@@ -101,6 +101,42 @@ class ClickjackingListenerTest extends ListenerTestCase
     }
 
     /**
+     * The router decodes the path: an encoded character must not move the request to another rule.
+     *
+     * @dataProvider provideEncodedPaths
+     *
+     * @param array<string, array<string, string>> $paths
+     */
+    public function testEncodedPathDoesNotEscapeTheRule(array $paths, string $uri, ?string $expected): void
+    {
+        $listener = new ClickjackingListener($paths);
+        $response = $this->callListener($listener, $uri, true);
+
+        $this->assertSame($expected, $response->headers->get('X-Frame-Options'));
+    }
+
+    public static function provideEncodedPaths(): iterable
+    {
+        $protectedSection = ['^/admin' => ['header' => 'DENY']];
+
+        yield 'plain path' => [$protectedSection, '/admin/users', 'DENY'];
+        yield 'encoded letter' => [$protectedSection, '/%61dmin/users', 'DENY'];
+        yield 'encoded letter, lowercase hexadecimal' => [$protectedSection, '/adm%69n/users', 'DENY'];
+        yield 'another path' => [$protectedSection, '/public', null];
+        // the router does not decode twice: this is not the path of the protected section
+        yield 'path encoded twice' => [$protectedSection, '/%2561dmin/users', null];
+        yield 'encoded query string' => [$protectedSection, '/public%3F/admin', null];
+
+        $encodedPattern = ['^/caf%C3%A9' => ['header' => 'SAMEORIGIN'], '^/' => ['header' => 'DENY']];
+
+        yield 'a pattern written encoded still matches' => [$encodedPattern, '/caf%C3%A9', 'SAMEORIGIN'];
+
+        $decodedPattern = ['^/café' => ['header' => 'SAMEORIGIN'], '^/' => ['header' => 'DENY']];
+
+        yield 'a pattern written decoded matches' => [$decodedPattern, '/caf%C3%A9', 'SAMEORIGIN'];
+    }
+
+    /**
      * The query string is chosen by whoever builds the link: it must not select the rule.
      *
      * @dataProvider provideQueryStrings
