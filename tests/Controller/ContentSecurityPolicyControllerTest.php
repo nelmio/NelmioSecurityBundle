@@ -37,6 +37,11 @@ class ContentSecurityPolicyControllerTest extends TestCase
      */
     private array $logs = [];
 
+    /**
+     * @var list<array<string, mixed>>
+     */
+    private array $dispatchedData = [];
+
     public function testEveryReportOfAReportingApiBatchIsHandled(): void
     {
         $response = $this->createController()->indexAction($this->createReportingApiRequest([
@@ -87,6 +92,20 @@ class ContentSecurityPolicyControllerTest extends TestCase
         $this->assertCount(1, $this->logs);
     }
 
+    public function testAReportUriPayloadOnlyKeepsItsKnownFields(): void
+    {
+        $request = new Request([], [], [], [], [], [], json_encode(['csp-report' => [
+            'blocked-uri' => 'https://evil.example.com/a.js',
+            'effective-directive' => 'script-src',
+            'vendor-extension' => ['a' => [1, 2, 3]],
+        ]], \JSON_THROW_ON_ERROR));
+
+        $response = $this->createController()->indexAction($request);
+
+        $this->assertSame(204, $response->getStatusCode());
+        $this->assertSame([['blocked-uri' => 'https://evil.example.com/a.js', 'effective-directive' => 'script-src']], $this->dispatchedData);
+    }
+
     public function testAnInvalidPayloadIsRefused(): void
     {
         $response = $this->createController()->indexAction(new Request([], [], [], [], [], [], '{"foo":"bar"}'));
@@ -101,6 +120,7 @@ class ContentSecurityPolicyControllerTest extends TestCase
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener(ReportEvent::class, function (ReportEvent $event): void {
             $this->dispatched[] = $event->getReport()->getUri();
+            $this->dispatchedData[] = $event->getReport()->getData();
         });
 
         $logs = &$this->logs;

@@ -88,6 +88,12 @@ CSP violations (``Report::MAX_REPORTS_PER_REQUEST``), far more than the batch of
 following ones are ignored. Limit the size of the request body and the rate of the requests on your web
 server as you would for any public endpoint.
 
+The endpoint is public, and what it receives reaches the log context and the ``ReportEvent`` listeners.
+A report therefore only keeps the fields the specification defines (``document-uri``, ``referrer``,
+``blocked-uri``, ``effective-directive``, ``violated-directive``, ``original-policy``, ``disposition``,
+``script-sample``, ``source-file``, ``status-code``, ``line-number`` and ``column-number``), when they
+have the expected type, with values cut at 8192 bytes.
+
 To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
 formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
 one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single

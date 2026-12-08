@@ -386,6 +386,29 @@ class ConfigurationTest extends TestCase
     }
 
     /**
+     * The option let 3.10 reduce the reports to their known fields, which 4.0 always does.
+     */
+    #[DataProvider('provideKnownFieldsOnlyConfig')]
+    public function testKnownFieldsOnlyIsRejected(string $config): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('Unrecognized option "known_fields_only" under "nelmio_security.csp.report_endpoint"');
+
+        $this->processYamlConfiguration($config);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideKnownFieldsOnlyConfig(): array
+    {
+        return [
+            'known fields only' => ["csp:\n  report_endpoint:\n    known_fields_only: true\n"],
+            'as sent' => ["csp:\n  report_endpoint:\n    known_fields_only: false\n"],
+        ];
+    }
+
+    /**
      * The option was deprecated in 3.10 and removed in 4.0, which always gives scripts and styles distinct nonces.
      */
     #[DataProvider('provideSharedNonceConfig')]

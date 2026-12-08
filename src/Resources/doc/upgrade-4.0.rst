@@ -57,6 +57,12 @@ Content Security Policy
   accepted: the configuration rejects it, and ``DirectiveSet::setDirective()`` and ``setDirectives()``
   throw an ``InvalidArgumentException``. A ``;`` starts another directive and a ``,`` another policy: set
   each directive on its own, and percent-encode these characters in a URL (``%3B`` and ``%2C``).
+* A report sent to ``report-uri`` only keeps the fields the specification defines, when they have the
+  expected type, and its values are cut at 8192 bytes: keeping it as the client sent it, deprecated since
+  3.10, is no longer possible. The ``csp.report_endpoint.known_fields_only`` option has been removed, as
+  well as the second argument of ``Report::allFromRequest()`` and ``Report::fromRequest()``, and the
+  fourth one of the ``ContentSecurityPolicyController`` constructor: remove them, the reports are always
+  reduced this way.
 * The constructor of ``ContentSecurityPolicyListener`` only accepts ``DirectiveSetBuilderInterface``
   instances for its first two arguments: passing a ``DirectiveSet``, deprecated since 3.5, is no longer
   possible. The internal ``LegacyDirectiveSetBuilder`` class has been removed.

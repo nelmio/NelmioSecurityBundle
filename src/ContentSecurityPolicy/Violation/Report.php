@@ -34,6 +34,12 @@ final class Report
     public const MAX_REPORTS_PER_REQUEST = 100;
 
     /**
+     * The length, in bytes, the values of a report are cut at: the endpoint is public, and what it
+     * receives is logged.
+     */
+    public const MAX_VALUE_LENGTH = 8192;
+
+    /**
      * Maps the body of a Reporting API "csp-violation" report to the names
      * the deprecated report-uri payload uses.
      *
@@ -63,6 +69,12 @@ final class Report
         'disposition',
         'script-sample',
         'source-file',
+    ];
+
+    private const INTEGER_FIELDS = [
+        'status-code',
+        'line-number',
+        'column-number',
     ];
 
     /**
@@ -213,6 +225,9 @@ final class Report
      * (report-to directive) delivers batches, where the reports of other types are ignored, and so are
      * the CSP violations beyond the first {@see MAX_REPORTS_PER_REQUEST}.
      *
+     * In both formats, a report only keeps the fields the specification defines, when they have the
+     * expected type, and its values are cut at {@see MAX_VALUE_LENGTH} bytes.
+     *
      * @return list<self>
      */
     public static function allFromRequest(Request $request): array
@@ -264,6 +279,8 @@ final class Report
             }
         }
 
+        $report = self::keepKnownFields($report);
+
         $effective = $report['effective-directive'] ?? null;
 
         if (null === $effective && isset($report['violated-directive'])) {
@@ -297,7 +314,9 @@ final class Report
             }
 
             $value = $body[$apiKey];
-            if (\in_array($key, self::STRING_FIELDS, true) ? \is_string($value) : \is_int($value)) {
+            if (\is_string($value) && \in_array($key, self::STRING_FIELDS, true)) {
+                $data[$key] = self::cut($value);
+            } elseif (\is_int($value) && \in_array($key, self::INTEGER_FIELDS, true)) {
                 $data[$key] = $value;
             }
         }
@@ -310,6 +329,53 @@ final class Report
         $reportData = $data;
 
         return new self($reportData, $userAgent);
+    }
+
+    /**
+     * Returns the fields of a report-uri payload the specification defines, when they have the expected
+     * type, with their values cut at {@see MAX_VALUE_LENGTH} bytes. The fields keep their order, and the
+     * string fields were checked before: they hold a string or null.
+     *
+     * @param array<mixed> $report
+     *
+     * @return array<string, int|string|null>
+     */
+    private static function keepKnownFields(array $report): array
+    {
+        $known = [];
+        foreach ($report as $key => $value) {
+            if (\in_array($key, self::STRING_FIELDS, true)) {
+                if (null === $value || \is_string($value)) {
+                    $known[$key] = null === $value ? null : self::cut($value);
+                }
+            } elseif (\in_array($key, self::INTEGER_FIELDS, true)) {
+                if (null === $value || \is_int($value)) {
+                    $known[$key] = $value;
+                } elseif (\is_string($value) && '' !== $value && \strlen($value) < 10 && ctype_digit($value)) {
+                    $known[$key] = (int) $value;
+                }
+            }
+        }
+
+        return $known;
+    }
+
+    /**
+     * Cuts a value at {@see MAX_VALUE_LENGTH} bytes, without leaving half a UTF-8 character behind.
+     */
+    private static function cut(string $value): string
+    {
+        if (\strlen($value) <= self::MAX_VALUE_LENGTH) {
+            return $value;
+        }
+
+        $length = self::MAX_VALUE_LENGTH;
+        // a continuation byte belongs to the character that starts before the cut
+        while ($length > 0 && 0x80 === (\ord($value[$length]) & 0xC0)) {
+            --$length;
+        }
+
+        return substr($value, 0, $length);
     }
 
     /**
