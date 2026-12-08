@@ -57,6 +57,9 @@ Content Security Policy
   accepted: the configuration rejects it, and ``DirectiveSet::setDirective()`` and ``setDirectives()``
   throw an ``InvalidArgumentException``. A ``;`` starts another directive and a ``,`` another policy: set
   each directive on its own, and percent-encode these characters in a URL (``%3B`` and ``%2C``).
+* ``ContentSecurityPolicyListener::addSha()`` throws an ``InvalidArgumentException`` when the signature
+  holds anything but letters, digits, ``+``, ``/``, ``=``, ``-`` and ``_``, deprecated since 3.10: a
+  signature is sent between quotes, and what follows a quote is read as another source or directive.
 * A report sent to ``report-uri`` only keeps the fields the specification defines, when they have the
   expected type, and its values are cut at 8192 bytes: keeping it as the client sent it, deprecated since
   3.10, is no longer possible. The ``csp.report_endpoint.known_fields_only`` option has been removed, as

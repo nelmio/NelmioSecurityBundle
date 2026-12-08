@@ -132,6 +132,11 @@ Content Security Policy
   4.0 refuses it. A ``;`` starts another directive and a ``,`` another policy, so a value built from data
   you do not control, such as the host of a tenant, could add directives of its own. Set each directive
   on its own, and percent-encode these characters in a URL (``%3B`` and ``%2C``).
+* Passing a signature that holds anything but letters, digits, ``+``, ``/``, ``=``, ``-`` and ``_`` to
+  ``ContentSecurityPolicyListener::addSha()`` is deprecated: the signature is sent as it is, as in 3.9, and
+  4.0 refuses it. A signature is sent between quotes, so one that holds a quote could add sources or
+  directives of its own. The hashes the bundle computes, and the ones of the ``cspscript`` and ``cspstyle``
+  tags, are not concerned.
 * The ``$tag`` argument of the ``Nelmio\SecurityBundle\Twig\Node\CSPNode`` constructor, its third one, is
   removed in 4.0, which requires Twig 3.21: Twig sets the tag of a node itself since version 3.12, and the
   bundle already ignores the argument with these versions. If you build this node yourself, the arguments

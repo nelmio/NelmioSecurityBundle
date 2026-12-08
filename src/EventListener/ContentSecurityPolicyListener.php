@@ -118,8 +118,17 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         $this->sha = null;
     }
 
+    /**
+     * Adds a signature, the hash of an inline script or style, to a directive of the policies of the
+     * current response. It is sent between quotes: it only holds letters, digits, "+", "/", "=", "-" and "_".
+     */
     public function addSha(string $directive, string $sha): void
     {
+        // What follows a quote would be read as another source or directive
+        if (1 !== preg_match('/^[A-Za-z0-9+\/=_-]+$/D', $sha)) {
+            throw new \InvalidArgumentException('A CSP signature only holds letters, digits, "+", "/", "=", "-" and "_": it is sent between quotes.');
+        }
+
         if (null === $this->sha) {
             // We're not in a request context, probably in a worker
             // let's disable it to avoid memory leak

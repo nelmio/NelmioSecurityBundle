@@ -276,6 +276,91 @@ class ContentSecurityPolicyListenerTest extends ListenerTestCase
         yield 'a redirect' => [new RedirectResponse('/elsewhere')];
     }
 
+    #[DataProvider('provideSignaturesThatLeaveTheirQuotes')]
+    public function testAddingASignatureThatLeavesItsQuotesIsRejected(string $signature): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "'none'", 'script-src' => "'self'"]);
+        $request = Request::create('/');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        try {
+            $listener->addSha('script-src', $signature);
+            $this->fail('The signature should have been rejected.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertSame('A CSP signature only holds letters, digits, "+", "/", "=", "-" and "_": it is sent between quotes.', $e->getMessage());
+        }
+
+        // nothing of it reaches the policy
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame("default-src 'none'; script-src 'self'", $response->headers->get('Content-Security-Policy'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideSignaturesThatLeaveTheirQuotes(): iterable
+    {
+        yield 'another directive' => ["sha256-x'; script-src-elem * 'unsafe-inline"];
+        yield 'another source' => ["sha256-x' https://example.org 'sha256-y"];
+        yield 'a quote' => ["sha256-x'"];
+        yield 'a space' => ['sha256-x y'];
+        yield 'a directive separator' => ['sha256-x;y'];
+        yield 'a policy separator' => ['sha256-x,y'];
+        yield 'a tab' => ["sha256-x\ty"];
+        yield 'nothing' => [''];
+    }
+
+    public function testAddingASignatureWithALineBreakIsRejected(): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "'none'", 'script-src' => "'self'"]);
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, Request::create('/'), true));
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $listener->addSha('script-src', "sha256-x\n");
+    }
+
+    public function testAddingASignatureOutsideOfARequestIsCheckedAsWell(): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "'none'"]);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $listener->addSha('script-src', "sha256-x'; script-src *");
+    }
+
+    #[DataProvider('provideRegularSignatures')]
+    public function testAddingARegularSignatureIsAccepted(string $signature): void
+    {
+        $listener = $this->buildSimpleListener(['default-src' => "'none'", 'script-src' => "'self'"]);
+        $request = Request::create('/');
+        $listener->onKernelRequest($this->createRequestEventWithKernel($this->kernel, $request, true));
+
+        $listener->addSha('script-src', $signature);
+
+        $response = $this->createHtmlResponse();
+        $listener->onKernelResponse($this->createResponseEventWithKernel($this->kernel, $request, true, $response));
+
+        $this->assertSame(
+            "default-src 'none'; script-src 'self' 'unsafe-inline' '".$signature."'",
+            $response->headers->get('Content-Security-Policy')
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideRegularSignatures(): iterable
+    {
+        yield 'sha256' => ['sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='];
+        yield 'sha384' => ['sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb'];
+        yield 'sha512 with padding' => ['sha512-z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg=='];
+        yield 'base64url' => ['sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU'];
+        yield 'the value of a custom hash computer' => ['sha-script'];
+    }
+
     public function testScriptsStylesAndSignaturesAddedOutsideOfARequestAreIgnored(): void
     {
         $listener = $this->buildSimpleListener(['default-src' => "default.example.org 'self'"]);
