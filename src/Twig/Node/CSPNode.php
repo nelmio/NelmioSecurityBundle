@@ -77,7 +77,13 @@ final class CSPNode extends Node
         }
 
         if (null !== $this->sha) {
-            $compiler->write("\$this->env->getRuntime('Nelmio\SecurityBundle\Twig\CSPRuntime')->getListener()->addSha('{$this->directive}', '{$this->sha}');\n");
+            $compiler
+                ->write("\$this->env->getRuntime('Nelmio\SecurityBundle\Twig\CSPRuntime')->getListener()->addSha(")
+                ->string($this->directive)
+                ->raw(', ')
+                ->string($this->sha)
+                ->raw(");\n")
+            ;
         } elseif ('script-src' === $this->directive) {
             $compiler->write("\$this->env->getRuntime('Nelmio\SecurityBundle\Twig\CSPRuntime')->getListener()->addScript(\$content);\n");
         } elseif ('style-src' === $this->directive) {
