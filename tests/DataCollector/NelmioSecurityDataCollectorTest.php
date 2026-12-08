@@ -391,6 +391,36 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         ], $collector->getReports());
     }
 
+    public function testThePanelOnlyShowsTheKnownFieldsOfAReport(): void
+    {
+        $request = Request::create('/csp/report', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/csp-report'], (string) json_encode(['csp-report' => [
+            'blocked-uri' => 'https://evil.example.org/x.js',
+            'effective-directive' => 'script-src-elem',
+            'line-number' => '12',
+            'column-number' => ['a' => 1],
+            'script-sample' => str_repeat('a', Report::MAX_VALUE_LENGTH + 10),
+            'vendor-extension' => ['a' => [1, 2, 3]],
+        ]]));
+        $request->attributes->set('_controller', 'nelmio_security.csp_reporter_controller::indexAction');
+
+        $this->assertSame([
+            'error' => null,
+            'items' => [
+                [
+                    'directive' => 'script-src-elem',
+                    'blocked_uri' => 'https://evil.example.org/x.js',
+                    'document_uri' => null,
+                    'source_file' => null,
+                    'line' => 12,
+                    'column' => null,
+                    'sample' => str_repeat('a', Report::MAX_VALUE_LENGTH),
+                    'disposition' => null,
+                    'dismissed' => false,
+                ],
+            ],
+        ], $this->collect($request, new Response('', 204))->getReports());
+    }
+
     public function testAnUnreadableReport(): void
     {
         $request = Request::create('/csp/report', 'POST');

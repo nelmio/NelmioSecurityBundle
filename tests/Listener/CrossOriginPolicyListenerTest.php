@@ -108,6 +108,7 @@ class CrossOriginPolicyListenerTest extends ListenerTestCase
 
         yield 'pattern with the directory' => [$wholePath, '/shop/admin/users', '/shop/index.php', 'same-origin'];
         yield 'pattern with the directory, another path' => [$wholePath, '/shop/public', '/shop/index.php', null];
+        yield 'pattern with the directory and a query string' => [$wholePath, '/shop/admin/users?a=b', '/shop/index.php', 'same-origin'];
     }
 
     public function testEmptyPathIsMatchedAsTheRoot(): void
