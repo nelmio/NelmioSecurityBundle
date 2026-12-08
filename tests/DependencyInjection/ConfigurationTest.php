@@ -965,8 +965,10 @@ class ConfigurationTest extends TestCase
         $this->assertIsArray($config);
         $this->assertIsArray($config['cross_origin_isolation']);
         $this->assertIsArray($config['cross_origin_isolation']['paths']);
-        $this->assertSame('coop-endpoint', $config['cross_origin_isolation']['paths']['^/admin']['report_to']);
-        $this->assertNull($config['cross_origin_isolation']['paths']['^/']['report_to']);
+        $this->assertSame(
+            ['^/admin' => 'coop-endpoint', '^/app' => 'Default_Group.1', '^/' => null],
+            array_map(static fn ($options) => \is_array($options) ? $options['report_to'] : false, $config['cross_origin_isolation']['paths'])
+        );
     }
 
     public function testReportToSetToAnEndpointNameIsNotDeprecated(): void
