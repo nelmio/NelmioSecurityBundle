@@ -16,7 +16,6 @@ namespace Nelmio\SecurityBundle\Tests\Twig;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
 use Nelmio\SecurityBundle\Twig\CSPRuntime;
@@ -43,11 +42,9 @@ class IntegrationTest extends TestCase
             ->method('computeForStyle')
             ->willReturn('sha-style');
 
-        $policyManager = new PolicyManager();
-
         $listener = new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
-            $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $this->createStub(NonceGeneratorInterface::class),
             $shaComputer
         );
@@ -92,11 +89,9 @@ class IntegrationTest extends TestCase
             ->method('computeForStyle')
             ->willReturn('sha-style');
 
-        $policyManager = new PolicyManager();
-
         $listener = new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
-            $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $this->createStub(NonceGeneratorInterface::class),
             $shaComputer
         );
@@ -135,11 +130,9 @@ class IntegrationTest extends TestCase
         $nonceGenerator->method('generate')->willReturn('script-nonce', 'style-nonce');
         $shaComputer = $this->createStub(ShaComputerInterface::class);
 
-        $policyManager = new PolicyManager();
-
         $listener = new ContentSecurityPolicyListener(
-            $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
-            $this->createDirectiveSetBuilderMock(new DirectiveSet($policyManager)),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
+            $this->createDirectiveSetBuilderMock(new DirectiveSet()),
             $nonceGenerator,
             $shaComputer
         );

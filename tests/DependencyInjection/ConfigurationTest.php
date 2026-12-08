@@ -904,6 +904,31 @@ class ConfigurationTest extends TestCase
         ];
     }
 
+    /**
+     * The directives were deprecated in 3.10 and removed in 4.0: Google retired the Privacy Sandbox APIs they controlled.
+     */
+    #[DataProvider('providePrivacySandboxConfig')]
+    public function testPrivacySandboxPoliciesAreRejected(string $option, string $value): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains(\sprintf('Unrecognized option "%s" under "nelmio_security.permissions_policy.policies"', $option));
+
+        $this->processYamlConfiguration("permissions_policy:\n  policies:\n    $option: $value\n");
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function providePrivacySandboxConfig(): array
+    {
+        return [
+            'browsing_topics disabled' => ['browsing_topics', '[]'],
+            'browsing_topics default allowlist' => ['browsing_topics', 'default'],
+            'attribution_reporting disabled' => ['attribution_reporting', '[]'],
+            'attribution_reporting default allowlist' => ['attribution_reporting', 'default'],
+        ];
+    }
+
     public function testPermissionsPolicyWithEmptyPolicies(): void
     {
         $config = $this->processYamlConfiguration(
@@ -1043,7 +1068,7 @@ class ConfigurationTest extends TestCase
     public function testClickjackingRejectsNonStringHeader(string $yaml): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessageIsOrContains('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url]');
+        $this->expectExceptionMessageIsOrContains('Possible header values are DENY, SAMEORIGIN and ALLOW, got: ');
 
         $this->processYamlConfiguration($yaml);
     }
@@ -1054,16 +1079,44 @@ class ConfigurationTest extends TestCase
             "clickjacking:\n".
             "  paths:\n".
             "    '^/a': sameorigin\n".
-            "    '^/b': { header: 'ALLOW-FROM https://example.com' }\n".
-            "    '^/c': ''\n"
+            "    '^/b': { header: 'allow' }\n".
+            "    '^/c': ''\n".
+            "    '^/d': deny\n"
         );
 
         $this->assertIsArray($config['clickjacking']);
         $this->assertSame([
             '^/a' => ['header' => 'SAMEORIGIN'],
-            '^/b' => ['header' => 'ALLOW-FROM https://example.com'],
+            '^/b' => ['header' => 'ALLOW'],
             '^/c' => ['header' => 'DENY'],
+            '^/d' => ['header' => 'DENY'],
         ], $config['clickjacking']['paths']);
+    }
+
+    #[DataProvider('provideAllowFromHeaders')]
+    public function testClickjackingRejectsAllowFrom(string $yamlHeader): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('Possible header values are DENY, SAMEORIGIN and ALLOW, got: ');
+
+        $this->processYamlConfiguration(
+            "clickjacking:\n".
+            "  paths:\n".
+            "    '^/embed': $yamlHeader\n".
+            "    '^/.*': DENY\n"
+        );
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideAllowFromHeaders(): array
+    {
+        return [
+            'shorthand' => ["'ALLOW-FROM https://partner.example.com'"],
+            'header key' => ["{ header: 'ALLOW-FROM https://partner.example.com' }"],
+            'lowercase' => ["'allow-from https://partner.example.com'"],
+        ];
     }
 
     public function testPermissionsPolicyWithAllValidValues(): void

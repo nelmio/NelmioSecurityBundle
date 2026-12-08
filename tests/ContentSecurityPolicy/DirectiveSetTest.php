@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -36,7 +35,7 @@ class DirectiveSetTest extends TestCase
     #[DataProvider('provideVariousConfig')]
     public function testFromConfig(string $expected, string $ua, array $directives): void
     {
-        $ds = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => array_merge(['level1_fallback' => true], $directives)], 'enforce');
+        $ds = DirectiveSet::fromConfig(['enforce' => array_merge(['level1_fallback' => true], $directives)], 'enforce');
 
         $request = new Request();
         $request->headers->set('user-agent', $ua);
@@ -491,7 +490,7 @@ class DirectiveSetTest extends TestCase
     #[DataProvider('provideModernBrowsers')]
     public function testModernBrowsersGetTheLevel2And3Directives(string $userAgent): void
     {
-        $directiveSet = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => [
+        $directiveSet = DirectiveSet::fromConfig(['enforce' => [
             'level1_fallback' => false,
             'default-src' => ["'self'"],
             'script-src' => ["'self'"],
@@ -544,7 +543,7 @@ class DirectiveSetTest extends TestCase
     #[DataProvider('provideConfigAndSignatures')]
     public function testBuildHeaderValueWithInlineSignatures(string $expected, array $config, array $signatures): void
     {
-        $directive = DirectiveSet::fromConfig(new PolicyManager(), $config, 'enforce');
+        $directive = DirectiveSet::fromConfig($config, 'enforce');
         $this->assertSame($expected, $directive->buildHeaderValue(new Request(), $signatures));
     }
 
@@ -554,7 +553,7 @@ class DirectiveSetTest extends TestCase
      */
     public function testAPolicyLeftOutOfTheConfigurationKeepsTheLevel1Fallback(): void
     {
-        $directiveSet = DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => ['level1_fallback' => true, 'default-src' => ["'self'"]]], 'report');
+        $directiveSet = DirectiveSet::fromConfig(['enforce' => ['level1_fallback' => true, 'default-src' => ["'self'"]]], 'report');
         $directiveSet->setDirective('script-src', "'self'");
 
         $this->assertSame("script-src 'self' 'unsafe-inline' 'sha-1'", $directiveSet->buildHeaderValue(new Request(), ['script-src' => ['sha-1']]));
@@ -771,7 +770,7 @@ class DirectiveSetTest extends TestCase
     #[DataProvider('provideChildSrcConfig')]
     public function testFirefoxGetsChildSrc(string $expected, string $userAgent, array $directives): void
     {
-        $directiveSet = DirectiveSet::fromConfig($this->createPolicyManager(), ['enforce' => ['level1_fallback' => false] + $directives], 'enforce');
+        $directiveSet = DirectiveSet::fromConfig(['enforce' => ['level1_fallback' => false] + $directives], 'enforce');
 
         $request = new Request();
         $request->headers->set('user-agent', $userAgent);
@@ -808,7 +807,7 @@ class DirectiveSetTest extends TestCase
 
     public function testSandboxCannotBeSetWithoutValueOnOtherDirectives(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageIsOrContains('The CSP directive "script-src" requires a value.');
@@ -822,7 +821,7 @@ class DirectiveSetTest extends TestCase
     #[DataProvider('provideValuesWithASeparator')]
     public function testValueWithASeparatorIsRejected(string $name, string $value): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageIsOrContains(\sprintf('The value of the CSP directive "%s" must not hold a ";", a "," or a line break: ";" starts another directive and "," another policy.', $name));
@@ -848,7 +847,7 @@ class DirectiveSetTest extends TestCase
 
     public function testSetDirectivesRejectsAValueWithASeparator(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageIsOrContains('The value of the CSP directive "img-src" must not hold a ";", a "," or a line break');
@@ -861,7 +860,7 @@ class DirectiveSetTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageIsOrContains('The value of the CSP directive "default-src" must not hold a ";", a "," or a line break');
 
-        DirectiveSet::fromConfig(new PolicyManager(), ['enforce' => [
+        DirectiveSet::fromConfig(['enforce' => [
             'level1_fallback' => false,
             'default-src' => ["'self'; script-src *"],
         ]], 'enforce');
@@ -873,7 +872,7 @@ class DirectiveSetTest extends TestCase
     #[DataProvider('provideValuesWithoutSeparator')]
     public function testValueWithoutSeparatorIsAccepted(string $name, $value, string $expectedHeader): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirective($name, $value);
 
         $this->assertSame($expectedHeader, $directiveSet->buildHeaderValue(new Request()));
@@ -897,7 +896,7 @@ class DirectiveSetTest extends TestCase
 
     public function testSandboxCanBeSetWithoutValue(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirective('sandbox', true);
 
         $this->assertTrue($directiveSet->getDirective('sandbox'));
@@ -906,7 +905,7 @@ class DirectiveSetTest extends TestCase
 
     public function testUnknownDirectiveIsRejected(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: navigate-to');
@@ -922,7 +921,7 @@ class DirectiveSetTest extends TestCase
     #[DataProvider('provideRemovedDirectives')]
     public function testRemovedDirectivesAreRejected(string $name, $value): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: '.$name);
@@ -953,7 +952,7 @@ class DirectiveSetTest extends TestCase
 
     public function testReadingAnUnknownDirectiveIsRejected(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageIsOrContains('Unknown CSP directive name: scripts-src');
@@ -963,7 +962,7 @@ class DirectiveSetTest extends TestCase
 
     public function testTheLevel1FallbackIsOnUnlessTurnedOff(): void
     {
-        $directiveSet = new DirectiveSet(new PolicyManager());
+        $directiveSet = new DirectiveSet();
         $directiveSet->setDirectives(['default-src' => "'self'", 'script-src' => "'self'"]);
 
         $this->assertSame(
@@ -979,8 +978,20 @@ class DirectiveSetTest extends TestCase
         );
     }
 
-    private function createPolicyManager(): PolicyManager
+    public function testFromConfigKeepsEveryDirective(): void
     {
-        return new PolicyManager();
+        $directiveSet = DirectiveSet::fromConfig(['enforce' => [
+            'level1_fallback' => false,
+            'default-src' => ['self'],
+            'script-src-elem' => ['self'],
+            'fenced-frame-src' => ['https://ads.example.org'],
+            'webrtc' => ['block'],
+            'upgrade-insecure-requests' => true,
+        ]], 'enforce');
+
+        $this->assertSame(
+            "default-src 'self'; upgrade-insecure-requests; fenced-frame-src https://ads.example.org; webrtc 'block'",
+            $directiveSet->buildHeaderValue(new Request())
+        );
     }
 }

@@ -24,9 +24,9 @@ class ConfigurationDirectiveSetBuilder implements DirectiveSetBuilderInterface
      *  } $config
      * @phpstan-param 'enforce'|'report' $kind
      */
-    public function __construct(PolicyManager $policyManager, array $config, string $kind)
+    public function __construct(array $config, string $kind)
     {
-        $this->directiveSet = DirectiveSet::fromConfig($policyManager, $config, $kind);
+        $this->directiveSet = DirectiveSet::fromConfig($config, $kind);
     }
 
     /**
@@ -45,8 +45,8 @@ class ConfigurationDirectiveSetBuilder implements DirectiveSetBuilderInterface
      * } $config
      * @phpstan-param 'enforce'|'report' $kind
      */
-    public static function create(PolicyManager $policyManager, array $config, string $kind): self
+    public static function create(array $config, string $kind): self
     {
-        return new self($policyManager, $config, $kind);
+        return new self($config, $kind);
     }
 }

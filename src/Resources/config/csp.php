@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGenerator;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputer;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\BrowserBugsNoiseDetector;
@@ -37,8 +36,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->set('nelmio_security.nonce_generator.number_of_bytes', 16);
 
     $containerConfigurator->services()
-        ->set('nelmio_security.policy_manager', PolicyManager::class)
-
         ->set('nelmio_security.csp_listener', ContentSecurityPolicyListener::class)
             ->tag('kernel.event_subscriber')
             ->tag('kernel.reset', ['method' => 'reset'])

@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\ContentSecurityPolicy;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ConfigurationDirectiveSetBuilder;
-use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -27,8 +26,8 @@ final class ConfigurationDirectiveSetBuilderTest extends TestCase
 
     public function testItBuildsThePolicyOfItsKind(): void
     {
-        $enforce = ConfigurationDirectiveSetBuilder::create(new PolicyManager(), self::CONFIG, 'enforce');
-        $report = ConfigurationDirectiveSetBuilder::create(new PolicyManager(), self::CONFIG, 'report');
+        $enforce = ConfigurationDirectiveSetBuilder::create(self::CONFIG, 'enforce');
+        $report = ConfigurationDirectiveSetBuilder::create(self::CONFIG, 'report');
 
         $this->assertSame("default-src 'self'", $enforce->buildDirectiveSet()->buildHeaderValue(new Request()));
         $this->assertSame("default-src 'none'", $report->buildDirectiveSet()->buildHeaderValue(new Request()));
@@ -36,7 +35,7 @@ final class ConfigurationDirectiveSetBuilderTest extends TestCase
 
     public function testChangingAPolicyDoesNotChangeTheNextOne(): void
     {
-        $builder = new ConfigurationDirectiveSetBuilder(new PolicyManager(), self::CONFIG, 'enforce');
+        $builder = new ConfigurationDirectiveSetBuilder(self::CONFIG, 'enforce');
 
         $first = $builder->buildDirectiveSet();
         $first->setDirective('script-src', "'self' 'unsafe-eval'");
@@ -58,7 +57,7 @@ final class ConfigurationDirectiveSetBuilderTest extends TestCase
 
     public function testEveryPolicyHoldsTheConfiguration(): void
     {
-        $builder = new ConfigurationDirectiveSetBuilder(new PolicyManager(), self::CONFIG, 'enforce');
+        $builder = new ConfigurationDirectiveSetBuilder(self::CONFIG, 'enforce');
 
         $first = $builder->buildDirectiveSet();
         $second = $builder->buildDirectiveSet();

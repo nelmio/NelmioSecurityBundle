@@ -89,16 +89,23 @@ Content Security Policy
   both nonces triggers the deprecation. Check that each element, and each library you give a nonce, gets
   the nonce of its kind: in 4.0 a ``<style>`` or ``<link>`` element carrying the script nonce is blocked,
   and so is a style injected by a library that was given the script nonce. Turbo is such a library: give
-  its ``<meta name="csp-nonce">`` the style nonce. Then set ``csp.nonce.shared`` to ``false``, and remove
-  the option when you upgrade to 4.0. See :doc:`/csp-inline-scripts`.
+  its ``<meta name="csp-nonce">`` the style nonce. Then set ``csp.nonce.shared`` to ``false``. 4.0 still
+  accepts this value, which changes nothing there, so the configuration works unchanged; a later 4.x
+  version deprecates the option. See :doc:`/csp-inline-scripts`.
 * The ``browser_adaptive`` option of ``csp.enforce`` and ``csp.report`` is deprecated. Remove it from your
   configuration, whatever its value: browsers ignore the directives they do not support, so every browser
   can get the whole policy.
 * The user agent parsers, which only served ``browser_adaptive``, are deprecated: the classes of the
   ``Nelmio\SecurityBundle\UserAgent`` namespace (``UserAgentParser``, ``UserAgentParserInterface``,
   ``UAFamilyParser``, ``UAFamilyParserInterface`` and ``PsrCacheUAFamilyParser``), the
-  ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the argument of the
-  ``PolicyManager`` constructor. Remove the parser you declared for ``browser_adaptive.parser``.
+  ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services, and the
+  ``PolicyManager`` class (see below). Remove the parser you declared for ``browser_adaptive.parser``.
+* The ``PolicyManager`` class and the ``nelmio_security.policy_manager`` service are deprecated: every
+  browser gets the whole policy, so there is nothing left to choose. If you build a policy yourself,
+  leave the policy manager out: ``new DirectiveSet()``, ``DirectiveSet::fromConfig($config, $kind)``,
+  ``new ConfigurationDirectiveSetBuilder($config, $kind)`` and
+  ``ConfigurationDirectiveSetBuilder::create($config, $kind)``. Passing one as their first argument is
+  deprecated.
 * Passing a user agent parser to ``BrowserBugsNoiseDetector`` is deprecated, and so is the
   ``nelmio_security.ua_parser.ua_php.provider`` service: they only served to recognize the reports of
   Firefox 48 and older. 4.0 no longer requires ``ua-parser/uap-php``: if your application uses it,
@@ -110,9 +117,10 @@ Content Security Policy
 * Keeping a report sent to ``report-uri`` as the client sent it is deprecated: 4.0 only keeps the fields
   the specification defines, when they have the expected type, and cuts their values at 8192 bytes. The
   deprecation is triggered when a report holds something 4.0 drops or cuts. Set
-  ``csp.report_endpoint.known_fields_only`` to ``true`` to get the behavior of 4.0, and remove the option
-  when you upgrade to 4.0. If you call ``Report::allFromRequest()`` or ``Report::fromRequest()`` yourself,
-  pass ``true`` as their second argument. See :doc:`/csp-reporting`.
+  ``csp.report_endpoint.known_fields_only`` to ``true`` to get the behavior of 4.0. 4.0 still accepts this
+  value, which changes nothing there, so the configuration works unchanged; a later 4.x version deprecates
+  the option. If you call ``Report::allFromRequest()`` or ``Report::fromRequest()`` yourself, pass ``true``
+  as their second argument. See :doc:`/csp-reporting`.
 * The ``plugin-types`` and ``prefetch-src`` directives are deprecated: they left the specification.
   Remove them, and restrict plugins with ``object-src``.
 * The ``block-all-mixed-content`` directive is deprecated: browsers now block or upgrade mixed content on
@@ -145,6 +153,20 @@ Content Security Policy
   removed in 4.0, which requires Twig 3.21: Twig sets the tag of a node itself since version 3.12, and the
   bundle already ignores the argument with these versions. If you build this node yourself, the arguments
   that follow it move up one position. Nothing reports this one at runtime.
+* In 4.0, ``ConfigurationDirectiveSetBuilder::buildDirectiveSet()``, the
+  ``nelmio_security.directive_set_builder.enforce`` and ``nelmio_security.directive_set_builder.report``
+  services, returns a copy of the configured policy at each call, instead of the one object shared by
+  every request. A decorator that changes a copy works the same in both versions. A change made to the
+  object it returns without copying it, to alter the policy of every request, is lost in 4.0: make it in
+  a decorator, at each call, see :doc:`/content-security-policy`. Nothing reports this one at runtime.
+
+Clickjacking
+~~~~~~~~~~~~
+
+* The ``ALLOW-FROM`` value of the ``clickjacking.paths`` options is deprecated, and 4.0 refuses it:
+  browsers ignore an ``X-Frame-Options`` header holding it, so any site can display these pages in a
+  frame. Set these paths to ``ALLOW``, and list the sites allowed to frame them in the
+  ``frame-ancestors`` directive of the Content Security Policy. See :doc:`/clickjacking`.
 
 Permissions Policy
 ~~~~~~~~~~~~~~~~~~
@@ -152,6 +174,10 @@ Permissions Policy
 * The ``interest_cohort`` directive is deprecated: it controlled FLoC, an experiment Chrome ended in
   2021, and browsers now report it as an unrecognized feature. Remove it from your configuration,
   whatever its value.
+* The ``browsing_topics`` and ``attribution_reporting`` directives are deprecated: they control the
+  Topics and Attribution Reporting APIs, which Google retired with the other Privacy Sandbox APIs. Chrome
+  is removing them, and the other browsers never implemented them. Remove them from your configuration,
+  whatever their value.
 * An allowlist holding a value that is neither ``*``, ``self``, ``src`` nor an origin starting with
   ``http://`` or ``https://`` is deprecated, and so is an origin holding a space, a quote or a backslash:
   4.0 refuses them. Until then such a list is accepted as soon as one of its values is valid, and the
@@ -164,6 +190,15 @@ Cross-Origin Isolation
   is deprecated, and so is an empty one: 4.0 refuses them. The name is sent between quotes in the header,
   where these characters end it or make browsers ignore the header.
 
+Security check
+~~~~~~~~~~~~~~
+
+* Ignoring the ``xss_protection.enabled`` or ``framing.allow_from`` check of ``nelmio:security:check``,
+  or the ``xss_protection`` group, is deprecated: 4.0 removes these checks, with the deprecated
+  ``xss_protection`` option and ``ALLOW-FROM`` value they look at, and refuses to ignore a check it does
+  not know. Remove these ``--ignore`` options from the scripts that run the command. The command also
+  writes the deprecation to its error output, which leaves the JSON format readable.
+
 Deprecations of earlier versions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -174,6 +209,6 @@ These were deprecated before 3.10, and are removed in 4.0 as well:
   </content-security-policy>` that does not allow ``'unsafe-inline'`` scripts.
 * Passing a ``DirectiveSet`` to the constructor of ``ContentSecurityPolicyListener`` (deprecated since
   3.5): pass a ``DirectiveSetBuilderInterface``. The ``getReport()`` and ``getEnforcement()`` methods of
-  the listener are deprecated as well: decorate the ``nelmio_security.directive_set_builder.enforce`` or
-  ``nelmio_security.directive_set_builder.report`` service to change the policy, see
-  :doc:`/content-security-policy`.
+  the listener are deprecated as well (since 3.5, and reported at runtime since 3.10): decorate the
+  ``nelmio_security.directive_set_builder.enforce`` or ``nelmio_security.directive_set_builder.report``
+  service to change the policy, see :doc:`/content-security-policy`.

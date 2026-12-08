@@ -25,8 +25,7 @@ The directives below cover the riskiest features:
 * Payment requests and credential prompts shown by a frame on behalf of your site: ``payment``,
   ``publickey_credentials_create``, ``publickey_credentials_get``, ``identity_credentials_get``,
   ``otp_credentials``.
-* Cross-site tracking and advertising: ``browsing_topics``, ``attribution_reporting``,
-  ``storage_access``.
+* Cross-site tracking: ``storage_access``.
 * Fake browser interfaces, drawn in full screen or in windows the page places, used for phishing:
   ``fullscreen``, ``window_management``, ``picture_in_picture``.
 * Knowing when the user is away from their computer: ``idle_detection``.
@@ -111,10 +110,8 @@ Directive                      Default allowlist
 =============================  ======================
 accelerometer                  self
 ambient_light_sensor           self
-attribution_reporting          \*
 autoplay                       self
 bluetooth                      self
-browsing_topics                \*
 camera                         self
 captured_surface_control       self
 compute_pressure               self

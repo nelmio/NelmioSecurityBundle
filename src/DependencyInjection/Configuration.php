@@ -508,7 +508,7 @@ final class Configuration implements ConfigurationInterface
                                     $v = ['header' => '' === $v ? 'DENY' : $v];
                                 }
                                 if (isset($v['header']) && \is_string($v['header'])) {
-                                    $v['header'] = preg_replace_callback('{^(?:ALLOW|DENY|SAMEORIGIN|ALLOW-FROM)?}i', static function ($m) { return strtoupper($m[0]); }, $v['header']);
+                                    $v['header'] = preg_replace_callback('{^(?:ALLOW|DENY|SAMEORIGIN)?}i', static function ($m) { return strtoupper($m[0]); }, $v['header']);
                                 }
 
                                 return $v;
@@ -520,10 +520,9 @@ final class Configuration implements ConfigurationInterface
                                     return false;
                                 }
 
-                                return !\is_string($v['header'])
-                                    || (!\in_array($v['header'], ['DENY', 'SAMEORIGIN', 'ALLOW'], true) && 0 === preg_match('{^ALLOW-FROM \S+}', $v['header']));
+                                return !\is_string($v['header']) || !\in_array($v['header'], ['DENY', 'SAMEORIGIN', 'ALLOW'], true);
                             })
-                            ->thenInvalid('Possible header values are DENY, SAMEORIGIN, ALLOW and ALLOW-FROM [url], got: %s')
+                            ->thenInvalid('Possible header values are DENY, SAMEORIGIN and ALLOW, got: %s')
                         ->end()
                         ->children()
                             ->scalarNode('header')->defaultValue('DENY')->end()

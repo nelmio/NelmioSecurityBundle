@@ -129,6 +129,35 @@ final class SecurityCheckCommandTest extends TestCase
     }
 
     /**
+     * Ignoring these checks was deprecated in 3.10: 4.0 removes them, and refuses to ignore a check it does not know.
+     */
+    #[DataProvider('provideIgnoredChecksRemovedIn40')]
+    public function testIgnoringACheckRemovedIn40IsRefused(string $ignored): void
+    {
+        $tester = $this->execute([], ['--ignore' => [$ignored]]);
+
+        self::assertSame(Command::INVALID, $tester->getStatusCode());
+        self::assertStringContainsString(\sprintf('Unknown check "%s".', $ignored), $tester->getDisplay());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideIgnoredChecksRemovedIn40(): iterable
+    {
+        yield 'xss_protection.enabled' => ['xss_protection.enabled'];
+        yield 'the xss_protection group' => ['xss_protection'];
+        yield 'framing.allow_from' => ['framing.allow_from'];
+    }
+
+    public function testTheFramingGroupCanStillBeIgnored(): void
+    {
+        $tester = $this->execute([], ['--format' => 'json', '--ignore' => ['framing', 'hsts', 'csp.missing']]);
+
+        self::assertNotContains('framing.missing', self::ids($tester->getDisplay()));
+    }
+
+    /**
      * @param array<string, string> $options
      */
     #[DataProvider('provideInvalidOptions')]

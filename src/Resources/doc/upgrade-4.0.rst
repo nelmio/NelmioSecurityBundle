@@ -35,7 +35,11 @@ Content Security Policy
   ``UserAgentParserInterface``, ``UAFamilyParser``, ``UAFamilyParserInterface`` and
   ``PsrCacheUAFamilyParser``. A parser declared for ``browser_adaptive.parser`` can be removed as well.
 * The ``nelmio_security.ua_parser`` and ``nelmio_security.ua_parser.ua_php`` services have been removed.
-* The constructor of ``PolicyManager`` has no argument any more.
+* The ``PolicyManager`` class and the ``nelmio_security.policy_manager`` service, deprecated since 3.10, have
+  been removed. ``DirectiveSet`` and ``ConfigurationDirectiveSetBuilder`` no longer take a policy manager:
+  ``new DirectiveSet()``, ``DirectiveSet::fromConfig($config, $kind)``,
+  ``new ConfigurationDirectiveSetBuilder($config, $kind)`` and
+  ``ConfigurationDirectiveSetBuilder::create($config, $kind)``.
 * The ``nelmio_security.ua_parser.ua_php.provider`` service has been removed, and the constructor of
   ``BrowserBugsNoiseDetector`` has no argument any more: passing a user agent parser, deprecated since
   3.10, is no longer possible. The ``browser_bugs`` filter no longer recognizes the false positives of
@@ -95,12 +99,27 @@ Content Security Policy
   its fifth one, nor the ``$sharedNonce`` argument, its last one: the arguments that followed
   ``$compatHeaders`` move up by one. This only matters if you build the listener yourself.
 
+Clickjacking
+------------
+
+* The ``ALLOW-FROM`` value of the ``clickjacking.paths`` options, deprecated since 3.10, is no longer
+  accepted: the configuration rejects it. Browsers ignore an ``X-Frame-Options`` header holding it, so
+  any site could display these pages in a frame. Set these paths to ``ALLOW``, and list the sites allowed
+  to frame them in the ``frame-ancestors`` directive of the Content Security Policy.
+* The ``nelmio:security:check`` command no longer has the ``framing.allow_from`` check, and refuses to
+  ignore it, as any check it does not know: ignoring it is deprecated since 3.10. Remove
+  ``--ignore=framing.allow_from`` from the scripts that run the command.
+
 Permissions Policy
 ------------------
 
 * The ``interest_cohort`` directive, deprecated since 3.10, has been removed: it controlled FLoC, an
   experiment Chrome ended in 2021. Remove it from ``permissions_policy.policies``, whatever its value: the
   configuration now rejects it.
+* The ``browsing_topics`` and ``attribution_reporting`` directives, deprecated since 3.10, have been
+  removed: they controlled the Topics and Attribution Reporting APIs, which Google retired with the other
+  Privacy Sandbox APIs. Remove them from ``permissions_policy.policies``, whatever their value: the
+  configuration now rejects them, and the ``Permissions-Policy`` header no longer holds them.
 * An allowlist holding a value that is neither ``*``, ``self``, ``src`` nor an origin starting with
   ``http://`` or ``https://``, without space, quote or backslash, deprecated since 3.10, is no longer
   accepted: the configuration rejects it, even when the other values of the list are valid.
@@ -120,6 +139,6 @@ XSS Protection
   ``'unsafe-inline'`` scripts replaces it.
 * The ``Nelmio\SecurityBundle\EventListener\XssProtectionListener`` class and the
   ``nelmio_security.xss_protection_listener`` service have been removed.
-* The ``nelmio:security:check`` command no longer has the ``xss_protection.enabled`` check. It refuses
-  the checks it does not know: remove ``--ignore=xss_protection`` or ``--ignore=xss_protection.enabled``
-  from the scripts that run it.
+* The ``nelmio:security:check`` command no longer has the ``xss_protection.enabled`` check, and refuses to
+  ignore it, as any check it does not know: ignoring it is deprecated since 3.10. Remove
+  ``--ignore=xss_protection`` or ``--ignore=xss_protection.enabled`` from the scripts that run the command.
