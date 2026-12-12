@@ -39,7 +39,9 @@ Declare a route for it, with the path used in ``report-uri``:
 
 ``report-uri`` is deprecated in favor of the ``report-to`` directive, which takes the
 name of an endpoint declared in the ``Reporting-Endpoints`` header (see `Reporting API`_).
-Declare the endpoints under ``reporting_endpoints`` and the bundle sends that header:
+Declare the endpoints under ``reporting_endpoints`` and the bundle sends that header. The
+route above receives the reports of both directives: give its path as the URL of the
+endpoint, no other route or controller is needed:
 
 .. versionadded:: 3.10
 
@@ -131,11 +133,8 @@ have the expected type, with values cut at 8192 bytes:
     until 4.0. The reports of the Reporting API are always reduced, and the user agent each of them
     brings is cut the same way.
 
-To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
-formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
-one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single
-Reporting API report. Pass ``true`` as their second argument to the first two to keep the known fields
-only, as ``known_fields_only`` does.
+To collect the reports with a controller of your own, or the reports of the other types, see
+`Using your own endpoint`_.
 
 This part of the configuration helps to filter noise collected by this endpoint:
 
@@ -205,5 +204,110 @@ Safari, and by the ``view-source`` page of Firefox.
     positives of Firefox 48 and older, released in 2016, which only the user agent tells apart.
     Passing a parser to ``BrowserBugsNoiseDetector``, and the ``nelmio_security.ua_parser.ua_php.provider``
     service, are deprecated and removed in 4.0, see :doc:`/upgrade-3.10`.
+
+Using your own endpoint
+-----------------------
+
+A policy only names its endpoint: the browsers post their reports to the URL declared for it, whatever
+handles that URL. The ``ContentSecurityPolicyController`` is one choice among three:
+
+* Keep the controller of the bundle, and listen to the ``ReportEvent`` it dispatches to do more with each
+  CSP violation, such as storing it. The filters have already dropped the noise, and the violation is
+  logged as well:
+
+  .. code-block:: php
+
+      use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\ReportEvent;
+      use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+
+      #[AsEventListener]
+      final class CspViolationListener
+      {
+          public function __invoke(ReportEvent $event): void
+          {
+              $report = $event->getReport();
+              // $report->getDirective(), $report->getUri(), $report->getData()…
+          }
+      }
+
+* Send the reports to a collection service, with the absolute URL it gives you. The service must accept
+  the CORS preflight requests of the browsers, as explained above. If it gives another URL for the
+  reports sent to ``report-uri``, set ``report-uri`` as well:
+
+  .. code-block:: yaml
+
+      # config/packages/nelmio_security.yaml
+      nelmio_security:
+          reporting_endpoints:
+              csp-endpoint: https://reports.example.com/csp
+          csp:
+              enforce:
+                  report-to: csp-endpoint
+                  report-uri: https://reports.example.com/csp-legacy
+                  default-src: ['self']
+
+* Handle the reports in a controller of your own, with the path of its route as the URL. The filters,
+  the ``ReportEvent`` and the log of the bundle are then left out:
+
+  .. code-block:: php
+
+      use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Exception\ExceptionInterface;
+      use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
+      use Symfony\Component\HttpFoundation\Request;
+      use Symfony\Component\HttpFoundation\Response;
+      use Symfony\Component\Routing\Attribute\Route;
+
+      final class ReportController
+      {
+          #[Route('/my-reports', methods: ['POST'])]
+          public function __invoke(Request $request): Response
+          {
+              try {
+                  $reports = Report::allOfTypesFromRequest($request);
+              } catch (ExceptionInterface $e) {
+                  return new Response('', $e->getCode()); // 400 or 411
+              }
+
+              foreach ($reports as $report) {
+                  if ('csp-violation' === $report->getType()) {
+                      // $report->getDirective(), $report->getUri(), $report->getData()…
+                  } else {
+                      // $report->getUrl(), $report->getBody()…
+                  }
+              }
+
+              return new Response('', 204);
+          }
+      }
+
+``Report::allFromRequest()`` reads both formats and returns the CSP violations of the request,
+``Report::fromRequest()`` returns the first one only, and ``Report::fromReportingApiBody()`` creates a
+report from the ``body`` of a single ``csp-violation`` report. Pass ``true`` as their second argument to
+the first two to keep the known fields only, as ``known_fields_only`` does.
+
+``Report::allOfTypesFromRequest()`` also returns the reports of the other types the Reporting API sends
+to the same endpoints:
+
+* ``coep`` and ``coop``, the violations of the :doc:`cross-origin isolation </cross-origin-isolation>`
+  policies;
+* ``integrity-violation``, the resources an ``Integrity-Policy`` header blocks or would block;
+* ``permissions-policy-violation`` and ``potential-permissions-policy-violation``, sent for the
+  ``Permissions-Policy`` header;
+* ``deprecation``, ``intervention`` and ``crash``, which the browsers send to the endpoint named
+  ``default``.
+
+Its second argument lists the types to return, all of them when it is left out; a type outside this
+list is refused. The reports of other types, such as ``network-error``, are ignored, and a request is
+read up to its first 100 reports. ``getType()`` returns the type of a report, ``getUrl()`` the URL of
+the page it comes from, and ``getBody()`` the fields of its body, under the names its specification
+gives them (``blockedURL``, ``disposition``…). Only these fields are kept, when their value has the
+expected type, with string values cut at 8192 bytes. A CSP violation has no body: its fields are given by
+``getData()`` and its getters, which return ``null`` for the other types. It keeps its known fields only,
+whatever ``known_fields_only`` says.
+
+.. versionadded:: 3.10
+
+    ``Report::allOfTypesFromRequest()``, ``getType()``, ``getUrl()`` and ``getBody()`` were introduced
+    in 3.10.
 
 .. _`Reporting API`: https://www.w3.org/TR/reporting-1/

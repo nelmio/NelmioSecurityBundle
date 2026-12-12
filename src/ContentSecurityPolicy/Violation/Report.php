@@ -66,6 +66,87 @@ final class Report
         'columnNumber' => 'column-number',
     ];
 
+    /**
+     * The types of the Reporting API reports, other than "csp-violation", {@see allOfTypesFromRequest()} reads,
+     * with the fields their specification defines in the body of the report and the type of their value.
+     * A report keeps these fields under these names, when their value has this type.
+     */
+    private const REPORTING_API_FIELDS = [
+        // https://html.spec.whatwg.org/multipage/browsers.html#queue-a-cross-origin-embedder-policy-inheritance-violation
+        // https://fetch.spec.whatwg.org/#queue-a-cross-origin-embedder-policy-corp-violation-report
+        'coep' => [
+            'type' => 'string',
+            'blockedURL' => 'string',
+            'destination' => 'string',
+            'disposition' => 'string',
+        ],
+        // https://html.spec.whatwg.org/multipage/browsers.html#coop-reporting
+        'coop' => [
+            'type' => 'string',
+            'disposition' => 'string',
+            'effectivePolicy' => 'string',
+            'property' => 'string',
+            'referrer' => 'string',
+            'previousResponseURL' => 'string',
+            'nextResponseURL' => 'string',
+            'openerURL' => 'string',
+            'openedWindowURL' => 'string',
+            'openedWindowInitialURL' => 'string',
+            'otherURL' => 'string',
+            'sourceFile' => 'string',
+            'lineNumber' => 'int',
+            'columnNumber' => 'int',
+        ],
+        // https://wicg.github.io/crash-reporting/#crash-report
+        'crash' => [
+            'reason' => 'string',
+            'stack' => 'string',
+            'is_top_level' => 'bool',
+            'visibility_state' => 'string',
+        ],
+        // https://wicg.github.io/deprecation-reporting/#deprecation-report
+        'deprecation' => [
+            'id' => 'string',
+            'anticipatedRemoval' => 'string',
+            'message' => 'string',
+            'sourceFile' => 'string',
+            'lineNumber' => 'int',
+            'columnNumber' => 'int',
+        ],
+        // https://w3c.github.io/webappsec-subresource-integrity/#report-violations
+        'integrity-violation' => [
+            'documentURL' => 'string',
+            'blockedURL' => 'string',
+            'destination' => 'string',
+            'reportOnly' => 'bool',
+        ],
+        // https://wicg.github.io/intervention-reporting/#intervention-report
+        'intervention' => [
+            'id' => 'string',
+            'message' => 'string',
+            'sourceFile' => 'string',
+            'lineNumber' => 'int',
+            'columnNumber' => 'int',
+        ],
+        // https://w3c.github.io/webappsec-permissions-policy/#reporting
+        'permissions-policy-violation' => [
+            'featureId' => 'string',
+            'disposition' => 'string',
+            'sourceFile' => 'string',
+            'lineNumber' => 'int',
+            'columnNumber' => 'int',
+        ],
+        'potential-permissions-policy-violation' => [
+            'featureId' => 'string',
+            'disposition' => 'string',
+            'allowAttribute' => 'string',
+            'srcAttribute' => 'string',
+            'sourceFile' => 'string',
+            'lineNumber' => 'int',
+            'columnNumber' => 'int',
+        ],
+    ];
+
     private const STRING_FIELDS = [
         'document-uri',
         'referrer',
@@ -92,6 +173,15 @@ final class Report
     private array $data;
 
     private ?string $userAgent;
+
+    private string $type = 'csp-violation';
+
+    private ?string $url = null;
+
+    /**
+     * @var array<string, bool|int|string>
+     */
+    private array $body = [];
 
     /**
      * @param array<string, string> $data
@@ -194,6 +284,10 @@ final class Report
     }
 
     /**
+     * Returns the fields of a CSP violation, named as in the payload of the report-uri directive: the
+     * fields of a Reporting API "csp-violation" report are renamed to them (blockedURL becomes
+     * blocked-uri, and so on). A report of another type has none: see {@see getBody()}.
+     *
      * @return array<string, int|string>
      *
      * @phpstan-return ReportData
@@ -206,6 +300,36 @@ final class Report
     public function getUserAgent(): ?string
     {
         return $this->userAgent;
+    }
+
+    /**
+     * The type of the report, as the Reporting API names it: "csp-violation" for a CSP violation,
+     * whatever its format, or one of the other types {@see allOfTypesFromRequest()} reads.
+     */
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
+    /**
+     * The URL of the document the report comes from, as the Reporting API gives it, cut at
+     * {@see MAX_VALUE_LENGTH} bytes. The report-uri payload has none: its document-uri field holds it.
+     */
+    public function getUrl(): ?string
+    {
+        return $this->url;
+    }
+
+    /**
+     * Returns the fields of the body of a report whose type is not "csp-violation", under the names its
+     * specification gives them, e.g. blockedURL and disposition for a "coep" report. A CSP violation has
+     * none: its fields are given by {@see getData()} and its getters, which return null for the other types.
+     *
+     * @return array<string, bool|int|string>
+     */
+    public function getBody(): array
+    {
+        return $this->body;
     }
 
     /**
@@ -239,9 +363,69 @@ final class Report
      * Reporting API are. Without it the payload is kept as it was sent, which is deprecated: 4.0 always
      * reduces it, and no longer takes this argument.
      *
+     * Use {@see allOfTypesFromRequest()} to get the reports of other types.
+     *
      * @return list<self>
      */
     public static function allFromRequest(Request $request, bool $knownFieldsOnly = false): array
+    {
+        return self::readRequest($request, ['csp-violation'], $knownFieldsOnly);
+    }
+
+    /**
+     * Creates the reports of the given types the request holds, whatever its format.
+     *
+     * Besides the CSP violations ("csp-violation"), the Reporting API sends reports of other types to the
+     * same endpoints: "coep", "coop", "crash", "deprecation", "integrity-violation", "intervention",
+     * "permissions-policy-violation" and "potential-permissions-policy-violation". A report of one of these
+     * types only keeps the fields its specification defines in the body of the report, under the names it
+     * gives them, when their value has the expected type; its string values are cut at
+     * {@see MAX_VALUE_LENGTH} bytes. A CSP violation is read as {@see allFromRequest()} reads it with
+     * $knownFieldsOnly, the payload of the report-uri directive included.
+     *
+     * The reports of the types not asked for are ignored, and so are the reports beyond the first
+     * {@see MAX_REPORTS_PER_REQUEST}.
+     *
+     * @param list<string>|null $types the types of the reports to return, null for all of the types above
+     *
+     * @return list<self>
+     *
+     * @throws \InvalidArgumentException when a type is not one of the types above
+     */
+    public static function allOfTypesFromRequest(Request $request, ?array $types = null): array
+    {
+        $readableTypes = array_merge(['csp-violation'], array_keys(self::REPORTING_API_FIELDS));
+
+        foreach ($types ?? [] as $type) {
+            if (!\is_string($type) || !\in_array($type, $readableTypes, true)) {
+                throw new \InvalidArgumentException(\sprintf('The report type "%s" cannot be read, the types read are "%s".', \is_string($type) ? $type : \gettype($type), implode('", "', $readableTypes)));
+            }
+        }
+
+        return self::readRequest($request, $types ?? $readableTypes, true);
+    }
+
+    /**
+     * Creates a report from the body of a Reporting API "csp-violation" report.
+     *
+     * The keys are renamed to the ones of the report-uri payload, so that the noise detectors,
+     * the log formatters and the event listeners handle both formats alike.
+     * The values that do not have the expected type are left out, the other ones and the user agent
+     * are cut at {@see MAX_VALUE_LENGTH} bytes: a report of a batch brings its own user agent.
+     *
+     * @param array<mixed> $body
+     */
+    public static function fromReportingApiBody(array $body, ?string $userAgent = null): self
+    {
+        return self::createFromCspViolationBody($body, $userAgent, null);
+    }
+
+    /**
+     * @param list<string> $types
+     *
+     * @return list<self>
+     */
+    private static function readRequest(Request $request, array $types, bool $knownFieldsOnly): array
     {
         $content = $request->getContent();
 
@@ -264,11 +448,23 @@ final class Report
         if (\is_array($json) && self::isReportingApiPayload($request, $json)) {
             $reports = [];
             foreach ($json as $item) {
-                if (!\is_array($item) || 'csp-violation' !== ($item['type'] ?? null) || !\is_array($item['body'] ?? null)) {
+                if (!\is_array($item) || !\is_array($item['body'] ?? null)) {
                     continue;
                 }
 
-                $reports[] = self::fromReportingApiBody($item['body'], \is_string($item['user_agent'] ?? null) ? $item['user_agent'] : $userAgent);
+                $type = $item['type'] ?? null;
+                if (!\is_string($type) || !\in_array($type, $types, true)) {
+                    continue;
+                }
+
+                $reportUserAgent = \is_string($item['user_agent'] ?? null) ? $item['user_agent'] : $userAgent;
+                $url = \is_string($item['url'] ?? null) ? self::cut($item['url']) : null;
+
+                if ('csp-violation' === $type) {
+                    $reports[] = self::createFromCspViolationBody($item['body'], $reportUserAgent, $url);
+                } elseif (isset(self::REPORTING_API_FIELDS[$type])) {
+                    $reports[] = self::createFromReportingApiBody($type, $item['body'], $reportUserAgent, $url);
+                }
 
                 if (self::MAX_REPORTS_PER_REQUEST === \count($reports)) {
                     break;
@@ -282,10 +478,19 @@ final class Report
             throw new MissingCspReportException('Content-Security-Policy Endpoint called without "csp-report" data', 400);
         }
 
-        $report = $json['csp-report'];
+        // A report-uri payload is a CSP violation, it is still checked when the type is not asked for
+        $report = self::createFromReportUriPayload($json['csp-report'], $knownFieldsOnly, $userAgent);
 
+        return \in_array('csp-violation', $types, true) ? [$report] : [];
+    }
+
+    /**
+     * @param mixed $report
+     */
+    private static function createFromReportUriPayload($report, bool $knownFieldsOnly, ?string $userAgent): self
+    {
         if (!\is_array($report) || [] === $report) {
-            return [new self()];
+            return new self();
         }
 
         foreach (self::STRING_FIELDS as $field) {
@@ -314,20 +519,13 @@ final class Report
         $report['effective-directive'] = $effective;
         $report['blocked-uri'] = $blocked;
 
-        return [new self($report, $userAgent)];
+        return new self($report, $userAgent);
     }
 
     /**
-     * Creates a report from the body of a Reporting API "csp-violation" report.
-     *
-     * The keys are renamed to the ones of the report-uri payload, so that the noise detectors,
-     * the log formatters and the event listeners handle both formats alike.
-     * The values that do not have the expected type are left out, the other ones and the user agent
-     * are cut at {@see MAX_VALUE_LENGTH} bytes: a report of a batch brings its own user agent.
-     *
      * @param array<mixed> $body
      */
-    public static function fromReportingApiBody(array $body, ?string $userAgent = null): self
+    private static function createFromCspViolationBody(array $body, ?string $userAgent, ?string $url): self
     {
         $data = [];
         foreach (self::REPORTING_API_KEYS as $apiKey => $key) {
@@ -350,7 +548,39 @@ final class Report
         /** @phpstan-var ReportData $reportData */
         $reportData = $data;
 
-        return new self($reportData, null === $userAgent ? null : self::cut($userAgent));
+        $report = new self($reportData, null === $userAgent ? null : self::cut($userAgent));
+        $report->url = $url;
+
+        return $report;
+    }
+
+    /**
+     * Creates a report of a type other than "csp-violation" from the body of a Reporting API report:
+     * only the fields {@see REPORTING_API_FIELDS} lists for its type are kept, when their value has the
+     * expected type, and the string values and the user agent are cut at {@see MAX_VALUE_LENGTH} bytes.
+     *
+     * @param key-of<self::REPORTING_API_FIELDS> $type
+     * @param array<mixed>                       $body
+     */
+    private static function createFromReportingApiBody(string $type, array $body, ?string $userAgent, ?string $url): self
+    {
+        $data = [];
+        foreach (self::REPORTING_API_FIELDS[$type] as $key => $valueType) {
+            $value = $body[$key] ?? null;
+
+            if ('string' === $valueType && \is_string($value)) {
+                $data[$key] = self::cut($value);
+            } elseif (('int' === $valueType && \is_int($value)) || ('bool' === $valueType && \is_bool($value))) {
+                $data[$key] = $value;
+            }
+        }
+
+        $report = new self([], null === $userAgent ? null : self::cut($userAgent));
+        $report->type = $type;
+        $report->url = $url;
+        $report->body = $data;
+
+        return $report;
     }
 
     /**

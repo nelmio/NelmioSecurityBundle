@@ -105,6 +105,8 @@ Report violations to an endpoint, named with ``report_to``:
 
     # config/packages/nelmio_security.yaml
     nelmio_security:
+        reporting_endpoints:
+            coi-endpoint: /my-reports
         cross_origin_isolation:
             enabled: true
             paths:
@@ -136,7 +138,8 @@ Combine Report-Only with reporting endpoint (test and monitor):
 
     ``report_to`` takes the name of an endpoint declared in the ``Reporting-Endpoints``
     header. Declare it under ``nelmio_security.reporting_endpoints`` to have the bundle
-    send that header, see :doc:`/csp-reporting`.
+    send that header, see :doc:`/csp-reporting`. Without this header, from the bundle or
+    from your application, the browsers send no report.
 
 .. caution::
 
@@ -144,6 +147,13 @@ Combine Report-Only with reporting endpoint (test and monitor):
     printable ASCII is deprecated since 3.10, and so is an empty one: 4.0 refuses them. The
     name is sent between quotes in the header, where these characters end it or make browsers
     ignore the header.
+
+The bundle collects no ``coep`` or ``coop`` report: its ``ContentSecurityPolicyController``
+only handles the CSP violations, and ignores the other reports it receives. Point the endpoint
+to a controller of your own that reads them with ``Report::allOfTypesFromRequest()``, or to a
+collection service, see :doc:`/csp-reporting`. These reports only exist in the Reporting API:
+the browsers send them to an endpoint served over HTTPS only, and to an endpoint on another
+origin after a CORS preflight request.
 
 The first path matching the request applies. Only the headers set for that path are sent, and
 no header is added to redirect responses.
