@@ -79,6 +79,16 @@ The above configuration sends the following headers:
 * The ``Reporting-Endpoints`` header goes on every main response, redirects and responses
   that are not HTML included: ``csp.hosts``, ``csp.content_types`` and ``csp.request_matcher``
   only restrict the policy. The header is harmless where no policy names its endpoints.
+* Browsers only send reports to an endpoint served over HTTPS, or from ``localhost``: they
+  ignore the others, and resolve a path against the URL of the page. On a site served over
+  plain HTTP, the browsers that support ``report-to`` therefore send no report at all; only
+  the others still send theirs, to ``report-uri``.
+* The Reporting API sends its reports as CORS requests. To an endpoint on another origin
+  than the page, a subdomain included, the browser first sends a preflight ``OPTIONS``
+  request, which the route above refuses: the reports are lost. Keep the endpoint on the
+  origin of your pages, as a path, or allow ``POST`` requests with a ``Content-Type`` header
+  from these origins on its route, e.g. with NelmioCorsBundle. The reports sent to
+  ``report-uri`` are not concerned: they need no preflight.
 
 The ``ContentSecurityPolicyController`` accepts both formats on the same route: the
 single report sent to ``report-uri``, and the batches of reports the Reporting API sends
