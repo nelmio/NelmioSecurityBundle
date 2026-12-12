@@ -173,6 +173,49 @@ final class DataCollectorTest extends WebTestCase
         $this->assertSame(['signed_name'], $collector->getIssuedCookies());
     }
 
+    public function testTheProfilerShowsTheChangesOfThePolicy(): void
+    {
+        $client = static::createClient();
+        $client->enableProfiler();
+
+        $client->request('GET', '/csp/changes/service');
+
+        $changes = $this->getCollector($client)->getCspChanges();
+        $this->assertCount(2, $changes);
+        $this->assertSame('add', $changes[0]['operation']);
+        $this->assertSame('img-src', $changes[0]['directive']);
+        $this->assertSame('https://img.example.org', $changes[0]['value']);
+        $this->assertStringStartsWith('SecurityHeaders::addCspSource() in ', $changes[0]['origin']);
+        $this->assertStringContainsString('ContentSecurityPolicyServiceAction.php:', $changes[0]['origin']);
+        $this->assertSame([
+            'enforce' => 'applied',
+            'report' => 'Neither "img-src" nor a directive it falls back to is set: the browser already allows any source, and adding one would restrict it.',
+        ], $changes[0]['outcomes']);
+        $this->assertSame('set', $changes[1]['operation']);
+        $this->assertSame('upgrade-insecure-requests', $changes[1]['directive']);
+        $this->assertSame('', $changes[1]['value']);
+        $this->assertSame(['enforce' => 'applied', 'report' => 'applied'], $changes[1]['outcomes']);
+
+        $client->request('GET', '/_profiler/'.$this->getProfile($client)->getToken().'?panel='.NelmioSecurityDataCollector::NAME);
+
+        $this->assertResponseIsSuccessful();
+        $content = (string) $client->getResponse()->getContent();
+        $this->assertStringContainsString('<h3>Changes made for this response</h3>', $content);
+        $this->assertStringContainsString('<code>add img-src https://img.example.org</code>', $content);
+        $this->assertStringContainsString('<code>set upgrade-insecure-requests</code>', $content);
+        $this->assertStringContainsString('<span class="label status-warning">not applied</span> Neither &quot;img-src&quot; nor a directive it falls back to is set', $content);
+    }
+
+    public function testAResponseWithoutChangeShowsNone(): void
+    {
+        $client = static::createClient();
+        $client->enableProfiler();
+
+        $client->request('GET', '/');
+
+        $this->assertSame([], $this->getCollector($client)->getCspChanges());
+    }
+
     /**
      * Not getKernelClass(): the test case of Symfony 5.4 keeps the first kernel class it reads for the later test classes.
      *

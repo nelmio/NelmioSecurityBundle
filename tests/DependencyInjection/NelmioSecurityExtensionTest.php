@@ -32,9 +32,12 @@ use Nelmio\SecurityBundle\EventListener\PermissionsPolicyListener;
 use Nelmio\SecurityBundle\EventListener\ReportingEndpointsListener;
 use Nelmio\SecurityBundle\EventListener\SignedCookieListener;
 use Nelmio\SecurityBundle\ExternalRedirect\AllowListBasedTargetValidator;
+use Nelmio\SecurityBundle\SecurityHeaders;
 use Nelmio\SecurityBundle\Signer;
+use Nelmio\SecurityBundle\Twig\SecurityHeadersExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
@@ -807,6 +810,35 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertAliasOf($container, ContentSecurityPolicyListener::class, 'nelmio_security.csp_listener', ContentSecurityPolicyListener::class);
         $this->assertAliasOf($container, NonceGeneratorInterface::class, 'nelmio_security.nonce_generator', NonceGenerator::class);
         $this->assertAliasOf($container, ShaComputerInterface::class, 'nelmio_security.sha_computer', ShaComputer::class);
+    }
+
+    /**
+     * @dataProvider provideCspConfigurations
+     *
+     * @param array<string, mixed> $config
+     */
+    public function testTheSecurityHeadersServiceIsAlwaysRegistered(array $config): void
+    {
+        $container = new ContainerBuilder();
+        $this->extension->load([$config], $container);
+
+        $this->assertAliasOf($container, SecurityHeaders::class, 'nelmio_security.security_headers', SecurityHeaders::class);
+        $definition = $container->getDefinition('nelmio_security.security_headers');
+        $listener = $definition->getArgument(1);
+        $this->assertInstanceOf(Reference::class, $listener);
+        $this->assertSame('nelmio_security.csp_listener', (string) $listener);
+        // Without a policy, the service still takes the changes, which the profiler shows as not applied
+        $this->assertSame(ContainerInterface::NULL_ON_INVALID_REFERENCE, $listener->getInvalidBehavior());
+
+        $this->assertSame([['event' => 'kernel.controller', 'method' => 'onKernelController']], $container->getDefinition('nelmio_security.controller_attributes_listener')->getTag('kernel.event_listener'));
+        $this->assertSame(SecurityHeadersExtension::class, $container->getDefinition('nelmio_security.security_headers.twig_extension')->getClass());
+        $this->assertTrue($container->getDefinition('nelmio_security.security_headers.twig_runtime')->hasTag('twig.runtime'));
+    }
+
+    public static function provideCspConfigurations(): iterable
+    {
+        yield 'with a policy' => [['csp' => []]];
+        yield 'without policy' => [[]];
     }
 
     public function testPermissionsPolicyEnabledWithoutPolicies(): void

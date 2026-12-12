@@ -195,6 +195,8 @@ final class NelmioSecurityExtension extends Extension
                 ->replaceArgument(0, $config['reporting_endpoints']);
         }
 
+        $loader->load('security_headers.php');
+
         $loader->load('data_collector.php');
         $container->getDefinition('nelmio_security.data_collector')
             ->replaceArgument(0, $container->getParameterBag()->escapeValue($this->getProfilerSettings($container, $config)));

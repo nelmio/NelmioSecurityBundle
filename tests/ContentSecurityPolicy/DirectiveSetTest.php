@@ -1338,6 +1338,169 @@ class DirectiveSetTest extends TestCase
     }
 
     /**
+     * fenced-frame-src falls back to frame-src, then to child-src, before default-src.
+     *
+     * @dataProvider provideFencedFrameSrcConfig
+     *
+     * @param array<string, list<string>> $directives
+     */
+    public function testFencedFrameSrcFallsBackToFrameSrc(string $expected, array $directives): void
+    {
+        $directiveSet = DirectiveSet::fromConfig(['enforce' => array_merge(['level1_fallback' => true], $directives)], 'enforce');
+
+        $this->assertSame($expected, $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    public static function provideFencedFrameSrcConfig(): iterable
+    {
+        yield 'equal to frame-src: left out' => [
+            "default-src 'self'; frame-src frames.example.org",
+            ['default-src' => ["'self'"], 'frame-src' => ['frames.example.org'], 'fenced-frame-src' => ['frames.example.org']],
+        ];
+        yield 'equal to default-src but not to frame-src: kept' => [
+            "default-src 'self'; frame-src frames.example.org; fenced-frame-src 'self'",
+            ['default-src' => ["'self'"], 'frame-src' => ['frames.example.org'], 'fenced-frame-src' => ["'self'"]],
+        ];
+        yield 'equal to child-src when frame-src is not set: left out' => [
+            "default-src 'self'; child-src frames.example.org",
+            ['default-src' => ["'self'"], 'child-src' => ['frames.example.org'], 'fenced-frame-src' => ['frames.example.org']],
+        ];
+        yield 'equal to default-src when nothing is set in between: left out' => [
+            "default-src 'self'",
+            ['default-src' => ["'self'"], 'fenced-frame-src' => ["'self'"]],
+        ];
+    }
+
+    /**
+     * @dataProvider provideSourcesToAdd
+     *
+     * @param array<string, list<string>|true> $directives
+     * @param list<string>                     $sources
+     */
+    public function testAddSources(array $directives, string $name, array $sources, bool $expectedAdded, string $expectedHeader): void
+    {
+        $directiveSet = DirectiveSet::fromConfig(['enforce' => array_merge(['level1_fallback' => true], $directives)], 'enforce');
+
+        $this->assertSame($expectedAdded, $directiveSet->addSources($name, $sources));
+        $this->assertSame($expectedHeader, $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    public static function provideSourcesToAdd(): iterable
+    {
+        yield 'appended to the directive' => [
+            ['default-src' => ["'self'"], 'frame-src' => ['https://www.youtube.com']],
+            'frame-src',
+            ['https://player.vimeo.com'],
+            true,
+            "default-src 'self'; frame-src https://www.youtube.com https://player.vimeo.com",
+        ];
+        yield 'a source the directive holds is not repeated' => [
+            ['default-src' => ["'self'"], 'img-src' => ["'self'", 'img.example.org']],
+            'img-src',
+            ['img.example.org', 'cdn.example.org', 'cdn.example.org'],
+            true,
+            "default-src 'self'; img-src 'self' img.example.org cdn.example.org",
+        ];
+        yield "'none' is replaced" => [
+            ['default-src' => ["'self'"], 'object-src' => ["'none'"]],
+            'object-src',
+            ['https://plugins.example.org'],
+            true,
+            "default-src 'self'; object-src https://plugins.example.org",
+        ];
+        yield 'created from default-src' => [
+            ['default-src' => ["'self'"]],
+            'frame-src',
+            ['https://www.youtube.com'],
+            true,
+            "default-src 'self'; frame-src 'self' https://www.youtube.com",
+        ];
+        yield 'created from child-src before default-src' => [
+            ['default-src' => ["'self'"], 'child-src' => ['frames.example.org']],
+            'frame-src',
+            ['https://www.youtube.com'],
+            true,
+            "default-src 'self'; child-src frames.example.org; frame-src frames.example.org https://www.youtube.com",
+        ];
+        yield 'worker-src created from script-src when child-src is not set' => [
+            ['default-src' => ["'self'"], 'script-src' => ["'self'", 'scripts.example.org']],
+            'worker-src',
+            ['blob:'],
+            true,
+            "default-src 'self'; script-src 'self' scripts.example.org; worker-src 'self' scripts.example.org blob:",
+        ];
+        yield 'fenced-frame-src created from frame-src' => [
+            ['default-src' => ["'self'"], 'frame-src' => ['frames.example.org']],
+            'fenced-frame-src',
+            ['ads.example.org'],
+            true,
+            "default-src 'self'; frame-src frames.example.org; fenced-frame-src frames.example.org ads.example.org",
+        ];
+        yield "created from a fallback set to 'none', which is left out" => [
+            ['default-src' => ["'none'"]],
+            'img-src',
+            ['img.example.org'],
+            true,
+            "default-src 'none'; img-src img.example.org",
+        ];
+        yield 'nothing in the fallback chain: the browser allows any source already' => [
+            ['img-src' => ["'self'"]],
+            'frame-src',
+            ['https://www.youtube.com'],
+            false,
+            "img-src 'self'",
+        ];
+        yield 'form-action does not fall back to default-src' => [
+            ['default-src' => ["'self'"]],
+            'form-action',
+            ['https://payments.example.org'],
+            false,
+            "default-src 'self'",
+        ];
+        yield 'frame-ancestors does not fall back to default-src' => [
+            ['default-src' => ["'self'"]],
+            'frame-ancestors',
+            ['https://partner.example.org'],
+            false,
+            "default-src 'self'",
+        ];
+        yield 'appended to frame-ancestors when it is set' => [
+            ['default-src' => ["'self'"], 'frame-ancestors' => ["'self'"]],
+            'frame-ancestors',
+            ['https://partner.example.org'],
+            true,
+            "default-src 'self'; frame-ancestors 'self' https://partner.example.org",
+        ];
+    }
+
+    public function testAddSourcesToADirectiveSentWithoutValue(): void
+    {
+        $directiveSet = new DirectiveSet();
+        $this->collectDeprecations(static function () use ($directiveSet): void {
+            $directiveSet->setDirective('default-src', true);
+        });
+
+        // Sent without a value, the directive allows nothing: the source is all it allows
+        $this->assertTrue($directiveSet->addSources('img-src', ['img.example.org']));
+        $this->assertSame('default-src; img-src img.example.org', $directiveSet->buildHeaderValue(new Request()));
+    }
+
+    public function testAddSourcesRejectsAnUnknownDirective(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new DirectiveSet())->addSources('frames-src', ['https://www.youtube.com']);
+    }
+
+    public function testIsEmpty(): void
+    {
+        $this->assertTrue(DirectiveSet::fromConfig([], 'report')->isEmpty());
+        $this->assertTrue(DirectiveSet::fromConfig(['report' => ['level1_fallback' => true]], 'report')->isEmpty());
+        $this->assertFalse(DirectiveSet::fromConfig(['report' => ['level1_fallback' => true, 'script-src' => ["'self'"]]], 'report')->isEmpty());
+        $this->assertFalse(DirectiveSet::fromConfig(['report' => ['level1_fallback' => true, 'upgrade-insecure-requests' => true]], 'report')->isEmpty());
+    }
+
+    /**
      * @return list<string>
      */
     private function collectDeprecations(callable $callback): array

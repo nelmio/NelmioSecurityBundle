@@ -17,6 +17,8 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSetBuilderInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\LegacyDirectiveSetBuilder;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\NonceGeneratorInterface;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChange;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChanges;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
@@ -227,7 +229,12 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
         $request = $e->getRequest();
         $response = $e->getResponse();
 
+        // The policy is decided now: a change made later would be lost
+        $changes = PolicyChanges::of($request);
+        $changes->seal();
+
         if ($response->isRedirection()) {
+            self::dropChanges($changes, 'Not sent on redirects.');
             $this->reset();
 
             return;
@@ -257,11 +264,19 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             }
 
             if (!$response->headers->has('Content-Security-Policy-Report-Only')) {
-                $response->headers->add($this->buildHeaders($request, $this->reportDirectiveSetBuilder->buildDirectiveSet(), true, $this->compatHeaders, $signatures));
+                $response->headers->add($this->buildHeaders($request, self::buildPolicy($this->reportDirectiveSetBuilder, $changes, PolicyChange::REPORT), true, $this->compatHeaders, $signatures));
+            } else {
+                $changes->drop(PolicyChange::REPORT, 'The response already carries a Content-Security-Policy-Report-Only header, which is left untouched.');
             }
             if (!$response->headers->has('Content-Security-Policy')) {
-                $response->headers->add($this->buildHeaders($request, $this->enforceDirectiveSetBuilder->buildDirectiveSet(), false, $this->compatHeaders, $signatures));
+                $response->headers->add($this->buildHeaders($request, self::buildPolicy($this->enforceDirectiveSetBuilder, $changes, PolicyChange::ENFORCE), false, $this->compatHeaders, $signatures));
+            } else {
+                $changes->drop(PolicyChange::ENFORCE, 'The response already carries a Content-Security-Policy header, which is left untouched.');
             }
+        } elseif ($match) {
+            self::dropChanges($changes, 'The response carries the output of dump(), and is sent without a policy.');
+        } else {
+            self::dropChanges($changes, null !== $this->requestMatcher ? 'csp.request_matcher leaves the request out.' : 'csp.hosts or csp.content_types leave the response out.');
         }
 
         $this->reset();
@@ -273,6 +288,30 @@ final class ContentSecurityPolicyListener extends AbstractContentTypeRestrictabl
             KernelEvents::REQUEST => ['onKernelRequest', 512],
             KernelEvents::RESPONSE => 'onKernelResponse',
         ];
+    }
+
+    /**
+     * Builds the policy of the response, with the changes made to it. The builder may hand the
+     * same policy to every request: it is changed on a copy.
+     *
+     * @param PolicyChange::ENFORCE|PolicyChange::REPORT $policy
+     */
+    private static function buildPolicy(DirectiveSetBuilderInterface $builder, PolicyChanges $changes, string $policy): DirectiveSet
+    {
+        $directiveSet = $builder->buildDirectiveSet();
+
+        if ($changes->concern($policy)) {
+            $directiveSet = clone $directiveSet;
+            $changes->applyTo($directiveSet, $policy);
+        }
+
+        return $directiveSet;
+    }
+
+    private static function dropChanges(PolicyChanges $changes, string $reason): void
+    {
+        $changes->drop(PolicyChange::ENFORCE, $reason);
+        $changes->drop(PolicyChange::REPORT, $reason);
     }
 
     /**

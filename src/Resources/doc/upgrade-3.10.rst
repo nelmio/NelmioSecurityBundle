@@ -97,6 +97,10 @@ New features
   longer needed.
 * A panel of the Symfony profiler shows the security headers, with an indicative grade, the Content
   Security Policy, the signed cookies and the violation reports of each request. See :doc:`/web-profiler`.
+* A page can add sources to its Content Security Policy, or set a directive, with the
+  ``#[ContentSecurityPolicy]`` attribute on its controller (Symfony 6.2 or later), the
+  ``Nelmio\SecurityBundle\SecurityHeaders`` service, or the ``csp_add_source()`` Twig function. See
+  :doc:`/content-security-policy`.
 
 Deprecations
 ------------

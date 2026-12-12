@@ -150,25 +150,28 @@ one: a library that puts the nonce it was given on the styles it injects needs t
         }
     </style>
 
-If you're not using Twig, you can use nonce functionality with the ``ContentSecurityPolicyListener``,
-which is autowirable::
+If you're not using Twig, you can use nonce functionality with the ``SecurityHeaders`` service, which is
+autowirable::
 
-    use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
+    use Nelmio\SecurityBundle\SecurityHeaders;
 
     class MyService
     {
-        public function __construct(private ContentSecurityPolicyListener $listener)
+        public function __construct(private SecurityHeaders $securityHeaders)
         {
         }
 
         public function __invoke(): string
         {
             // generates the script nonce at first time, returns the same nonce once generated
-            return $this->listener->getNonce('script');
+            return $this->securityHeaders->getCspNonce('script');
             // or
-            // return $this->listener->getNonce('style');
+            // return $this->securityHeaders->getCspNonce('style');
         }
     }
+
+The ``getNonce()`` method of the ``ContentSecurityPolicyListener``, also autowirable, returns the same
+nonce.
 
 ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are autowirable as well, should you need to
 generate a nonce or a hash outside of the current response.
@@ -183,7 +186,9 @@ generate a nonce or a hash outside of the current response.
 .. versionadded:: 3.10
 
     ``ContentSecurityPolicyListener``, ``NonceGeneratorInterface`` and ``ShaComputerInterface`` are
-    autowirable since 3.10. Like the other CSP services, they only exist when ``csp`` is enabled.
+    autowirable since 3.10. Like the other CSP services, they only exist when ``csp`` is enabled. The
+    ``SecurityHeaders`` service, introduced in 3.10, always exists: without a policy, ``getCspNonce()``
+    returns a nonce that no header carries.
 
 With Webpack Encore, add the nonce to the tags rendered by ``encore_entry_script_tags()`` and
 ``encore_entry_link_tags()`` from a listener on its ``RenderAssetTagEvent``:

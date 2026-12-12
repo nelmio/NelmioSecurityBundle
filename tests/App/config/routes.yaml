@@ -83,3 +83,19 @@ test_report_combined:
   defaults:
     _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
     template: 'homepage.html.twig'
+
+csp_changes_attribute:
+  path: /csp/changes/attribute
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\ContentSecurityPolicyAttributeAction
+
+csp_changes_service:
+  path: /csp/changes/service
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\ContentSecurityPolicyServiceAction
+
+csp_changes_template:
+  path: /csp/changes/template
+  defaults:
+    _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
+    template: 'csp_add_source.html.twig'

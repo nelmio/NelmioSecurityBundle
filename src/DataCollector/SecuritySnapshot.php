@@ -22,6 +22,7 @@ namespace Nelmio\SecurityBundle\DataCollector;
  * @phpstan-type HeaderState array{name: string, values: list<string>, state: 'sent'|'not_sent'|'disabled', feature: string, hint: string|null}
  * @phpstan-type ViolationReport array{directive: string|null, blocked_uri: string|null, document_uri: string|null, source_file: string|null, line: int|null, column: int|null, sample: string|null, disposition: string|null, dismissed: bool}
  * @phpstan-type FindingData array{id: string, level: string, message: string, recommendation: string}
+ * @phpstan-type CspChange array{origin: string, operation: string, directive: string, value: string, outcomes: array<string, string>}
  *
  * @phpstan-import-type RawHeader from ResponseAnalyzer
  * @phpstan-import-type CookieFlags from ResponseAnalyzer
@@ -81,6 +82,14 @@ final class SecuritySnapshot
      * Why the bundle sent no policy, when it sent none.
      */
     public ?string $cspSkipReason = null;
+
+    /**
+     * The changes made to the Content Security Policy of the response, with their outcome in each
+     * policy they concern: "applied", or why they were not.
+     *
+     * @var list<CspChange>
+     */
+    public array $cspChanges = [];
 
     /**
      * @var list<string>
