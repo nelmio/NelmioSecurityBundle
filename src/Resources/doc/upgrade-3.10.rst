@@ -83,8 +83,9 @@ New features
 * The ``reporting_endpoints`` option sends the ``Reporting-Endpoints`` header, whose endpoints the
   ``report-to`` directive and the ``report_to`` option of ``cross_origin_isolation`` name. The report
   endpoint accepts the batches of reports of the Reporting API. See :doc:`/csp-reporting`.
-* The ``nelmio:security:check`` command reviews the configuration against a baseline of security headers.
-  See :doc:`/security-check`.
+* The ``nelmio:security:check`` command reviews the configuration against a baseline of security headers,
+  and lists the routes whose controller relaxes a policy with one of the attributes below. See
+  :doc:`/security-check`.
 * The ``csp.nonce.shared`` option, set to ``false``, gives scripts and styles distinct nonces. See
   :doc:`/csp-inline-scripts`.
 * The ``csp.report_endpoint.known_fields_only`` option reduces the reports sent to ``report-uri`` to the

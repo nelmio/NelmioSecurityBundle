@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\Command;
 
 use Nelmio\SecurityBundle\SecurityCheck\ConfigurationChecker;
 use Nelmio\SecurityBundle\SecurityCheck\Finding;
+use Nelmio\SecurityBundle\SecurityCheck\RouteChecker;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
@@ -22,6 +23,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -49,14 +51,18 @@ final class SecurityCheckCommand extends Command
      */
     private array $config;
     private ?ContainerBagInterface $parameters;
+    private ?RouterInterface $router;
+    private RouteChecker $routeChecker;
 
     /**
      * @param array<mixed> $config the processed configuration of the bundle
      */
-    public function __construct(array $config, ?ContainerBagInterface $parameters = null)
+    public function __construct(array $config, ?ContainerBagInterface $parameters = null, ?RouterInterface $router = null, ?RouteChecker $routeChecker = null)
     {
         $this->config = $config;
         $this->parameters = $parameters;
+        $this->router = $router;
+        $this->routeChecker = $routeChecker ?? new RouteChecker();
 
         parent::__construct(self::NAME);
     }
@@ -77,6 +83,11 @@ Only the configuration is read: a header set by the web server, a proxy or a CDN
 visible here. Skip the checks of those headers with <comment>--ignore</comment>:
 
   <info>php %command.full_name% --ignore=hsts --ignore=corp.missing</info>
+
+The routes whose controller relaxes a policy with an attribute of the bundle, such as
+<comment>#[ContentSecurityPolicy]</comment>, are listed too: the attributes are read without running a
+request. Run the command with <comment>-v</comment> to list the routes whose controller is not read,
+because it is given by a service id rather than by its class.
 
 The command fails when a finding reaches the level given to <comment>--fail-on</comment>
 (warning by default), which makes it usable in a CI pipeline.
@@ -102,17 +113,19 @@ HELP
             return self::INVALID;
         }
 
+        $checks = array_merge(ConfigurationChecker::CHECKS, RouteChecker::CHECKS);
+
         /** @var list<string> $ignored */
         $ignored = $input->getOption('ignore');
         foreach ($ignored as $check) {
-            if ([] === self::filterChecks(ConfigurationChecker::CHECKS, [$check])) {
-                $io->error(\sprintf('Unknown check "%s". The checks are "%s".', $check, implode('", "', ConfigurationChecker::CHECKS)));
+            if ([] === self::filterChecks($checks, [$check])) {
+                $io->error(\sprintf('Unknown check "%s". The checks are "%s".', $check, implode('", "', $checks)));
 
                 return self::INVALID;
             }
 
             // up to 3.10, a filter may only match checks that 4.0 removes
-            if ([] === self::filterChecks(array_values(array_diff(ConfigurationChecker::CHECKS, self::CHECKS_REMOVED_IN_4_0)), [$check])) {
+            if ([] === self::filterChecks(array_values(array_diff($checks, self::CHECKS_REMOVED_IN_4_0)), [$check])) {
                 $message = \sprintf('Ignoring "%s" with the "nelmio:security:check" command is deprecated: 4.0 removes the "%s" check, and refuses to ignore a check it does not know. Remove "--ignore=%1$s".', $check, implode('", "', self::filterChecks(self::CHECKS_REMOVED_IN_4_0, [$check])));
                 trigger_deprecation('nelmio/security-bundle', '3.10.0', $message);
                 // the error output keeps the JSON format readable
@@ -120,12 +133,24 @@ HELP
             }
         }
 
-        $findings = array_values(array_filter(
-            (new ConfigurationChecker())->check($this->config, $this->getSessionOptions()),
-            static function (Finding $finding) use ($ignored): bool {
-                return [] === self::filterChecks([$finding->getId()], $ignored);
+        $findings = (new ConfigurationChecker())->check($this->config, $this->getSessionOptions());
+
+        // the routes are read unless every check of theirs is skipped
+        $routes = null;
+        $routesNotes = [];
+        if (null !== $this->router && RouteChecker::CHECKS !== self::filterChecks(RouteChecker::CHECKS, $ignored)) {
+            $unsupportedReason = $this->routeChecker->getUnsupportedReason();
+            if (null === $unsupportedReason) {
+                $routes = $this->router->getRouteCollection();
+                $findings = self::sortBySeverity(array_merge($findings, $this->routeChecker->check($this->config, $routes)));
+            } else {
+                $routesNotes[] = $unsupportedReason;
             }
-        ));
+        }
+
+        $findings = array_values(array_filter($findings, static function (Finding $finding) use ($ignored): bool {
+            return [] === self::filterChecks([$finding->getId()], $ignored);
+        }));
 
         $failed = false;
         foreach ($findings as $finding) {
@@ -149,6 +174,24 @@ HELP
             'Skip with --ignore the checks of the headers set by the web server, a proxy or a CDN.',
         ]);
         $io->newLine();
+
+        $unread = null === $routes ? [] : $this->routeChecker->findUnreadRoutes($routes);
+        if ([] !== $unread && $output->isVerbose()) {
+            $routesNotes[] = 'The controllers of these routes are not read: they are given by a service id rather than by their class, so the attributes they carry are not reviewed.';
+        }
+
+        if ([] !== $routesNotes) {
+            $io->text(array_map(static function (string $note): string {
+                return OutputFormatter::escape($note);
+            }, $routesNotes));
+            if ([] !== $unread && $output->isVerbose()) {
+                $io->listing(array_map(static function (string $route, string $controller): string {
+                    return OutputFormatter::escape(\sprintf('%s: %s', $route, $controller));
+                }, array_keys($unread), $unread));
+            } else {
+                $io->newLine();
+            }
+        }
 
         foreach ($findings as $finding) {
             $io->writeln(\sprintf(' <%s> %s </> <info>%s</info>', self::STYLES[$finding->getLevel()], strtoupper($finding->getLevel()), $finding->getId()));
@@ -178,6 +221,25 @@ HELP
         $io->note($summary);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param list<Finding> $findings
+     *
+     * @return list<Finding> the findings, the most severe first
+     */
+    private static function sortBySeverity(array $findings): array
+    {
+        $sorted = [];
+        foreach (Finding::LEVELS as $level) {
+            foreach ($findings as $finding) {
+                if ($level === $finding->getLevel()) {
+                    $sorted[] = $finding;
+                }
+            }
+        }
+
+        return $sorted;
     }
 
     /**

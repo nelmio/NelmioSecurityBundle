@@ -38,10 +38,13 @@ Check                           Level   Reported when
 ``framing.missing``             warning nothing restricts framing: no ``clickjacking`` rule but ``ALLOW`` ones, and no enforced ``frame-ancestors``, or one that allows ``*``, ``http:`` or ``https:``
 ``framing.allow_from``          warning a ``clickjacking`` path sends ``ALLOW-FROM``, which browsers ignore
 ``framing.unreachable_rule``    warning a ``clickjacking`` rule matching every path comes before other rules
+``framing.routes``              info    a route sends ``X-Frame-Options: SAMEORIGIN``, or no such header, with ``#[FrameOptions]``
 ``referrer_policy.missing``     warning ``referrer_policy`` is disabled
 ``referrer_policy.weak``        warning the last policy of the list is ``unsafe-url`` or ``no-referrer-when-downgrade``
+``referrer_policy.routes``      info    a route sends more to other origins with ``#[ReferrerPolicy]`` than the configured policy
 ``permissions_policy.missing``  warning ``permissions_policy`` is disabled
 ``permissions_policy.empty``    warning ``permissions_policy`` is enabled without any feature
+``permissions_policy.routes``   info    a route allows a feature to more origins with ``#[PermissionsPolicy]``
 ``csp.missing``                 warning ``csp`` is disabled, or sets no directive
 ``csp.report_only``             info    the policy is only reported, nothing is blocked
 ``csp.script_src``              warning the policy sets neither ``script-src`` nor ``default-src``
@@ -51,6 +54,7 @@ Check                           Level   Reported when
 ``csp.object_src``              info    the policy sets neither ``object-src`` nor ``default-src``
 ``csp.base_uri``                info    the policy does not set ``base-uri``
 ``csp.default_src``             info    the policy does not set ``default-src``
+``csp.routes``                  info    a route allows more sources with ``#[ContentSecurityPolicy]``
 ``corp.missing``                warning no path of ``cross_origin_isolation`` sets ``corp``
 ``isolation.incomplete``        info    a path sets COEP without ``coop: same-origin``, so it is not isolated
 ``isolation.report_to``         warning a path uses ``report_only`` without ``report_to``
@@ -65,7 +69,8 @@ Check                           Level   Reported when
 ``xss_protection.enabled``      warning ``xss_protection`` sends ``X-XSS-Protection: 1``
 =============================== ======= ==============================================================
 
-The CSP checks read ``csp.enforce``, or ``csp.report`` when nothing is enforced. The session
+The ``*.routes`` checks are described under `Reviewing the routes`_. The other CSP checks read
+``csp.enforce``, or ``csp.report`` when nothing is enforced. The session
 cookie checks run when sessions are enabled, and read the ``framework.session`` options, or
 the PHP settings for the options left out.
 
@@ -87,6 +92,53 @@ The command fails when a finding reaches the level of ``--fail-on``: ``error``, 
 (the default), ``info``, or ``none`` to never fail. Its exit code is ``0`` when it passes, ``1``
 when it fails, and ``2`` when an option is invalid: an unknown ``--format`` or ``--fail-on``
 value, or an ``--ignore`` that matches no check.
+
+Reviewing the routes
+--------------------
+
+A controller can relax the policies of its page with the ``#[ContentSecurityPolicy]``,
+``#[FrameOptions]``, ``#[ReferrerPolicy]`` and ``#[PermissionsPolicy]`` attributes. The command lists
+these routes, with one finding for each policy a route relaxes, so that the relaxations of the
+application can be reviewed in one place:
+
+.. code-block:: text
+
+     INFO  csp.routes
+       The route "video_show" (App\Controller\VideoController::show()) relaxes the Content Security Policy: frame-src now allows https://player.vimeo.com.
+       → Make sure the page needs these sources, and allow them as precisely as it can.
+
+A route is listed when its attributes allow more than the configuration:
+
+* ``csp.routes``: a directive allows sources it did not, once the changes are applied to the configured
+  policies as they are when the page is served. The message points out the values that open the policy
+  to injected code, such as ``'unsafe-eval'`` in ``script-src`` or ``*`` in ``frame-ancestors``;
+* ``framing.routes``: the route sends ``X-Frame-Options: SAMEORIGIN``, or no such header (``ALLOW``). The
+  message tells whether an enforced ``frame-ancestors`` directive still restricts the sites that can
+  frame the page;
+* ``referrer_policy.routes``: the referrer policy of the route sends more to other origins, the origin
+  or the full URL, than the configured one;
+* ``permissions_policy.routes``: a feature is allowed to origins that the configured allowlist, or the
+  one browsers give it, does not hold.
+
+These findings are of the ``info`` level, so they do not fail the command by default. An attribute that
+the bundle refuses is reported at the ``error`` level: the page throws an exception instead of being
+served. A header the bundle does not send, such as ``Referrer-Policy`` when ``referrer_policy`` is
+disabled, is not reviewed: the attribute changes nothing there.
+
+The attributes are read from the code, without running a request:
+
+* a change made by the ``SecurityHeaders`` service or the ``csp_add_source()`` Twig function is not
+  listed;
+* a route is listed even when the bundle leaves its responses out, for instance through ``csp.hosts`` or
+  ``clickjacking.content_types``;
+* a controller given by a service id rather than by its class, such as
+  ``app.controller.video::show``, is not read: run the command with ``-v`` to list these routes.
+
+Symfony applies the attributes of controllers from 6.2 on, and PHP 7.4 reads attributes as comments:
+on an older version, the command says that it does not review the routes.
+
+Output formats
+--------------
 
 The findings are printed as text by default (``--format=txt``). With ``--format=json``, they are
 printed as JSON, for a CI pipeline or another tool:
