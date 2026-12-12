@@ -80,6 +80,25 @@ final class Finding
     }
 
     /**
+     * @param list<self> $findings
+     *
+     * @return list<self> the findings, the most severe first, in their order within a level
+     */
+    public static function sortBySeverity(array $findings): array
+    {
+        $sorted = [];
+        foreach (self::LEVELS as $level) {
+            foreach ($findings as $finding) {
+                if ($level === $finding->level) {
+                    $sorted[] = $finding;
+                }
+            }
+        }
+
+        return $sorted;
+    }
+
+    /**
      * @return array{id: string, level: string, message: string, recommendation: string}
      */
     public function toArray(): array

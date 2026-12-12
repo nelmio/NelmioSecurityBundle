@@ -889,6 +889,12 @@ final class NelmioSecurityExtensionTest extends TestCase
         $this->assertIsArray($config['csp']);
         $this->assertIsArray($config['csp']['enforce']);
         $this->assertSame(['https://example.com/a%%20b'], $config['csp']['enforce']['img-src']);
+
+        // The routes are reviewed where the application has a router
+        $router = $definition->getArgument(2);
+        $this->assertInstanceOf(Reference::class, $router);
+        $this->assertSame('router', (string) $router);
+        $this->assertSame(ContainerInterface::NULL_ON_INVALID_REFERENCE, $router->getInvalidBehavior());
     }
 
     public function testTheDataCollectorReceivesTheConfiguration(): void

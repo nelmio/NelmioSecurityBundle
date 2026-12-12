@@ -13,12 +13,8 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\EventListener;
 
-use Nelmio\SecurityBundle\Attribute\ContentSecurityPolicy;
-use Nelmio\SecurityBundle\Attribute\FrameOptions;
-use Nelmio\SecurityBundle\Attribute\PermissionsPolicy;
-use Nelmio\SecurityBundle\Attribute\ReferrerPolicy;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChange;
-use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
+use Nelmio\SecurityBundle\HeaderChange\AttributeChanges;
 use Nelmio\SecurityBundle\SecurityHeaders;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Kernel;
@@ -35,16 +31,6 @@ use Symfony\Component\HttpKernel\Kernel;
 final class ControllerAttributesListener
 {
     private const ATTRIBUTE_NAMESPACE = 'Nelmio\\SecurityBundle\\Attribute\\';
-
-    /**
-     * The attributes read, with the name the changes they make are attributed to.
-     */
-    private const ATTRIBUTES = [
-        ContentSecurityPolicy::class => 'ContentSecurityPolicy',
-        PermissionsPolicy::class => 'PermissionsPolicy',
-        FrameOptions::class => 'FrameOptions',
-        ReferrerPolicy::class => 'ReferrerPolicy',
-    ];
 
     private SecurityHeaders $securityHeaders;
     private bool $attributesSupported;
@@ -71,18 +57,11 @@ final class ControllerAttributesListener
 
         $attributes = $event->getAttributes();
         $controllerName = null;
-        foreach (self::ATTRIBUTES as $class => $name) {
+        foreach (AttributeChanges::ATTRIBUTES as $class => $name) {
             foreach ($attributes[$class] ?? [] as $attribute) {
                 $controllerName = $controllerName ?? self::describe($controller);
-                $origin = \sprintf('#[%s] on %s', $name, $controllerName);
 
-                try {
-                    $changes = self::readChanges($attribute, $origin);
-                } catch (\InvalidArgumentException $e) {
-                    throw new \InvalidArgumentException(\sprintf('%s: %s', $origin, $e->getMessage()), 0, $e);
-                }
-
-                foreach ($changes as $change) {
+                foreach (AttributeChanges::read($attribute, \sprintf('#[%s] on %s', $name, $controllerName)) as $change) {
                     if ($change instanceof PolicyChange) {
                         $this->securityHeaders->addCspChange($change);
                     } else {
@@ -91,71 +70,6 @@ final class ControllerAttributesListener
                 }
             }
         }
-    }
-
-    /**
-     * @return list<PolicyChange|HeaderChange>
-     */
-    private static function readChanges(object $attribute, string $origin): array
-    {
-        if ($attribute instanceof ContentSecurityPolicy) {
-            return self::readPolicyChanges($attribute, $origin);
-        }
-
-        if ($attribute instanceof PermissionsPolicy) {
-            if ([] === $attribute->features) {
-                throw new \InvalidArgumentException('the attribute changes nothing: give the allowlist of each feature, as "feature" => allowlist.');
-            }
-
-            $changes = [];
-            foreach ($attribute->features as $feature => $allowlist) {
-                $changes[] = HeaderChange::permission(self::readKey($feature, 'the allowlists are given by feature, as "feature" => allowlist.'), $allowlist, $origin);
-            }
-
-            return $changes;
-        }
-
-        if ($attribute instanceof FrameOptions) {
-            return [HeaderChange::frameOptions($attribute->value, $origin)];
-        }
-
-        if ($attribute instanceof ReferrerPolicy) {
-            return [HeaderChange::referrerPolicy($attribute->policies, $origin)];
-        }
-
-        return [];
-    }
-
-    /**
-     * @return list<PolicyChange>
-     */
-    private static function readPolicyChanges(ContentSecurityPolicy $attribute, string $origin): array
-    {
-        if ([] === $attribute->add && [] === $attribute->set) {
-            throw new \InvalidArgumentException('the attribute changes nothing: give the sources to add, or the values to set, by directive.');
-        }
-
-        $changes = [];
-        foreach ($attribute->add as $directive => $sources) {
-            $changes[] = PolicyChange::add(self::readKey($directive, 'the changes are given by directive, as "directive" => value.'), $sources, $attribute->policy, $origin);
-        }
-        foreach ($attribute->set as $directive => $value) {
-            $changes[] = PolicyChange::set(self::readKey($directive, 'the changes are given by directive, as "directive" => value.'), $value, $attribute->policy, $origin);
-        }
-
-        return $changes;
-    }
-
-    /**
-     * @param int|string $key
-     */
-    private static function readKey($key, string $message): string
-    {
-        if (!\is_string($key)) {
-            throw new \InvalidArgumentException($message);
-        }
-
-        return $key;
     }
 
     /**

@@ -38,8 +38,8 @@ disabled. For each request, the "Nelmio Security" panel shows:
 * on a request to the :doc:`report endpoint </csp-reporting>`, the violation reports it carried, and
   whether each one was logged or dismissed as noise;
 * the findings of the :doc:`nelmio:security:check </security-check>` command, for the configuration of the
-  current environment. Production often has another configuration: run the command with ``--env=prod``
-  to review it.
+  current environment, and for the route of the request: whether the attributes of its controller relax a
+  policy. Production often has another configuration: run the command with ``--env=prod`` to review it.
 
 The toolbar shows the grade, or the number of security headers on a redirect, and turns yellow when the
 policy is missing or a signed cookie was rejected.

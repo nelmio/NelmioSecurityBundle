@@ -19,9 +19,13 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\Filter;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\NoiseDetectorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
 use Nelmio\SecurityBundle\DataCollector\NelmioSecurityDataCollector;
+use Nelmio\SecurityBundle\DependencyInjection\Configuration;
 use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
 use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
+use Nelmio\SecurityBundle\SecurityCheck\RouteChecker;
+use Nelmio\SecurityBundle\Tests\SecurityCheck\Fixtures\RelaxingController;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -351,6 +355,64 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $this->assertSame([], $collector->getHeaderChanges());
     }
 
+    public function testItReviewsTheRouteOfTheRequest(): void
+    {
+        $collector = $this->collectRoute(self::routeRequest('video', RelaxingController::class.'::addSource'));
+
+        $this->assertSame([
+            [
+                'id' => 'csp.routes',
+                'level' => 'info',
+                'message' => 'The route "video" ('.RelaxingController::class.'::addSource()) relaxes the Content Security Policy: frame-src now allows https://player.vimeo.com.',
+                'recommendation' => 'Make sure the page needs these sources, and allow them as precisely as it can.',
+            ],
+        ], array_values(array_filter($collector->getFindings(), static function (array $finding): bool {
+            return 'csp.routes' === $finding['id'];
+        })));
+    }
+
+    public function testTheFindingsOfTheRouteAreSortedWithTheOthers(): void
+    {
+        $collector = $this->collectRoute(self::routeRequest('invalid', RelaxingController::class.'::invalid'));
+
+        $findings = $collector->getFindings();
+        $this->assertSame(['error', 'csp.routes'], [$findings[0]['level'], $findings[0]['id']]);
+        $this->assertSame(1, $collector->getFindingCounts()['error']);
+    }
+
+    /**
+     * @dataProvider provideRequestsWithoutRouteReview
+     */
+    public function testOnlyTheRouteOfTheMainRequestIsReviewed(bool $subRequest, bool $routeName): void
+    {
+        $request = self::routeRequest($routeName ? 'video' : null, RelaxingController::class.'::addSource');
+        $requestStack = new RequestStack();
+        if ($subRequest) {
+            $requestStack->push(Request::create('/'));
+        }
+        $requestStack->push($request);
+
+        $collector = $this->collectRoute($request, $requestStack);
+
+        $this->assertNotContains('csp.routes', array_column($collector->getFindings(), 'id'));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function provideRequestsWithoutRouteReview(): iterable
+    {
+        yield 'a sub-request' => [true, true];
+        yield 'a request without route' => [false, false];
+    }
+
+    public function testTheRouteIsNotReviewedWhereTheAttributesDoNotApply(): void
+    {
+        $collector = $this->collectRoute(self::routeRequest('video', RelaxingController::class.'::addSource'), null, new RouteChecker(false));
+
+        $this->assertNotContains('csp.routes', array_column($collector->getFindings(), 'id'));
+    }
+
     public function testItFindsTheRejectedSignedCookies(): void
     {
         // The listener removed "session.id" (seen by PHP as "session_id") and "remember_me" from the request
@@ -639,6 +701,33 @@ final class NelmioSecurityDataCollectorTest extends TestCase
     {
         $collector = new NelmioSecurityDataCollector($settings ?? self::settings(), [], null, $filter, null, $dumpDataCollector);
         $collector->collect($request, $response);
+        $collector->lateCollect();
+
+        return $collector;
+    }
+
+    private static function routeRequest(?string $route, string $controller): Request
+    {
+        $request = Request::create('/');
+        $request->attributes->set('_controller', $controller);
+        if (null !== $route) {
+            $request->attributes->set('_route', $route);
+        }
+
+        return $request;
+    }
+
+    /**
+     * Collects a request with a configuration whose policy the RelaxingController fixture relaxes.
+     */
+    private function collectRoute(Request $request, ?RequestStack $requestStack = null, ?RouteChecker $routeChecker = null): NelmioSecurityDataCollector
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'csp' => ['enforce' => ['default-src' => ['self'], 'frame-src' => ['https://www.youtube.com']]],
+        ]]);
+
+        $collector = new NelmioSecurityDataCollector(self::settings(['csp' => true]), $config, null, null, $requestStack, null, $routeChecker ?? new RouteChecker(true));
+        $collector->collect($request, new Response());
         $collector->lateCollect();
 
         return $collector;
