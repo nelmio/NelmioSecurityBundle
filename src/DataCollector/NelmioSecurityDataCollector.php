@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\DataCollector;
 
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChange;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChanges;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Exception\ExceptionInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\Filter;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
@@ -43,6 +45,7 @@ use Symfony\Component\HttpKernel\DataCollector\LateDataCollectorInterface;
  * @phpstan-import-type HeaderState from SecuritySnapshot
  * @phpstan-import-type ViolationReport from SecuritySnapshot
  * @phpstan-import-type FindingData from SecuritySnapshot
+ * @phpstan-import-type CspChange from SecuritySnapshot
  * @phpstan-import-type RawHeader from ResponseAnalyzer
  * @phpstan-import-type CookieFlags from ResponseAnalyzer
  * @phpstan-import-type Analysis from ResponseAnalyzer
@@ -155,6 +158,7 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         if ([] === $snapshot->policies['enforce'] && [] === $snapshot->policies['report']) {
             $snapshot->cspSkipReason = $this->explainMissingPolicy($request, $response, $mainRequest);
         }
+        $snapshot->cspChanges = $mainRequest ? $this->collectCspChanges($request) : [];
         $snapshot->signedCookieNames = $this->settings['signed_cookies'];
         $snapshot->rejectedCookies = $mainRequest ? $this->collectRejectedCookies($request) : [];
         $snapshot->reports = $this->collectReports($request);
@@ -336,6 +340,17 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
     public function getCspSkipReason(): ?string
     {
         return $this->getSnapshot()->cspSkipReason;
+    }
+
+    /**
+     * The changes made to the Content Security Policy of the response, by an attribute, the
+     * SecurityHeaders service or a Twig function, with their outcome in each policy.
+     *
+     * @return list<CspChange>
+     */
+    public function getCspChanges(): array
+    {
+        return $this->getSnapshot()->cspChanges;
     }
 
     /**
@@ -541,6 +556,42 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
             default:
                 return null;
         }
+    }
+
+    /**
+     * @return list<CspChange>
+     */
+    private function collectCspChanges(Request $request): array
+    {
+        $changes = PolicyChanges::find($request);
+        if (null === $changes) {
+            return [];
+        }
+
+        // Without a policy, no listener applied the changes
+        $unapplied = ($this->settings['features']['csp'] ?? false)
+            ? 'Not applied: the response did not go through the Content Security Policy listener.'
+            : 'The Content Security Policy is not configured (nelmio_security.csp).';
+
+        $collected = [];
+        foreach ($changes->all() as $change) {
+            $outcomes = [];
+            foreach ($change->getPolicies() as $policy) {
+                $outcomes[$policy] = $change->getOutcomes()[$policy] ?? $unapplied;
+            }
+
+            $value = PolicyChange::ADD === $change->getOperation() ? implode(' ', $change->getSources()) : $change->getValue();
+
+            $collected[] = [
+                'origin' => $change->getOrigin(),
+                'operation' => $change->getOperation(),
+                'directive' => $change->getDirective(),
+                'value' => true === $value ? '' : $value,
+                'outcomes' => $outcomes,
+            ];
+        }
+
+        return $collected;
     }
 
     /**

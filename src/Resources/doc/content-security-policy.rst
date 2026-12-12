@@ -206,13 +206,174 @@ for the report-only policy), which only Internet Explorer 10 and 11, and Firefox
     sends the ``X-Content-Security-Policy`` header. Remove the option from your configuration, whatever
     its value: until 4.0 the header is sent, and current browsers ignore it.
 
-Changing the policy for some requests
--------------------------------------
+Changing the policy of a response
+---------------------------------
 
-The policy is built once from the configuration and shared by every request. To change it for some of
-them, for instance to allow WebAssembly on a single page, decorate the
-``nelmio_security.directive_set_builder.enforce`` service (``nelmio_security.directive_set_builder.report``
-for the report-only policy). The examples below use the attributes of Symfony 6.3 and later, on PHP 8; with
+.. versionadded:: 3.10
+
+    The ``#[ContentSecurityPolicy]`` attribute, the ``SecurityHeaders`` service and the
+    ``csp_add_source()`` Twig function were introduced in 3.10.
+
+The configured policy fits most pages. A page that embeds a video, shows a map or sends a form to a
+payment provider needs a few more sources: add them to the policy of that page, from its controller or its
+template, instead of allowing them on every page.
+
+With an attribute on the controller, a class or a method:
+
+.. code-block:: php
+
+    use Nelmio\SecurityBundle\Attribute\ContentSecurityPolicy;
+
+    final class VideoController
+    {
+        #[ContentSecurityPolicy(add: ['frame-src' => 'https://player.vimeo.com'])]
+        public function show(Video $video): Response
+        {
+            // ...
+        }
+    }
+
+With the ``Nelmio\SecurityBundle\SecurityHeaders`` service, when the sources depend on the request:
+
+.. code-block:: php
+
+    use Nelmio\SecurityBundle\SecurityHeaders;
+
+    public function show(Video $video, SecurityHeaders $securityHeaders): Response
+    {
+        $securityHeaders->addCspSource('frame-src', $video->getPlayerOrigin());
+
+        // ...
+    }
+
+Or from the template that loads the resource, which keeps the source next to the markup that needs it:
+
+.. code-block:: twig
+
+    {{ csp_add_source('frame-src', 'https://player.vimeo.com') }}
+    <iframe src="https://player.vimeo.com/video/{{ video.id }}"></iframe>
+
+Each of them takes a source or a list of sources: ``add: ['img-src' => ['https://tiles.example.org',
+'https://cdn.example.org']]``. The attribute repeats, and one on the class applies to all its actions.
+The changes are applied in the order they are made: the attributes of the class, those of the method, then
+the calls of the controller and of the templates.
+
+.. note::
+
+    Symfony reads the attributes of controllers from 6.2 on. On Symfony 5.4 to 6.1, a controller carrying
+    the attribute throws a ``LogicException``, instead of getting another policy than its code shows: call
+    the service instead. PHP 7.4 reads attributes as comments, and ignores them.
+
+The service and the Twig function exist whether ``csp`` is enabled or not: without a policy, the changes
+are not applied, and the profiler says so.
+
+Adding sources
+~~~~~~~~~~~~~~
+
+An addition only allows more: it never blocks what the configured policy allows.
+
+* When the directive is set, the sources are added to it.
+* When it is not, it is created from the directive it falls back to, with the sources added: the page
+  keeps what the fallback allowed. With ``default-src 'self'`` alone, adding
+  ``https://player.vimeo.com`` to ``frame-src`` sends ``frame-src 'self' https://player.vimeo.com``.
+* When neither the directive nor one it falls back to is set, the browser already allows any source, and
+  the addition is not applied: it would block the others. ``base-uri``, ``form-action`` and
+  ``frame-ancestors`` fall back to no other directive.
+* ``'none'`` is removed from the directive, and a source it already holds is not repeated.
+
+The browser reads the most specific directive: with ``script-src-elem`` configured, ``<script>`` elements
+no longer read ``script-src``, and a source added to ``script-src`` does not allow them. Add it to
+``script-src-elem``.
+
+An addition is meant to allow the origins a page needs, not to weaken its policy. ``add`` refuses:
+
+* the ``'unsafe-inline'``, ``'unsafe-eval'``, ``'unsafe-hashes'``, ``'strict-dynamic'`` and ``'none'``
+  keywords, which change the meaning of the whole directive;
+* nonces: use the nonce of the response, with ``csp_nonce()`` or the ``getCspNonce()`` method of the
+  service, see :doc:`/csp-inline-scripts`;
+* ``*``, and the sources with ``*`` as host, such as ``https://*``. A subdomain wildcard, such as
+  ``https://*.example.org``, is accepted;
+* the ``http:``, ``https:``, ``ws:`` and ``wss:`` schemes without a host, which allow any host;
+* ``data:`` in ``default-src``, ``script-src``, ``script-src-elem`` and ``script-src-attr``, where an
+  injected ``<script src="data:...">`` would run.
+
+An invalid change throws an ``InvalidArgumentException`` when it is made. For an attribute, the message
+names the controller; for the Twig function, the template.
+
+Setting a directive
+~~~~~~~~~~~~~~~~~~~
+
+To replace the whole value of a directive, including with a value ``add`` refuses, set it:
+
+.. code-block:: php
+
+    #[ContentSecurityPolicy(set: ['script-src' => "'self' 'wasm-unsafe-eval'", 'worker-src' => "'self'"])]
+    public function ocr(): Response
+    {
+        // ...
+    }
+
+    public function show(SecurityHeaders $securityHeaders): Response
+    {
+        $securityHeaders->setCspDirective('script-src', ["'self'", "'wasm-unsafe-eval'"]);
+        $securityHeaders->setCspDirective('upgrade-insecure-requests', true);
+
+        // ...
+    }
+
+Values are written as in the configuration: sources separated by spaces or in a list, keywords in single
+quotes, and ``true`` for a directive that takes no value. Nonces and hashes are still added to the changed
+policy. The Twig function only adds sources: replacing a directive is a decision to make in the controller,
+where it is reviewed as a change of the configuration would be.
+
+.. caution::
+
+    A ``;`` in a value starts another directive, and a ``,`` another policy: both are refused, in an
+    addition as in a value set. When a source is built from data you do not control, such as the host of a
+    tenant, check that it is a host before adding it.
+
+The enforced and report-only policies
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A change applies to both policies. To change one of them only, pass ``policy: 'enforce'`` or
+``policy: 'report'`` to the attribute, or ``'enforce'`` or ``'report'`` as the last argument of the
+methods and of the Twig function:
+
+.. code-block:: twig
+
+    {{ csp_add_source('img-src', 'https://tiles.example.org', 'report') }}
+
+A policy with no directive configured is not sent, and a change does not create it.
+
+When a change is not applied
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The :doc:`profiler </web-profiler>` lists the changes made for each response, where they come from, and
+why one was not applied:
+
+* the response is a redirect, the ``hosts``, ``content_types`` or ``request_matcher`` options leave it
+  out, or it carries the output of ``dump()``: no policy is sent;
+* the response already carries a ``Content-Security-Policy`` or ``Content-Security-Policy-Report-Only``
+  header, which the bundle leaves untouched;
+* the addition would block sources the browser allows, as above.
+
+A change goes to the response of the page: a fragment rendered with ``render()`` changes the policy of the
+page that renders it. A fragment the browser or a proxy loads with a request of its own (ESI behind a
+reverse proxy, hinclude, Turbo Frames, Live Components) gets a response of its own, whose policy the page
+does not read: make the change in the page that holds the fragment.
+
+The policy is built with the headers of the response. A change made later, from a template streamed after
+the headers are sent or from the callback of a ``StreamedResponse``, would be lost: it throws a
+``LogicException``.
+
+Changing the policy outside the controller
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The attribute, the service and the Twig function change the policy of the page that calls them. To change
+the policy of pages whose controllers and templates you do not change, such as the routes of another
+bundle, decorate the ``nelmio_security.directive_set_builder.enforce`` service
+(``nelmio_security.directive_set_builder.report`` for the report-only policy). The policy it returns is
+shared by every request. The example below uses the attributes of Symfony 6.3 and later, on PHP 8; with
 older versions, declare the decorator in your service configuration instead:
 
 .. code-block:: php
@@ -266,8 +427,8 @@ and hashes are still added to the changed policy.
 
     A ``;`` in a value starts another directive, and a ``,`` another policy. When a value is built from
     data you do not control, such as the host of a tenant, check that it is a host before adding it:
-    it could otherwise bring directives of its own. Setting a value that holds a ``;``, a ``,`` or a line
-    break is deprecated, and 4.0 refuses it.
+    it could otherwise bring directives of its own. Passing a value that holds a ``;``, a ``,`` or a line
+    break to ``setDirective()`` is deprecated, and 4.0 refuses it.
 
 Turning the policy off
 ----------------------

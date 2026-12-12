@@ -100,6 +100,8 @@ final class DirectiveSet
         'style-src-attr' => ['style-src'],
         'frame-src' => ['child-src'],
         'worker-src' => ['child-src', 'script-src'],
+        // as the Fenced Frame specification defines it
+        'fenced-frame-src' => ['frame-src', 'child-src'],
     ];
 
     /**
@@ -138,6 +140,58 @@ final class DirectiveSet
     public function setLevel1Fallback(bool $bool): void
     {
         $this->level1Fallback = $bool;
+    }
+
+    /**
+     * Whether the policy holds no directive, in which case no header is sent.
+     *
+     * @internal
+     */
+    public function isEmpty(): bool
+    {
+        return [] === $this->directiveValues;
+    }
+
+    /**
+     * Adds sources to a directive, starting from the value the browser applies to it: when the
+     * directive is not set, from the directive it falls back to. Adding a source never restricts
+     * the policy: when neither the directive nor those it falls back to are set, the browser
+     * already allows any source, and nothing is changed. 'none' is dropped, since it means
+     * nothing next to other sources.
+     *
+     * @internal
+     *
+     * @param list<string> $sources source expressions, keywords quoted
+     *
+     * @return bool whether the directive was changed
+     */
+    public function addSources(string $name, array $sources): bool
+    {
+        $this->checkDirectiveName($name);
+
+        // Only the fetch directives fall back to others
+        $value = $this->directiveValues[$name] ?? (self::TYPE_SRC_LIST === self::$directiveNames[$name] ? $this->findFallback($name) : null);
+        if (null === $value) {
+            return false;
+        }
+
+        // A directive sent without a value allows nothing
+        $current = [];
+        if (true !== $value) {
+            $current = preg_split('/\s+/', trim($value), -1, \PREG_SPLIT_NO_EMPTY);
+            $current = false === $current ? [] : $current;
+        }
+        $current = array_values(array_filter($current, static fn (string $source): bool => "'none'" !== strtolower($source)));
+
+        foreach ($sources as $source) {
+            if (!\in_array($source, $current, true)) {
+                $current[] = $source;
+            }
+        }
+
+        $this->directiveValues[$name] = implode(' ', $current);
+
+        return true;
     }
 
     /**
@@ -406,18 +460,29 @@ final class DirectiveSet
      */
     private function getFallbackValue(string $name): string
     {
+        $value = $this->findFallback($name);
+
+        return null === $value || true === $value ? '' : $value;
+    }
+
+    /**
+     * Returns the value of the nearest configured directive in the fallback chain, ending with
+     * default-src, or null when none is set.
+     *
+     * @return string|true|null
+     */
+    private function findFallback(string $name)
+    {
         $chain = self::$fallbacks[$name] ?? [];
         $chain[] = 'default-src';
 
         foreach ($chain as $fallback) {
             if (isset($this->directiveValues[$fallback])) {
-                $value = $this->directiveValues[$fallback];
-
-                return true === $value ? '' : $value;
+                return $this->directiveValues[$fallback];
             }
         }
 
-        return '';
+        return null;
     }
 
     /**

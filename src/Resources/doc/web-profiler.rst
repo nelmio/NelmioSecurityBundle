@@ -29,6 +29,9 @@ disabled. For each request, the "Nelmio Security" panel shows:
   and the keywords that weaken it, such as ``'unsafe-inline'`` or ``'unsafe-eval'``, in red. When no policy
   is sent, the panel says why: a redirect, the ``hosts``, ``content_types`` or ``request_matcher`` options,
   or the output of ``dump()`` (see :doc:`/csp-inline-scripts`);
+* the changes the page made to its policy, with the ``#[ContentSecurityPolicy]`` attribute, the
+  ``SecurityHeaders`` service or the ``csp_add_source()`` Twig function: what made each change, and why a
+  change was not applied (see :doc:`/content-security-policy`);
 * the :doc:`signed cookies </signed-cookies>` the response issues, and the ones the browser sent with a
   missing or invalid signature, which the application never sees;
 * on a request to the :doc:`report endpoint </csp-reporting>`, the violation reports it carried, and

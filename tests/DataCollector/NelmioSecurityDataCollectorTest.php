@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\Tests\DataCollector;
 
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChange;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChanges;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\Filter;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\NoiseDetectorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
@@ -230,6 +232,70 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $this->assertSame('The bundle only sets headers on the main request.', array_column($collector->getHeaders(), 'hint', 'name')['Referrer-Policy']);
         $this->assertSame([], $collector->getRejectedCookies());
         $this->assertSame([], $collector->getIssuedCookies());
+    }
+
+    public function testItListsTheChangesOfThePolicy(): void
+    {
+        $request = Request::create('/');
+        $changes = PolicyChanges::of($request);
+        $changes->add(PolicyChange::add('img-src', ['https://img.example.org', 'https://cdn.example.org'], null, 'SecurityHeaders::addCspSource() in Controller.php:12'));
+        $changes->add(PolicyChange::set('upgrade-insecure-requests', true, PolicyChange::ENFORCE, '#[ContentSecurityPolicy] on Controller::show()'));
+        $changes->all()[0]->setOutcome(PolicyChange::ENFORCE, PolicyChange::APPLIED);
+
+        $collector = $this->collect($request, new Response(), self::settings(['csp' => true]));
+
+        $this->assertSame([
+            [
+                'origin' => 'SecurityHeaders::addCspSource() in Controller.php:12',
+                'operation' => 'add',
+                'directive' => 'img-src',
+                'value' => 'https://img.example.org https://cdn.example.org',
+                'outcomes' => [
+                    'enforce' => 'applied',
+                    'report' => 'Not applied: the response did not go through the Content Security Policy listener.',
+                ],
+            ],
+            [
+                'origin' => '#[ContentSecurityPolicy] on Controller::show()',
+                'operation' => 'set',
+                'directive' => 'upgrade-insecure-requests',
+                'value' => '',
+                'outcomes' => [
+                    'enforce' => 'Not applied: the response did not go through the Content Security Policy listener.',
+                ],
+            ],
+        ], $collector->getCspChanges());
+    }
+
+    public function testTheChangesOfAPolicyThatIsNotConfigured(): void
+    {
+        $request = Request::create('/');
+        PolicyChanges::of($request)->add(PolicyChange::add('img-src', 'https://img.example.org', PolicyChange::REPORT, 'csp_add_source() in page.html.twig'));
+
+        $collector = $this->collect($request, new Response());
+
+        $this->assertSame(['report' => 'The Content Security Policy is not configured (nelmio_security.csp).'], $collector->getCspChanges()[0]['outcomes']);
+    }
+
+    public function testASubRequestShowsNoChange(): void
+    {
+        $mainRequest = Request::create('/');
+        $subRequest = Request::create('/fragment');
+        PolicyChanges::of($subRequest)->add(PolicyChange::add('img-src', 'https://img.example.org', null, 'csp_add_source() in fragment.html.twig'));
+        $requestStack = new RequestStack();
+        $requestStack->push($mainRequest);
+        $requestStack->push($subRequest);
+
+        $collector = new NelmioSecurityDataCollector(self::settings(['csp' => true]), [], null, null, $requestStack);
+        $collector->collect($subRequest, new Response());
+        $collector->lateCollect();
+
+        $this->assertSame([], $collector->getCspChanges());
+    }
+
+    public function testAResponseWithoutChange(): void
+    {
+        $this->assertSame([], $this->collect(Request::create('/'), new Response(), self::settings(['csp' => true]))->getCspChanges());
     }
 
     public function testItFindsTheRejectedSignedCookies(): void
