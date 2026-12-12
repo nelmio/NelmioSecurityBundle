@@ -64,6 +64,13 @@ Changes in behavior
   deprecated (see below). Calls with positional arguments work as before. A call with named arguments
   must use the new names, and a class extending ``ConfigurationDirectiveSetBuilder`` that overrides
   ``create()`` must declare it as ``create($config, $kind, ?string $legacyKind = null): self``.
+* A ``Referrer-Policy``, ``Permissions-Policy``, ``Cross-Origin-Embedder-Policy``,
+  ``Cross-Origin-Opener-Policy`` (or their ``-Report-Only`` variants), ``Cross-Origin-Resource-Policy`` or
+  ``X-Content-Type-Options`` header that the response already carries is no longer replaced by the
+  configured one, as was already the case for ``Content-Security-Policy``, ``X-Frame-Options``,
+  ``Strict-Transport-Security`` and ``Reporting-Endpoints``. A header set by your controller, or by a
+  listener of your application that runs before the bundle's, is now sent instead of the configured one:
+  remove it where the configured value should apply.
 
 New features
 ------------

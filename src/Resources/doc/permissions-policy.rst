@@ -62,6 +62,10 @@ The above configuration would generate the following header:
 
     Permissions-Policy: fullscreen=(self), camera=(), microphone=(self), geolocation=(*), payment=(self "https://payments.example.com")
 
+A ``Permissions-Policy`` header already set on the response is left untouched, so a controller can give
+one page another policy, such as ``camera=(self)`` on a video call page. The header it sets replaces the
+whole configured policy: list every feature in it. Before 3.10, the configured policy replaced it.
+
 Supported directive values:
 
 * ``~`` or ``null`` to disable the directive entirely (default)

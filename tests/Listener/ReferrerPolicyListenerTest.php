@@ -39,6 +39,16 @@ class ReferrerPolicyListenerTest extends ListenerTestCase
         ];
     }
 
+    public function testAnExistingHeaderIsKept(): void
+    {
+        $response = new Response();
+        $response->headers->set('Referrer-Policy', 'no-referrer');
+
+        (new ReferrerPolicyListener(['strict-origin-when-cross-origin']))->onKernelResponse($this->createResponseEvent(Request::create('/'), true, $response));
+
+        $this->assertSame(['no-referrer'], $response->headers->all('referrer-policy'));
+    }
+
     private function callListener(ReferrerPolicyListener $listener, string $path, bool $mainReq): Response
     {
         $request = Request::create($path);

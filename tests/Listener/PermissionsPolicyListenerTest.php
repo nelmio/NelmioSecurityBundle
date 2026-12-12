@@ -55,6 +55,16 @@ final class PermissionsPolicyListenerTest extends ListenerTestCase
         $this->assertNull($response->headers->get('Permissions-Policy'));
     }
 
+    public function testAnExistingHeaderIsKept(): void
+    {
+        $response = new Response();
+        $response->headers->set('Permissions-Policy', 'camera=(self)');
+
+        (new PermissionsPolicyListener(['camera' => [], 'microphone' => []]))->onKernelResponse($this->createResponseEvent(Request::create('/'), true, $response));
+
+        $this->assertSame(['camera=(self)'], $response->headers->all('permissions-policy'));
+    }
+
     private function callListener(PermissionsPolicyListener $listener, string $path, bool $mainReq): Response
     {
         $request = Request::create($path);

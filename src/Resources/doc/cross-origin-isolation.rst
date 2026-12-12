@@ -148,6 +148,11 @@ Combine Report-Only with reporting endpoint (test and monitor):
 The first path matching the request applies. Only the headers set for that path are sent, and
 no header is added to redirect responses.
 
+A header already set on the response is left untouched, and the rule still adds its other headers: a
+controller can send ``Cross-Origin-Opener-Policy: same-origin-allow-popups`` on the page that opens a
+payment window. The header it sets is sent as it is, without the ``report-to`` of the rule. Before 3.10,
+the rule replaced it.
+
 .. note::
 
     The ``paths`` patterns are matched against the path of the request, without its query string: the query

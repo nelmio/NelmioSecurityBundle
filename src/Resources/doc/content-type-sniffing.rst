@@ -26,4 +26,7 @@ are served with a valid content type, by sending the `X-Content-Type-Options`_ h
         content_type:
             nosniff: true
 
+The header is not added to redirect responses, and an ``X-Content-Type-Options`` header already set on the
+response is left untouched. Before 3.10, the bundle replaced it.
+
 .. _`X-Content-Type-Options`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options

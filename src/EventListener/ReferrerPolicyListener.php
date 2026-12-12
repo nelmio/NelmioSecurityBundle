@@ -41,6 +41,11 @@ final class ReferrerPolicyListener
 
         $response = $e->getResponse();
 
+        // The header the application set for this response wins
+        if ($response->headers->has('Referrer-Policy')) {
+            return;
+        }
+
         $response->headers->set('Referrer-Policy', implode(', ', $this->policies));
     }
 }
