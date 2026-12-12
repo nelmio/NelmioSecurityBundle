@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\EventListener;
 
+use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
@@ -48,27 +51,47 @@ final class ClickjackingListener extends AbstractContentTypeRestrictableListener
             return;
         }
 
-        if (!$this->isContentTypeValid($e->getResponse())) {
+        $request = $e->getRequest();
+        $response = $e->getResponse();
+
+        // The header is decided now: a change made later would be lost
+        $changes = HeaderChanges::of($request);
+        $changes->seal(HeaderChange::FRAME_OPTIONS);
+
+        if (!$this->isContentTypeValid($response)) {
+            $changes->drop(HeaderChange::FRAME_OPTIONS, 'clickjacking.content_types leaves the response out.');
+
             return;
         }
 
-        $response = $e->getResponse();
-
         if ($response->isRedirection()) {
+            $changes->drop(HeaderChange::FRAME_OPTIONS, 'Not sent on redirects.');
+
             return;
         }
 
         if ($response->headers->has('X-Frame-Options')) {
             // Do not overwrite an existing header
+            $changes->drop(HeaderChange::FRAME_OPTIONS, 'The response already carries its own X-Frame-Options header, which is left untouched.');
+
             return;
         }
-
-        $request = $e->getRequest();
 
         $host = '' === $request->getHost() ? '/' : $request->getHost();
 
         // skip non-listed hosts
         if (null !== $this->hosts && 1 !== preg_match('{'.$this->hosts.'}i', $host)) {
+            $changes->drop(HeaderChange::FRAME_OPTIONS, 'clickjacking.hosts leaves the request out.');
+
+            return;
+        }
+
+        // A change made for the response replaces the rule of its path
+        $change = $changes->decide(HeaderChange::FRAME_OPTIONS)[''] ?? null;
+        if (null !== $change) {
+            self::sendHeader($response, $change->getValue()[0]);
+            $change->setOutcome(HeaderChange::APPLIED);
+
             return;
         }
 
@@ -88,14 +111,19 @@ final class ClickjackingListener extends AbstractContentTypeRestrictableListener
 
         foreach ($this->paths as $path => $options) {
             if (self::matchesOneOf($path, $candidates)) {
-                if ('ALLOW' === $options['header']) {
-                    $response->headers->remove('X-Frame-Options');
-                } else {
-                    $response->headers->set('X-Frame-Options', $options['header']);
-                }
+                self::sendHeader($response, $options['header']);
 
                 return;
             }
+        }
+    }
+
+    private static function sendHeader(Response $response, string $value): void
+    {
+        if ('ALLOW' === $value) {
+            $response->headers->remove('X-Frame-Options');
+        } else {
+            $response->headers->set('X-Frame-Options', $value);
         }
     }
 

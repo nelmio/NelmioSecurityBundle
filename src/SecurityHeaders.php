@@ -16,10 +16,13 @@ namespace Nelmio\SecurityBundle;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChange;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChanges;
 use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
- * Changes the security headers of the current response, on top of the configuration.
+ * Changes the security headers of the current response, on top of the configuration: the Content
+ * Security Policy, Permissions-Policy, X-Frame-Options and Referrer-Policy.
  *
  * The changes are kept on the main request: they end with it, and a fragment rendered in a
  * sub-request changes the response of the page it belongs to. Without a main request, as in a
@@ -93,6 +96,47 @@ final class SecurityHeaders
     }
 
     /**
+     * Replaces the allowlist of a feature in the Permissions-Policy header of the response; the
+     * other features keep their configured allowlist.
+     *
+     * @param string|list<string> $allowlist "*", "self", "src" or an origin, or a list of them; an
+     *                                       empty list disables the feature
+     *
+     * @throws \InvalidArgumentException when the feature is unknown, or a value is not part of an allowlist
+     * @throws \LogicException           once the header of the response is built
+     */
+    public function setPermission(string $feature, $allowlist): void
+    {
+        $this->addHeaderChange(HeaderChange::permission($feature, $allowlist, self::describeCaller(__FUNCTION__)));
+    }
+
+    /**
+     * Replaces the X-Frame-Options header of the response.
+     *
+     * @param string $value "DENY", "SAMEORIGIN", or "ALLOW" to send none
+     *
+     * @throws \InvalidArgumentException when the value is not one of these
+     * @throws \LogicException           once the header of the response is built
+     */
+    public function setFrameOptions(string $value): void
+    {
+        $this->addHeaderChange(HeaderChange::frameOptions($value, self::describeCaller(__FUNCTION__)));
+    }
+
+    /**
+     * Replaces the Referrer-Policy header of the response.
+     *
+     * @param string|list<string> $policies a policy, or a list of them: the browser applies the last one it supports
+     *
+     * @throws \InvalidArgumentException when a policy is unknown
+     * @throws \LogicException           once the header of the response is built
+     */
+    public function setReferrerPolicy($policies): void
+    {
+        $this->addHeaderChange(HeaderChange::referrerPolicy($policies, self::describeCaller(__FUNCTION__)));
+    }
+
+    /**
      * @internal records a change made by an attribute or a Twig function
      *
      * @throws \LogicException once the policy of the response is built
@@ -105,6 +149,21 @@ final class SecurityHeaders
         }
 
         PolicyChanges::of($request)->add($change);
+    }
+
+    /**
+     * @internal records a change made by an attribute
+     *
+     * @throws \LogicException once the header of the response is built
+     */
+    public function addHeaderChange(HeaderChange $change): void
+    {
+        $request = $this->requestStack->getMainRequest();
+        if (null === $request) {
+            return;
+        }
+
+        HeaderChanges::of($request)->add($change);
     }
 
     private static function describeCaller(string $method): string

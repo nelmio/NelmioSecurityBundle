@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\DependencyInjection;
 
 use Nelmio\SecurityBundle\ContentSecurityPolicy\DirectiveSet;
 use Nelmio\SecurityBundle\ExternalRedirect\AllowedHosts;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
 use Nelmio\SecurityBundle\PermissionsPolicy\Mapping;
 use Psr\Log\LogLevel;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
@@ -69,21 +70,6 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  */
 final class Configuration implements ConfigurationInterface
 {
-    /**
-     * @var list<string>
-     */
-    private array $referrerPolicies = [
-        'no-referrer',
-        'no-referrer-when-downgrade',
-        'same-origin',
-        'origin',
-        'strict-origin',
-        'origin-when-cross-origin',
-        'strict-origin-when-cross-origin',
-        'unsafe-url',
-        '',
-    ];
-
     public function getConfigTreeBuilder(): TreeBuilder
     {
         $treeBuilder = new TreeBuilder('nelmio_security', 'array');
@@ -525,10 +511,10 @@ final class Configuration implements ConfigurationInterface
                         ->then(static function (string $value): array { return [$value]; })
                     ->end()
                     ->validate()
-                        ->always(function (array $values): array {
+                        ->always(static function (array $values): array {
                             foreach ($values as $policy) {
-                                if (!\is_string($policy) || !\in_array($policy, $this->referrerPolicies, true)) {
-                                    throw new \InvalidArgumentException(\sprintf('Unknown referrer policy "%s". Possible referrer policies are "%s".', \is_scalar($policy) ? (string) $policy : \gettype($policy), implode('", "', $this->referrerPolicies)));
+                                if (!\is_string($policy) || !\in_array($policy, HeaderChange::REFERRER_POLICIES, true)) {
+                                    throw new \InvalidArgumentException(\sprintf('Unknown referrer policy "%s". Possible referrer policies are "%s".', \is_scalar($policy) ? (string) $policy : \gettype($policy), implode('", "', HeaderChange::REFERRER_POLICIES)));
                                 }
                             }
 

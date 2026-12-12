@@ -23,6 +23,7 @@ namespace Nelmio\SecurityBundle\DataCollector;
  * @phpstan-type ViolationReport array{directive: string|null, blocked_uri: string|null, document_uri: string|null, source_file: string|null, line: int|null, column: int|null, sample: string|null, disposition: string|null, dismissed: bool}
  * @phpstan-type FindingData array{id: string, level: string, message: string, recommendation: string}
  * @phpstan-type CspChange array{origin: string, operation: string, directive: string, value: string, outcomes: array<string, string>}
+ * @phpstan-type HeaderChangeData array{header: string, change: string, origin: string, outcome: string}
  *
  * @phpstan-import-type RawHeader from ResponseAnalyzer
  * @phpstan-import-type CookieFlags from ResponseAnalyzer
@@ -90,6 +91,14 @@ final class SecuritySnapshot
      * @var list<CspChange>
      */
     public array $cspChanges = [];
+
+    /**
+     * The changes made to the Permissions-Policy, X-Frame-Options and Referrer-Policy headers of
+     * the response, with their outcome: "applied", or why they were not.
+     *
+     * @var list<HeaderChangeData>
+     */
+    public array $headerChanges = [];
 
     /**
      * @var list<string>

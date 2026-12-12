@@ -99,3 +99,14 @@ csp_changes_template:
   defaults:
     _controller: Symfony\Bundle\FrameworkBundle\Controller\TemplateController
     template: 'csp_add_source.html.twig'
+
+header_changes_attribute:
+  path: /header/changes/attribute
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HeaderAttributesAction
+
+# Under a DENY rule of clickjacking.paths
+header_changes_service:
+  path: /clickjacking/deny/header-changes
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HeaderServiceAction

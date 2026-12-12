@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\EventListener;
 
+use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
 /**
@@ -41,11 +43,24 @@ final class ReferrerPolicyListener
 
         $response = $e->getResponse();
 
+        // The header is decided now: a change made later would be lost
+        $changes = HeaderChanges::of($e->getRequest());
+        $changes->seal(HeaderChange::REFERRER_POLICY);
+
         // The header the application set for this response wins
         if ($response->headers->has('Referrer-Policy')) {
+            $changes->drop(HeaderChange::REFERRER_POLICY, 'The response already carries its own Referrer-Policy header, which is left untouched.');
+
             return;
         }
 
-        $response->headers->set('Referrer-Policy', implode(', ', $this->policies));
+        $policies = $this->policies;
+        $change = $changes->decide(HeaderChange::REFERRER_POLICY)[''] ?? null;
+        if (null !== $change) {
+            $policies = $change->getValue();
+            $change->setOutcome(HeaderChange::APPLIED);
+        }
+
+        $response->headers->set('Referrer-Policy', implode(', ', $policies));
     }
 }

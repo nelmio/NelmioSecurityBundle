@@ -19,6 +19,8 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\Filter;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\NoiseDetectorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
 use Nelmio\SecurityBundle\DataCollector\NelmioSecurityDataCollector;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -277,11 +279,58 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $this->assertSame(['report' => 'The Content Security Policy is not configured (nelmio_security.csp).'], $collector->getCspChanges()[0]['outcomes']);
     }
 
+    public function testItListsTheChangesOfTheOtherHeaders(): void
+    {
+        $request = Request::create('/');
+        $changes = HeaderChanges::of($request);
+        $changes->add(HeaderChange::frameOptions('SAMEORIGIN', '#[FrameOptions] on Controller::show()'));
+        $changes->add(HeaderChange::permission('camera', ['self', 'https://meet.example.org'], 'SecurityHeaders::setPermission() in Controller.php:12'));
+        $changes->add(HeaderChange::referrerPolicy(['no-referrer', 'same-origin'], '#[ReferrerPolicy] on Controller::show()'));
+        $changes->all()[0]->setOutcome(HeaderChange::APPLIED);
+
+        $collector = $this->collect($request, new Response(), self::settings(['clickjacking' => true, 'referrer_policy' => true]));
+
+        $this->assertSame([
+            [
+                'header' => 'X-Frame-Options',
+                'change' => 'SAMEORIGIN',
+                'origin' => '#[FrameOptions] on Controller::show()',
+                'outcome' => 'applied',
+            ],
+            [
+                'header' => 'Permissions-Policy',
+                'change' => 'camera=(self "https://meet.example.org")',
+                'origin' => 'SecurityHeaders::setPermission() in Controller.php:12',
+                'outcome' => 'The Permissions-Policy header is not configured (nelmio_security.permissions_policy).',
+            ],
+            [
+                'header' => 'Referrer-Policy',
+                'change' => 'no-referrer, same-origin',
+                'origin' => '#[ReferrerPolicy] on Controller::show()',
+                'outcome' => 'Not applied: the response did not go through the Referrer-Policy listener.',
+            ],
+        ], $collector->getHeaderChanges());
+        $this->assertSame([], $collector->getCspChanges());
+    }
+
+    public function testItNamesTheChangeThatRemovedTheFrameOptions(): void
+    {
+        $request = Request::create('/');
+        $change = HeaderChange::frameOptions('ALLOW', '#[FrameOptions] on Controller::widget()');
+        HeaderChanges::of($request)->add($change);
+        $change->setOutcome(HeaderChange::APPLIED);
+
+        $collector = $this->collect($request, new Response(), self::settings(['clickjacking' => true]));
+
+        $this->assertSame('The change made by #[FrameOptions] on Controller::widget() removed it.', array_column($collector->getHeaders(), 'hint', 'name')['X-Frame-Options']);
+    }
+
     public function testASubRequestShowsNoChange(): void
     {
         $mainRequest = Request::create('/');
         $subRequest = Request::create('/fragment');
         PolicyChanges::of($subRequest)->add(PolicyChange::add('img-src', 'https://img.example.org', null, 'csp_add_source() in fragment.html.twig'));
+        HeaderChanges::of($subRequest)->add(HeaderChange::frameOptions('DENY', '#[FrameOptions] on Fragment::show()'));
         $requestStack = new RequestStack();
         $requestStack->push($mainRequest);
         $requestStack->push($subRequest);
@@ -291,11 +340,15 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $collector->lateCollect();
 
         $this->assertSame([], $collector->getCspChanges());
+        $this->assertSame([], $collector->getHeaderChanges());
     }
 
     public function testAResponseWithoutChange(): void
     {
-        $this->assertSame([], $this->collect(Request::create('/'), new Response(), self::settings(['csp' => true]))->getCspChanges());
+        $collector = $this->collect(Request::create('/'), new Response(), self::settings(['csp' => true]));
+
+        $this->assertSame([], $collector->getCspChanges());
+        $this->assertSame([], $collector->getHeaderChanges());
     }
 
     public function testItFindsTheRejectedSignedCookies(): void

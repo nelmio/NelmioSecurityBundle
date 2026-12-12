@@ -75,4 +75,44 @@ A ``Referrer-Policy`` header already set on the response is left untouched, so a
 page another policy, such as ``no-referrer`` on a page whose URL holds a token. Before 3.10, the configured
 policy replaced it.
 
+Changing the header of a response
+---------------------------------
+
+.. versionadded:: 3.10
+
+    The ``#[ReferrerPolicy]`` attribute and the ``setReferrerPolicy()`` method of the ``SecurityHeaders``
+    service were introduced in 3.10.
+
+A page whose URL holds a token, such as a password reset page, should not send it to the sites it loads
+resources from. Give it another policy with an attribute on its controller, a class or a method:
+
+.. code-block:: php
+
+    use Nelmio\SecurityBundle\Attribute\ReferrerPolicy;
+
+    #[ReferrerPolicy('no-referrer')]
+    public function resetPassword(string $token): Response
+    {
+        // ...
+    }
+
+Or with the ``Nelmio\SecurityBundle\SecurityHeaders`` service, when the policy depends on the request:
+
+.. code-block:: php
+
+    $securityHeaders->setReferrerPolicy(['no-referrer', 'strict-origin-when-cross-origin']);
+
+Both take a policy or a list of policies, as the ``policies`` option, and replace the configured header.
+The attribute of the method replaces that of the class, and the last call of the service wins.
+
+.. note::
+
+    Symfony reads the attributes of controllers from 6.2 on. On Symfony 5.4 to 6.1, a controller carrying
+    the attribute throws a ``LogicException``: call the service instead. PHP 7.4 reads attributes as
+    comments, and ignores them.
+
+The change is not applied when ``referrer_policy`` is not enabled, or when the response already carries a
+``Referrer-Policy`` header. The :doc:`profiler </web-profiler>` lists the changes made for each response,
+and why one was not applied.
+
 .. _`referrer policies`: https://www.w3.org/TR/referrer-policy/#referrer-policies

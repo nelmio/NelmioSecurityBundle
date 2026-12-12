@@ -64,7 +64,8 @@ The above configuration would generate the following header:
 
 A ``Permissions-Policy`` header already set on the response is left untouched, so a controller can give
 one page another policy, such as ``camera=(self)`` on a video call page. The header it sets replaces the
-whole configured policy: list every feature in it. Before 3.10, the configured policy replaced it.
+whole configured policy: list every feature in it, or change the features one by one as described in
+`Changing the header of a response`_. Before 3.10, the configured policy replaced it.
 
 Supported directive values:
 
@@ -173,5 +174,49 @@ xr_spatial_tracking            self
     be removed in 4.0. They control the Topics and Attribution Reporting APIs, which Google retired with
     the other Privacy Sandbox APIs: Chrome is removing them, and the other browsers never implemented
     them. Remove them from your configuration, whatever their value.
+
+Changing the header of a response
+---------------------------------
+
+.. versionadded:: 3.10
+
+    The ``#[PermissionsPolicy]`` attribute and the ``setPermission()`` method of the ``SecurityHeaders``
+    service were introduced in 3.10.
+
+A video call page needs the camera and the microphone that the rest of your site disables. Allow them on
+that page with an attribute on its controller, a class or a method:
+
+.. code-block:: php
+
+    use Nelmio\SecurityBundle\Attribute\PermissionsPolicy;
+
+    #[PermissionsPolicy(['camera' => ['self'], 'microphone' => ['self']])]
+    public function call(): Response
+    {
+        // ...
+    }
+
+Or with the ``Nelmio\SecurityBundle\SecurityHeaders`` service, when the allowlist depends on the request:
+
+.. code-block:: php
+
+    $securityHeaders->setPermission('camera', ['self', $room->getProviderOrigin()]);
+
+Each change replaces the allowlist of one feature, and the other features keep their configured
+allowlist. A feature is written as in the header (``display-capture``) or as in the configuration
+(``display_capture``). An allowlist holds ``*``, ``self``, ``src`` or origins, or is empty to disable the
+feature; ``default``, ``null``, the deprecated features and the values 4.0 refuses are refused. The last
+change of a feature wins: the attribute of the method replaces that of the class.
+
+.. note::
+
+    Symfony reads the attributes of controllers from 6.2 on. On Symfony 5.4 to 6.1, a controller carrying
+    the attribute throws a ``LogicException``: call the service instead. PHP 7.4 reads attributes as
+    comments, and ignores them.
+
+The change is not applied when ``permissions_policy`` is not enabled, or when the response already carries
+a ``Permissions-Policy`` header. With ``permissions_policy`` enabled and no ``policies``, the header lists
+the features changed for the response. The :doc:`profiler </web-profiler>` lists the changes made for each
+response, and why one was not applied.
 
 .. _`permissions policy`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy
