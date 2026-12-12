@@ -553,6 +553,274 @@ class ReportTest extends TestCase
         $this->assertSame('self', $reports[0]->getUri());
     }
 
+    public function testAllFromRequestGivesTheTypeAndTheUrlOfACspViolation(): void
+    {
+        $reports = Report::allFromRequest(self::createReportingApiRequest([
+            ['type' => 'csp-violation', 'url' => 'https://example.org/page', 'body' => ['blockedURL' => 'inline', 'effectiveDirective' => 'script-src']],
+            ['type' => 'csp-violation', 'url' => ['https://example.org/page'], 'body' => ['blockedURL' => 'inline', 'effectiveDirective' => 'script-src']],
+        ]));
+
+        $this->assertCount(2, $reports);
+        $this->assertSame('csp-violation', $reports[0]->getType());
+        $this->assertSame('https://example.org/page', $reports[0]->getUrl());
+        $this->assertSame([], $reports[0]->getBody());
+        $this->assertNull($reports[1]->getUrl());
+    }
+
+    public function testAReportUriPayloadIsACspViolationWithoutUrl(): void
+    {
+        $report = Report::fromRequest(self::createReportUriRequest(['blocked-uri' => 'self', 'document-uri' => 'https://example.org/page']), true);
+
+        $this->assertSame('csp-violation', $report->getType());
+        $this->assertNull($report->getUrl());
+        $this->assertSame([], $report->getBody());
+    }
+
+    public function testAReportBuiltFromItsDataIsACspViolation(): void
+    {
+        $report = new Report(['blocked-uri' => 'self']);
+
+        $this->assertSame('csp-violation', $report->getType());
+        $this->assertNull($report->getUrl());
+        $this->assertSame([], $report->getBody());
+        $this->assertSame('csp-violation', Report::fromReportingApiBody(['blockedURL' => 'inline'])->getType());
+        $this->assertNull(Report::fromReportingApiBody(['blockedURL' => 'inline'])->getUrl());
+    }
+
+    /**
+     * @param array<string, mixed>           $body
+     * @param array<string, bool|int|string> $expected
+     *
+     * @dataProvider provideReportingApiBodies
+     */
+    public function testAllOfTypesFromRequestReadsTheBodyOfEachType(string $type, array $body, array $expected): void
+    {
+        $reports = Report::allOfTypesFromRequest(self::createReportingApiRequest([
+            ['type' => $type, 'url' => 'https://example.org/page', 'age' => 12, 'user_agent' => 'Reporting UA', 'body' => $body],
+        ]));
+
+        $this->assertCount(1, $reports);
+        $this->assertSame($type, $reports[0]->getType());
+        $this->assertSame($expected, $reports[0]->getBody());
+        $this->assertSame('https://example.org/page', $reports[0]->getUrl());
+        $this->assertSame('Reporting UA', $reports[0]->getUserAgent());
+        // the fields and the getters of a CSP violation are left empty
+        $this->assertSame([], $reports[0]->getData());
+        $this->assertNull($reports[0]->getDirective());
+        $this->assertNull($reports[0]->getUri());
+        $this->assertNull($reports[0]->getSourceFile());
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, array<string, bool|int|string>}>
+     */
+    public static function provideReportingApiBodies(): iterable
+    {
+        $coep = ['type' => 'corp', 'blockedURL' => 'https://cdn.example.com/a.js', 'destination' => 'script', 'disposition' => 'enforce'];
+        yield 'coep, CORP violation' => ['coep', $coep, $coep];
+
+        $coep = ['type' => 'navigation', 'blockedURL' => 'https://other.example.com/', 'disposition' => 'reporting'];
+        yield 'coep, inheritance violation' => ['coep', $coep, $coep];
+
+        $coop = [
+            'type' => 'access-to-opener',
+            'disposition' => 'reporting',
+            'effectivePolicy' => 'same-origin',
+            'property' => 'postMessage',
+            'referrer' => 'https://example.org/',
+            'previousResponseURL' => 'https://example.org/previous',
+            'nextResponseURL' => 'https://example.org/next',
+            'openerURL' => 'https://example.org/opener',
+            'openedWindowURL' => 'https://example.org/opened',
+            'openedWindowInitialURL' => 'https://example.org/initial',
+            'otherURL' => 'https://example.org/other',
+            'sourceFile' => 'https://example.org/app.js',
+            'lineNumber' => 10,
+            'columnNumber' => 4,
+        ];
+        yield 'coop' => ['coop', $coop, $coop];
+
+        $crash = ['reason' => 'oom', 'stack' => 'at foo()', 'is_top_level' => true, 'visibility_state' => 'visible'];
+        yield 'crash' => ['crash', $crash, $crash];
+
+        $deprecation = ['id' => 'websql', 'anticipatedRemoval' => '2020-01-01', 'message' => 'WebSQL is deprecated', 'sourceFile' => 'https://example.org/app.js', 'lineNumber' => 10, 'columnNumber' => 4];
+        yield 'deprecation' => ['deprecation', $deprecation, $deprecation];
+
+        $integrity = ['documentURL' => 'https://example.org/page', 'blockedURL' => 'https://cdn.example.com/a.js', 'destination' => 'script', 'reportOnly' => false];
+        yield 'integrity-violation' => ['integrity-violation', $integrity, $integrity];
+
+        $intervention = ['id' => 'audio_no_gesture', 'message' => 'Autoplay is blocked', 'sourceFile' => 'https://example.org/app.js', 'lineNumber' => 10, 'columnNumber' => 4];
+        yield 'intervention' => ['intervention', $intervention, $intervention];
+
+        $permissions = ['featureId' => 'geolocation', 'disposition' => 'enforce', 'sourceFile' => 'https://example.org/app.js', 'lineNumber' => 10, 'columnNumber' => 4];
+        yield 'permissions-policy-violation' => ['permissions-policy-violation', $permissions, $permissions];
+
+        $potential = ['featureId' => 'camera', 'disposition' => 'report', 'allowAttribute' => 'camera', 'srcAttribute' => 'https://widget.example.com/', 'sourceFile' => 'https://example.org/app.js', 'lineNumber' => 10, 'columnNumber' => 4];
+        yield 'potential-permissions-policy-violation' => ['potential-permissions-policy-violation', $potential, $potential];
+
+        yield 'unknown fields are left out' => [
+            'coep',
+            ['type' => 'corp', 'blockedURL' => 'https://cdn.example.com/a.js', 'documentURL' => 'https://example.org/', 'extra' => 'value'],
+            ['type' => 'corp', 'blockedURL' => 'https://cdn.example.com/a.js'],
+        ];
+
+        yield 'fields of the wrong type are left out' => [
+            'deprecation',
+            ['id' => ['websql'], 'message' => 12, 'sourceFile' => null, 'lineNumber' => '10', 'columnNumber' => 4.5, 'anticipatedRemoval' => ['date' => '2020-01-01']],
+            [],
+        ];
+
+        yield 'a boolean field only takes a boolean' => [
+            'integrity-violation',
+            ['blockedURL' => 'https://cdn.example.com/a.js', 'reportOnly' => 'false'],
+            ['blockedURL' => 'https://cdn.example.com/a.js'],
+        ];
+
+        yield 'an empty body' => ['crash', [], []];
+    }
+
+    /**
+     * @dataProvider provideLongValues
+     */
+    public function testAllOfTypesFromRequestCutsTheValuesOfABody(string $value, string $expected): void
+    {
+        $reports = Report::allOfTypesFromRequest(self::createReportingApiRequest([
+            ['type' => 'crash', 'url' => $value, 'user_agent' => $value, 'body' => ['reason' => 'oom', 'stack' => $value]],
+        ]));
+
+        $this->assertSame(['reason' => 'oom', 'stack' => $expected], $reports[0]->getBody());
+        $this->assertSame($expected, $reports[0]->getUrl());
+        $this->assertSame($expected, $reports[0]->getUserAgent());
+    }
+
+    public function testAllOfTypesFromRequestReadsEveryTypeByDefault(): void
+    {
+        $reports = Report::allOfTypesFromRequest(self::createReportingApiRequest([
+            ['type' => 'coep', 'body' => ['type' => 'corp']],
+            ['type' => 'csp-violation', 'body' => ['blockedURL' => 'inline', 'effectiveDirective' => 'script-src', 'unknown' => 'value']],
+            ['type' => 'document-policy-violation', 'body' => ['featureId' => 'oversized-images']],
+            ['type' => 'network-error', 'body' => ['type' => 'tcp.timed_out']],
+            ['body' => ['type' => 'corp']],
+            ['type' => ['coep'], 'body' => ['type' => 'corp']],
+            ['type' => 'deprecation', 'body' => 'not a body'],
+            ['type' => 'deprecation', 'body' => ['id' => 'websql']],
+        ]));
+
+        $this->assertSame(['coep', 'csp-violation', 'deprecation'], self::getTypes($reports));
+        $this->assertSame(['type' => 'corp'], $reports[0]->getBody());
+        $this->assertSame(['blocked-uri' => 'inline', 'effective-directive' => 'script-src', 'violated-directive' => 'script-src'], $reports[1]->getData());
+        $this->assertSame('Batch UA', $reports[1]->getUserAgent());
+        $this->assertSame(['id' => 'websql'], $reports[2]->getBody());
+    }
+
+    public function testAllOfTypesFromRequestOnlyReturnsTheTypesAskedFor(): void
+    {
+        $request = self::createReportingApiRequest([
+            ['type' => 'coep', 'body' => ['type' => 'corp']],
+            ['type' => 'csp-violation', 'body' => ['blockedURL' => 'inline']],
+            ['type' => 'coop', 'body' => ['type' => 'navigation-to-response']],
+            ['type' => 'deprecation', 'body' => ['id' => 'websql']],
+        ]);
+
+        $this->assertSame(['coep', 'coop'], self::getTypes(Report::allOfTypesFromRequest($request, ['coep', 'coop'])));
+        $this->assertSame(['csp-violation'], self::getTypes(Report::allOfTypesFromRequest($request, ['csp-violation'])));
+        $this->assertSame([], Report::allOfTypesFromRequest($request, []));
+    }
+
+    /**
+     * Unlike allFromRequest() without $knownFieldsOnly, the payload is reduced without deprecation.
+     */
+    public function testAllOfTypesFromRequestReadsAReportUriPayloadWithItsKnownFieldsOnly(): void
+    {
+        $request = self::createReportUriRequest(['blocked-uri' => 'self', 'violated-directive' => "script-src 'self'", 'unknown' => 'value', 'line-number' => [12]]);
+
+        $reports = [];
+        $deprecations = self::collectDeprecations(static function () use ($request, &$reports): void {
+            $reports = Report::allOfTypesFromRequest($request);
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertCount(1, $reports);
+        $this->assertSame('csp-violation', $reports[0]->getType());
+        $this->assertSame(['blocked-uri' => 'self', 'violated-directive' => "script-src 'self'", 'effective-directive' => 'script-src'], $reports[0]->getData());
+    }
+
+    public function testAllOfTypesFromRequestReturnsNoReportUriPayloadWhenCspViolationsAreNotAskedFor(): void
+    {
+        $this->assertSame([], Report::allOfTypesFromRequest(self::createReportUriRequest(['blocked-uri' => 'self']), ['coep']));
+    }
+
+    public function testAllOfTypesFromRequestStillRefusesAnInvalidReportUriPayload(): void
+    {
+        $this->expectException(InvalidPayloadException::class);
+        $this->expectExceptionMessage('Content-Security-Policy Endpoint called with an invalid "blocked-uri" value');
+
+        Report::allOfTypesFromRequest(self::createReportUriRequest(['blocked-uri' => ['self']]), ['coep']);
+    }
+
+    public function testAllOfTypesFromRequestWithoutData(): void
+    {
+        $this->expectException(NoDataException::class);
+
+        Report::allOfTypesFromRequest(new Request(), ['coep']);
+    }
+
+    /**
+     * @param list<mixed> $types
+     *
+     * @dataProvider provideUnreadableTypes
+     */
+    public function testAllOfTypesFromRequestRefusesATypeItCannotRead(array $types, string $message): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        Report::allOfTypesFromRequest(self::createReportingApiRequest([]), $types); // @phpstan-ignore argument.type
+    }
+
+    /**
+     * @return iterable<string, array{list<mixed>, string}>
+     */
+    public static function provideUnreadableTypes(): iterable
+    {
+        $readTypes = 'the types read are "csp-violation", "coep", "coop", "crash", "deprecation", "integrity-violation", "intervention", "permissions-policy-violation", "potential-permissions-policy-violation".';
+
+        yield 'unknown type' => [['coep', 'network-error'], 'The report type "network-error" cannot be read, '.$readTypes];
+        yield 'type of another case' => [['COEP'], 'The report type "COEP" cannot be read, '.$readTypes];
+        yield 'not a string' => [[12], 'The report type "integer" cannot be read, '.$readTypes];
+    }
+
+    /**
+     * Each report is dispatched and logged: a request must not have the application handle an unbounded number of them.
+     */
+    public function testAllOfTypesFromRequestLeavesOutTheReportsBeyondTheLimit(): void
+    {
+        $batch = [];
+        for ($i = 0; $i < 150; ++$i) {
+            $batch[] = ['type' => 'deprecation', 'body' => ['id' => (string) $i]];
+            $batch[] = ['type' => 'csp-violation', 'body' => ['blockedURL' => \sprintf('https://cdn.example.com/%d.js', $i)]];
+        }
+
+        $reports = Report::allOfTypesFromRequest(self::createReportingApiRequest($batch));
+
+        $this->assertCount(100, $reports);
+        $this->assertSame(['id' => '49'], $reports[98]->getBody());
+        $this->assertSame('https://cdn.example.com/49.js', $reports[99]->getUri());
+    }
+
+    public function testAllOfTypesFromRequestDoesNotCountTheReportsNotAskedForInTheLimit(): void
+    {
+        $batch = array_merge(
+            array_fill(0, 150, ['type' => 'deprecation', 'body' => ['id' => 'websql']]),
+            self::createCspViolations(100)
+        );
+
+        $reports = Report::allOfTypesFromRequest(self::createReportingApiRequest($batch), ['csp-violation']);
+
+        $this->assertCount(100, $reports);
+        $this->assertSame('https://cdn.example.com/99.js', $reports[99]->getUri());
+    }
+
     public function testFromRequestWithListWhichIsNotAReportingApiPayload(): void
     {
         $this->expectException(MissingCspReportException::class);
@@ -665,6 +933,21 @@ class ReportTest extends TestCase
         $this->assertSame([], $deprecations);
         $this->assertCount(1, $reports);
         $this->assertSame('self', $reports[0]->getUri());
+    }
+
+    /**
+     * @param list<Report> $reports
+     *
+     * @return list<string>
+     */
+    private static function getTypes(array $reports): array
+    {
+        $types = [];
+        foreach ($reports as $report) {
+            $types[] = $report->getType();
+        }
+
+        return $types;
     }
 
     /**
