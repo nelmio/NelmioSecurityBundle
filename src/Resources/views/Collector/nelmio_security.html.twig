@@ -316,6 +316,36 @@
                     </table>
                 {% endif %}
 
+                {% if collector.headerChanges is not empty %}
+                    <h3>Changes made for this response</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Header</th>
+                                <th scope="col">Change</th>
+                                <th scope="col">Made by</th>
+                                <th scope="col">Outcome</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for change in collector.headerChanges %}
+                                <tr>
+                                    <th>{{ change.header }}</th>
+                                    <td><code>{{ change.change }}</code></td>
+                                    <td>{{ change.origin }}</td>
+                                    <td>
+                                        {% if change.outcome == 'applied' %}
+                                            <span class="label status-success">applied</span>
+                                        {% else %}
+                                            <span class="label status-warning">not applied</span> {{ change.outcome }}
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+
                 <h3>Warnings</h3>
                 {% if analysis.warnings is empty %}
                     <div class="empty">

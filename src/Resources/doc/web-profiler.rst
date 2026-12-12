@@ -31,7 +31,8 @@ disabled. For each request, the "Nelmio Security" panel shows:
   or the output of ``dump()`` (see :doc:`/csp-inline-scripts`);
 * the changes the page made to its policy, with the ``#[ContentSecurityPolicy]`` attribute, the
   ``SecurityHeaders`` service or the ``csp_add_source()`` Twig function: what made each change, and why a
-  change was not applied (see :doc:`/content-security-policy`);
+  change was not applied (see :doc:`/content-security-policy`). The changes made to ``Permissions-Policy``,
+  ``X-Frame-Options`` and ``Referrer-Policy`` are listed with the security headers;
 * the :doc:`signed cookies </signed-cookies>` the response issues, and the ones the browser sent with a
   missing or invalid signature, which the application never sees;
 * on a request to the :doc:`report endpoint </csp-reporting>`, the violation reports it carried, and

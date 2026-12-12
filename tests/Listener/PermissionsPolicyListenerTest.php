@@ -35,6 +35,8 @@ final class PermissionsPolicyListenerTest extends ListenerTestCase
     public static function provideVariousConfigs(): iterable
     {
         yield [null, new PermissionsPolicyListener([])];
+        // Every feature of the configuration left out
+        yield ['', new PermissionsPolicyListener(['camera' => null, 'microphone' => null])];
         yield ['camera=()', new PermissionsPolicyListener(['camera' => []])];
         yield ['camera=(self)', new PermissionsPolicyListener(['camera' => ['self']])];
         yield ['camera=(*)', new PermissionsPolicyListener(['camera' => ['*']])];

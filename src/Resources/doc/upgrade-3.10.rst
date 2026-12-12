@@ -101,6 +101,11 @@ New features
   ``#[ContentSecurityPolicy]`` attribute on its controller (Symfony 6.2 or later), the
   ``Nelmio\SecurityBundle\SecurityHeaders`` service, or the ``csp_add_source()`` Twig function. See
   :doc:`/content-security-policy`.
+* A page can change its ``Permissions-Policy``, ``X-Frame-Options`` and ``Referrer-Policy`` headers with
+  the ``#[PermissionsPolicy]``, ``#[FrameOptions]`` and ``#[ReferrerPolicy]`` attributes on its controller
+  (Symfony 6.2 or later), or the ``setPermission()``, ``setFrameOptions()`` and ``setReferrerPolicy()``
+  methods of the ``SecurityHeaders`` service. See :doc:`/permissions-policy`, :doc:`/clickjacking` and
+  :doc:`/referrer-policy`.
 
 Deprecations
 ------------

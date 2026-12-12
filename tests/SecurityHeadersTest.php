@@ -19,6 +19,8 @@ use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChange;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChanges;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\ShaComputerInterface;
 use Nelmio\SecurityBundle\EventListener\ContentSecurityPolicyListener;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
 use Nelmio\SecurityBundle\SecurityHeaders;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -69,8 +71,37 @@ final class SecurityHeadersTest extends TestCase
         $securityHeaders = new SecurityHeaders(new RequestStack());
         $securityHeaders->addCspSource('img-src', 'https://img.example.org');
         $securityHeaders->setCspDirective('upgrade-insecure-requests', true);
+        $securityHeaders->setPermission('camera', 'self');
+        $securityHeaders->setFrameOptions('SAMEORIGIN');
+        $securityHeaders->setReferrerPolicy('no-referrer');
 
         $this->addToAssertionCount(1);
+    }
+
+    public function testTheHeaderChangesAreKeptOnTheMainRequest(): void
+    {
+        $mainRequest = Request::create('/');
+        $subRequest = Request::create('/_fragment');
+        $requestStack = new RequestStack();
+        $requestStack->push($mainRequest);
+        $requestStack->push($subRequest);
+        $securityHeaders = new SecurityHeaders($requestStack);
+
+        $line = __LINE__ + 1;
+        $securityHeaders->setPermission('camera', ['self', 'https://meet.example.org']);
+        $securityHeaders->setFrameOptions('sameorigin');
+        $securityHeaders->setReferrerPolicy(['no-referrer', 'strict-origin-when-cross-origin']);
+
+        $this->assertNull(HeaderChanges::find($subRequest));
+        $changes = HeaderChanges::of($mainRequest)->all();
+        $this->assertCount(3, $changes);
+        $this->assertSame([HeaderChange::PERMISSIONS_POLICY, 'camera', ['self', 'https://meet.example.org']], [$changes[0]->getHeader(), $changes[0]->getFeature(), $changes[0]->getValue()]);
+        $this->assertSame(\sprintf('SecurityHeaders::setPermission() in %s:%d', __FILE__, $line), $changes[0]->getOrigin());
+        $this->assertSame([HeaderChange::FRAME_OPTIONS, ['SAMEORIGIN']], [$changes[1]->getHeader(), $changes[1]->getValue()]);
+        $this->assertSame(\sprintf('SecurityHeaders::setFrameOptions() in %s:%d', __FILE__, $line + 1), $changes[1]->getOrigin());
+        $this->assertSame([HeaderChange::REFERRER_POLICY, ['no-referrer', 'strict-origin-when-cross-origin']], [$changes[2]->getHeader(), $changes[2]->getValue()]);
+        $this->assertSame(\sprintf('SecurityHeaders::setReferrerPolicy() in %s:%d', __FILE__, $line + 2), $changes[2]->getOrigin());
+        $this->assertNull(PolicyChanges::find($mainRequest));
     }
 
     public function testWithoutRequestAnInvalidChangeIsRefusedAsWell(): void

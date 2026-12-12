@@ -123,4 +123,55 @@ set on the response is left untouched.
     still matches. Before 3.9.1 these requests escaped the rule, and got the headers of the next one that
     matched.
 
+Changing the header of a response
+---------------------------------
+
+.. versionadded:: 3.10
+
+    The ``#[FrameOptions]`` attribute and the ``setFrameOptions()`` method of the ``SecurityHeaders``
+    service were introduced in 3.10.
+
+A page that other sites embed, such as a widget, needs another value than the rest of your site. Give it
+with an attribute on its controller, a class or a method:
+
+.. code-block:: php
+
+    use Nelmio\SecurityBundle\Attribute\ContentSecurityPolicy;
+    use Nelmio\SecurityBundle\Attribute\FrameOptions;
+
+    final class WidgetController
+    {
+        #[FrameOptions('ALLOW')]
+        #[ContentSecurityPolicy(set: ['frame-ancestors' => "'self' https://partner.example.org"])]
+        public function show(): Response
+        {
+            // ...
+        }
+    }
+
+Or with the ``Nelmio\SecurityBundle\SecurityHeaders`` service, when the value depends on the request:
+
+.. code-block:: php
+
+    $securityHeaders->setFrameOptions('SAMEORIGIN');
+
+The value is ``DENY``, ``SAMEORIGIN``, or ``ALLOW`` to send no header; ``ALLOW-FROM`` is refused. It
+replaces the value of the ``paths`` rule of the page, and applies when no rule matches its path as well.
+The attribute of the method replaces that of the class, and the last call of the service wins.
+
+``ALLOW`` leaves the page without protection: list the sites allowed to display it in a frame in the
+``frame-ancestors`` directive of the Content Security Policy, as above. Browsers that read
+``frame-ancestors`` ignore ``X-Frame-Options``.
+
+.. note::
+
+    Symfony reads the attributes of controllers from 6.2 on. On Symfony 5.4 to 6.1, a controller carrying
+    the attribute throws a ``LogicException``: call the service instead. PHP 7.4 reads attributes as
+    comments, and ignores them.
+
+The change is not applied when ``clickjacking`` is not configured, on a redirect, when ``hosts`` or
+``content_types`` leave the response out, or when the response already carries an ``X-Frame-Options``
+header. The :doc:`profiler </web-profiler>` lists the changes made for each response, and why one was not
+applied.
+
 .. _`obsolete`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options

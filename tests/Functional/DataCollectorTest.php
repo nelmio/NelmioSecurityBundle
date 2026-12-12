@@ -206,6 +206,31 @@ final class DataCollectorTest extends WebTestCase
         $this->assertStringContainsString('<span class="label status-warning">not applied</span> Neither &quot;img-src&quot; nor a directive it falls back to is set', $content);
     }
 
+    public function testTheProfilerShowsTheChangesOfTheOtherHeaders(): void
+    {
+        $client = static::createClient();
+        $client->enableProfiler();
+
+        $client->request('GET', '/clickjacking/deny/header-changes');
+
+        $changes = $this->getCollector($client)->getHeaderChanges();
+        $this->assertSame(['Permissions-Policy', 'X-Frame-Options', 'Referrer-Policy'], array_column($changes, 'header'));
+        $this->assertSame(['geolocation=()', 'ALLOW', 'same-origin'], array_column($changes, 'change'));
+        $this->assertSame(['applied', 'applied', 'applied'], array_column($changes, 'outcome'));
+        $this->assertStringStartsWith('SecurityHeaders::setFrameOptions() in ', $changes[1]['origin']);
+        $this->assertStringContainsString('HeaderServiceAction.php:', $changes[1]['origin']);
+        $this->assertStringStartsWith('The change made by SecurityHeaders::setFrameOptions() in ', (string) array_column($this->getCollector($client)->getHeaders(), 'hint', 'name')['X-Frame-Options']);
+
+        $client->request('GET', '/_profiler/'.$this->getProfile($client)->getToken().'?panel='.NelmioSecurityDataCollector::NAME);
+
+        $this->assertResponseIsSuccessful();
+        $content = (string) $client->getResponse()->getContent();
+        $this->assertStringContainsString('<h3>Changes made for this response</h3>', $content);
+        $this->assertStringContainsString('<th>X-Frame-Options</th>', $content);
+        $this->assertStringContainsString('<td><code>ALLOW</code></td>', $content);
+        $this->assertStringContainsString('<td><code>geolocation=()</code></td>', $content);
+    }
+
     public function testAResponseWithoutChangeShowsNone(): void
     {
         $client = static::createClient();
@@ -214,6 +239,7 @@ final class DataCollectorTest extends WebTestCase
         $client->request('GET', '/');
 
         $this->assertSame([], $this->getCollector($client)->getCspChanges());
+        $this->assertSame([], $this->getCollector($client)->getHeaderChanges());
     }
 
     /**

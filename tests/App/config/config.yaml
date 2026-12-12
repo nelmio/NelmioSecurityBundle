@@ -110,3 +110,6 @@ services:
   Nelmio\SecurityBundle\Tests\App\Controller\ContentSecurityPolicyServiceAction:
     autowire: true
     public: true
+  Nelmio\SecurityBundle\Tests\App\Controller\HeaderServiceAction:
+    autowire: true
+    public: true
