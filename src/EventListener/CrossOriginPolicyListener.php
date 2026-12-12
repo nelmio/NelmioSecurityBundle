@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\EventListener;
 
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
 /**
@@ -67,30 +68,19 @@ final class CrossOriginPolicyListener
             if (self::matchesOneOf($path, $candidates)) {
                 $reportOnly = $options['report_only'] ?? false;
                 $reportTo = $options['report_to'] ?? null;
+                $suffix = null !== $reportTo ? '; report-to="'.$reportTo.'"' : '';
 
-                // Handle COEP
                 if (isset($options['coep'])) {
-                    $coepValue = $options['coep'];
-                    if (null !== $reportTo) {
-                        $coepValue .= '; report-to="'.$reportTo.'"';
-                    }
-                    $coepHeader = $reportOnly ? 'Cross-Origin-Embedder-Policy-Report-Only' : 'Cross-Origin-Embedder-Policy';
-                    $response->headers->set($coepHeader, $coepValue);
+                    self::setUnlessPresent($response, $reportOnly ? 'Cross-Origin-Embedder-Policy-Report-Only' : 'Cross-Origin-Embedder-Policy', $options['coep'].$suffix);
                 }
 
-                // Handle COOP
                 if (isset($options['coop'])) {
-                    $coopValue = $options['coop'];
-                    if (null !== $reportTo) {
-                        $coopValue .= '; report-to="'.$reportTo.'"';
-                    }
-                    $coopHeader = $reportOnly ? 'Cross-Origin-Opener-Policy-Report-Only' : 'Cross-Origin-Opener-Policy';
-                    $response->headers->set($coopHeader, $coopValue);
+                    self::setUnlessPresent($response, $reportOnly ? 'Cross-Origin-Opener-Policy-Report-Only' : 'Cross-Origin-Opener-Policy', $options['coop'].$suffix);
                 }
 
-                // Handle CORP (no report-only or report-to)
+                // CORP has no report-only variant, nor a reporting group
                 if (isset($options['corp'])) {
-                    $response->headers->set('Cross-Origin-Resource-Policy', $options['corp']);
+                    self::setUnlessPresent($response, 'Cross-Origin-Resource-Policy', $options['corp']);
                 }
 
                 return;
@@ -110,5 +100,15 @@ final class CrossOriginPolicyListener
         }
 
         return false;
+    }
+
+    /**
+     * The header the application set for this response wins.
+     */
+    private static function setUnlessPresent(Response $response, string $header, string $value): void
+    {
+        if (!$response->headers->has($header)) {
+            $response->headers->set($header, $value);
+        }
     }
 }

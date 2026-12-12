@@ -36,10 +36,11 @@ final class ContentTypeListener
 
         $response = $e->getResponse();
 
-        if ($response->isRedirection()) {
+        // The header the application set for this response wins
+        if ($response->isRedirection() || $response->headers->has('X-Content-Type-Options')) {
             return;
         }
 
-        $response->headers->add(['X-Content-Type-Options' => 'nosniff']);
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
     }
 }

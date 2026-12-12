@@ -71,4 +71,8 @@ When ``policies`` is left out, the header is ``no-referrer, no-referrer-when-dow
                 - 'no-referrer'
                 - 'strict-origin-when-cross-origin'
 
+A ``Referrer-Policy`` header already set on the response is left untouched, so a controller can give one
+page another policy, such as ``no-referrer`` on a page whose URL holds a token. Before 3.10, the configured
+policy replaced it.
+
 .. _`referrer policies`: https://www.w3.org/TR/referrer-policy/#referrer-policies

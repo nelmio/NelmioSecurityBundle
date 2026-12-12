@@ -121,6 +121,63 @@ class CrossOriginPolicyListenerTest extends ListenerTestCase
         $this->assertSame('same-site', $this->callListener($listener, '/?a=b')->headers->get('Cross-Origin-Resource-Policy'));
     }
 
+    /**
+     * A header the response already carries is kept; the headers it does not carry are still added.
+     *
+     * @dataProvider provideExistingHeaders
+     *
+     * @param array{coep?: string, coop?: string, corp?: string, report_only?: bool, report_to?: string} $rule
+     * @param array<string, string>                                                                      $expected
+     */
+    public function testAnExistingHeaderIsKept(array $rule, string $header, string $value, array $expected): void
+    {
+        $response = new Response();
+        $response->headers->set($header, $value);
+
+        (new CrossOriginPolicyListener(['^/' => $rule]))->onKernelResponse($this->createResponseEvent(Request::create('/'), true, $response));
+
+        foreach ($expected as $name => $expectedValue) {
+            $this->assertSame([$expectedValue], $response->headers->all(strtolower($name)), $name);
+        }
+    }
+
+    public static function provideExistingHeaders(): iterable
+    {
+        $rule = ['coep' => 'require-corp', 'coop' => 'same-origin', 'corp' => 'same-origin', 'report_to' => 'coop'];
+
+        yield 'COEP' => [$rule, 'Cross-Origin-Embedder-Policy', 'unsafe-none', [
+            'Cross-Origin-Embedder-Policy' => 'unsafe-none',
+            'Cross-Origin-Opener-Policy' => 'same-origin; report-to="coop"',
+            'Cross-Origin-Resource-Policy' => 'same-origin',
+        ]];
+        yield 'COOP' => [$rule, 'Cross-Origin-Opener-Policy', 'same-origin-allow-popups', [
+            'Cross-Origin-Embedder-Policy' => 'require-corp; report-to="coop"',
+            'Cross-Origin-Opener-Policy' => 'same-origin-allow-popups',
+            'Cross-Origin-Resource-Policy' => 'same-origin',
+        ]];
+        yield 'CORP' => [$rule, 'Cross-Origin-Resource-Policy', 'cross-origin', [
+            'Cross-Origin-Embedder-Policy' => 'require-corp; report-to="coop"',
+            'Cross-Origin-Opener-Policy' => 'same-origin; report-to="coop"',
+            'Cross-Origin-Resource-Policy' => 'cross-origin',
+        ]];
+
+        $reportOnly = ['coep' => 'require-corp', 'coop' => 'same-origin', 'report_only' => true];
+
+        yield 'COEP report-only' => [$reportOnly, 'Cross-Origin-Embedder-Policy-Report-Only', 'credentialless', [
+            'Cross-Origin-Embedder-Policy-Report-Only' => 'credentialless',
+            'Cross-Origin-Opener-Policy-Report-Only' => 'same-origin',
+        ]];
+        yield 'COOP report-only' => [$reportOnly, 'Cross-Origin-Opener-Policy-Report-Only', 'same-origin-allow-popups', [
+            'Cross-Origin-Embedder-Policy-Report-Only' => 'require-corp',
+            'Cross-Origin-Opener-Policy-Report-Only' => 'same-origin-allow-popups',
+        ]];
+        // an enforced header set by the application does not stop the report-only header of the rule
+        yield 'COOP enforced, rule in report-only' => [$reportOnly, 'Cross-Origin-Opener-Policy', 'same-origin-allow-popups', [
+            'Cross-Origin-Opener-Policy' => 'same-origin-allow-popups',
+            'Cross-Origin-Opener-Policy-Report-Only' => 'same-origin',
+        ]];
+    }
+
     private function callListener(CrossOriginPolicyListener $listener, string $uri): Response
     {
         $response = new Response();

@@ -46,6 +46,11 @@ final class PermissionsPolicyListener
 
         $response = $e->getResponse();
 
+        // The header the application set for this response wins
+        if ($response->headers->has('Permissions-Policy')) {
+            return;
+        }
+
         $policies = [];
         /* @var array|string|null $values */
         foreach ($this->policies as $name => $values) {
