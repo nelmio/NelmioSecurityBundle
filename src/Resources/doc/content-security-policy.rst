@@ -267,6 +267,11 @@ the calls of the controller and of the templates.
 The service and the Twig function exist whether ``csp`` is enabled or not: without a policy, the changes
 are not applied, and the profiler says so.
 
+.. tip::
+
+    The ``nelmio:security:check`` command lists the routes whose attributes relax the policy, so that
+    these changes can be reviewed in one place. See :doc:`/security-check`.
+
 Adding sources
 ~~~~~~~~~~~~~~
 

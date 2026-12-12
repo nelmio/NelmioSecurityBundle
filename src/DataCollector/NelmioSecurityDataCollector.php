@@ -22,6 +22,7 @@ use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
 use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
 use Nelmio\SecurityBundle\SecurityCheck\ConfigurationChecker;
 use Nelmio\SecurityBundle\SecurityCheck\Finding;
+use Nelmio\SecurityBundle\SecurityCheck\RouteChecker;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -105,6 +106,7 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
     private ?Filter $cspReportFilter;
     private ?RequestStack $requestStack;
     private ?DumpDataCollector $dumpDataCollector;
+    private RouteChecker $routeChecker;
 
     /**
      * The response of the last request collected, read again once the
@@ -128,7 +130,8 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         ?ParameterBagInterface $parameters = null,
         ?Filter $cspReportFilter = null,
         ?RequestStack $requestStack = null,
-        ?DumpDataCollector $dumpDataCollector = null
+        ?DumpDataCollector $dumpDataCollector = null,
+        ?RouteChecker $routeChecker = null
     ) {
         $this->settings = $settings;
         $this->config = $config;
@@ -136,6 +139,7 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         $this->cspReportFilter = $cspReportFilter;
         $this->requestStack = $requestStack;
         $this->dumpDataCollector = $dumpDataCollector;
+        $this->routeChecker = $routeChecker ?? new RouteChecker();
     }
 
     public function collect(Request $request, Response $response, ?\Throwable $exception = null): void
@@ -168,7 +172,10 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         $snapshot->reports = $this->collectReports($request);
         $snapshot->findings = array_map(
             static fn (Finding $finding): array => $finding->toArray(),
-            (new ConfigurationChecker())->check($this->config, $this->getSessionOptions())
+            Finding::sortBySeverity(array_merge(
+                (new ConfigurationChecker())->check($this->config, $this->getSessionOptions()),
+                $this->checkRoute($request, $mainRequest)
+            ))
         );
 
         $this->data = ['snapshot' => $snapshot];
@@ -452,6 +459,21 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         }
 
         return $counts;
+    }
+
+    /**
+     * The relaxations the attributes of the controller of the request make, as nelmio:security:check lists them.
+     *
+     * @return list<Finding>
+     */
+    private function checkRoute(Request $request, bool $mainRequest): array
+    {
+        $route = $request->attributes->get('_route');
+        if (!$mainRequest || !\is_string($route)) {
+            return [];
+        }
+
+        return $this->routeChecker->checkRoute($this->config, $route, $request->attributes->get('_controller'));
     }
 
     private function getSnapshot(): SecuritySnapshot

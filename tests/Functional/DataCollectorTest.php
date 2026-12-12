@@ -14,10 +14,12 @@ declare(strict_types=1);
 namespace Nelmio\SecurityBundle\Tests\Functional;
 
 use Nelmio\SecurityBundle\DataCollector\NelmioSecurityDataCollector;
+use Nelmio\SecurityBundle\Tests\App\Controller\ContentSecurityPolicyAttributeAction;
 use Nelmio\SecurityBundle\Tests\App\ProfilerAppKernel;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\BrowserKit\Cookie;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\HttpKernel\Profiler\Profile;
 
@@ -240,6 +242,30 @@ final class DataCollectorTest extends WebTestCase
 
         $this->assertSame([], $this->getCollector($client)->getCspChanges());
         $this->assertSame([], $this->getCollector($client)->getHeaderChanges());
+        $this->assertNotContains('csp.routes', array_column($this->getCollector($client)->getFindings(), 'id'));
+    }
+
+    public function testTheProfilerReviewsTheRouteOfTheRequest(): void
+    {
+        // @phpstan-ignore function.alreadyNarrowedType (Symfony 5.4 to 6.1 have no ControllerEvent::getAttributes())
+        if (!method_exists(ControllerEvent::class, 'getAttributes')) {
+            $this->markTestSkipped('Requires symfony/http-kernel 6.2 or newer.');
+        }
+
+        $client = static::createClient();
+        $client->enableProfiler();
+
+        $client->request('GET', '/csp/changes/attribute');
+
+        $message = \sprintf('The route "csp_changes_attribute" (%s::__invoke()) relaxes the Content Security Policy: frame-src of the enforced policy now allows https://player.vimeo.com.', ContentSecurityPolicyAttributeAction::class);
+        $this->assertSame($message, array_column($this->getCollector($client)->getFindings(), 'message', 'id')['csp.routes'] ?? null);
+
+        $client->request('GET', '/_profiler/'.$this->getProfile($client)->getToken().'?panel='.NelmioSecurityDataCollector::NAME);
+
+        $this->assertResponseIsSuccessful();
+        $content = (string) $client->getResponse()->getContent();
+        $this->assertStringContainsString('for this environment, and for the route of this request.', $content);
+        $this->assertStringContainsString(htmlspecialchars($message, \ENT_QUOTES).'<br><span class="text-muted text-small">csp.routes</span>', $content);
     }
 
     /**
