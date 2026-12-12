@@ -142,7 +142,7 @@ HELP
             $unsupportedReason = $this->routeChecker->getUnsupportedReason();
             if (null === $unsupportedReason) {
                 $routes = $this->router->getRouteCollection();
-                $findings = self::sortBySeverity(array_merge($findings, $this->routeChecker->check($this->config, $routes)));
+                $findings = Finding::sortBySeverity(array_merge($findings, $this->routeChecker->check($this->config, $routes)));
             } else {
                 $routesNotes[] = $unsupportedReason;
             }
@@ -221,25 +221,6 @@ HELP
         $io->note($summary);
 
         return self::SUCCESS;
-    }
-
-    /**
-     * @param list<Finding> $findings
-     *
-     * @return list<Finding> the findings, the most severe first
-     */
-    private static function sortBySeverity(array $findings): array
-    {
-        $sorted = [];
-        foreach (Finding::LEVELS as $level) {
-            foreach ($findings as $finding) {
-                if ($level === $finding->getLevel()) {
-                    $sorted[] = $finding;
-                }
-            }
-        }
-
-        return $sorted;
     }
 
     /**

@@ -137,6 +137,9 @@ The attributes are read from the code, without running a request:
 Symfony applies the attributes of controllers from 6.2 on, and PHP 7.4 reads attributes as comments:
 on an older version, the command says that it does not review the routes.
 
+The :doc:`profiler </web-profiler>` shows these findings for the route of each request, in its
+"Configuration review" tab.
+
 Output formats
 --------------
 

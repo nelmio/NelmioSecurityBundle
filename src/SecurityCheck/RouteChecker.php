@@ -128,26 +128,30 @@ final class RouteChecker
      */
     public function check(array $config, RouteCollection $routes): array
     {
-        if ($this->attributesSupported) {
-            $errors = [];
-            $relaxations = [];
-            foreach ($routes->all() as $name => $route) {
-                $controller = self::reflectController($route->getDefault('_controller'));
-                if (null !== $controller) {
-                    foreach (self::checkRoute($config, $name, ...$controller) as $finding) {
-                        if (Finding::ERROR === $finding->getLevel()) {
-                            $errors[] = $finding;
-                        } else {
-                            $relaxations[] = $finding;
-                        }
-                    }
-                }
+        $findings = [];
+        foreach ($routes->all() as $name => $route) {
+            foreach ($this->checkRoute($config, $name, $route->getDefault('_controller')) as $finding) {
+                $findings[] = $finding;
             }
-
-            return array_merge($errors, $relaxations);
         }
 
-        return [];
+        return Finding::sortBySeverity($findings);
+    }
+
+    /**
+     * @param array<mixed> $config     the processed configuration of the bundle
+     * @param mixed        $controller the controller of the route, as the router gives it
+     *
+     * @return list<Finding> the findings, the most severe first; none when the controller is not read
+     */
+    public function checkRoute(array $config, string $routeName, $controller): array
+    {
+        $reflected = $this->attributesSupported ? self::reflectController($controller) : null;
+        if (null === $reflected) {
+            return [];
+        }
+
+        return Finding::sortBySeverity(iterator_to_array(self::reviewRoute($config, $routeName, ...$reflected), false));
     }
 
     /**
@@ -176,7 +180,7 @@ final class RouteChecker
      *
      * @return \Generator<Finding>
      */
-    private static function checkRoute(array $config, string $routeName, string $controllerName, \Reflector ...$reflectors): \Generator
+    private static function reviewRoute(array $config, string $routeName, string $controllerName, \Reflector ...$reflectors): \Generator
     {
         $route = \sprintf('The route "%s" (%s)', $routeName, $controllerName);
 
