@@ -15,6 +15,7 @@ namespace Nelmio\SecurityBundle\Command;
 
 use Nelmio\SecurityBundle\SecurityCheck\ConfigurationChecker;
 use Nelmio\SecurityBundle\SecurityCheck\Finding;
+use Nelmio\SecurityBundle\SecurityCheck\RouteChecker;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
@@ -22,6 +23,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -44,14 +46,18 @@ final class SecurityCheckCommand extends Command
      */
     private array $config;
     private ?ContainerBagInterface $parameters;
+    private ?RouterInterface $router;
+    private RouteChecker $routeChecker;
 
     /**
      * @param array<mixed> $config the processed configuration of the bundle
      */
-    public function __construct(array $config, ?ContainerBagInterface $parameters = null)
+    public function __construct(array $config, ?ContainerBagInterface $parameters = null, ?RouterInterface $router = null, ?RouteChecker $routeChecker = null)
     {
         $this->config = $config;
         $this->parameters = $parameters;
+        $this->router = $router;
+        $this->routeChecker = $routeChecker ?? new RouteChecker();
 
         parent::__construct(self::NAME);
     }
@@ -72,6 +78,11 @@ Only the configuration is read: a header set by the web server, a proxy or a CDN
 visible here. Skip the checks of those headers with <comment>--ignore</comment>:
 
   <info>php %command.full_name% --ignore=hsts --ignore=corp.missing</info>
+
+The routes whose controller relaxes a policy with an attribute of the bundle, such as
+<comment>#[ContentSecurityPolicy]</comment>, are listed too: the attributes are read without running a
+request. Run the command with <comment>-v</comment> to list the routes whose controller is not read,
+because it is given by a service id rather than by its class.
 
 The command fails when a finding reaches the level given to <comment>--fail-on</comment>
 (warning by default), which makes it usable in a CI pipeline.
@@ -97,22 +108,30 @@ HELP
             return self::INVALID;
         }
 
+        $checks = array_merge(ConfigurationChecker::CHECKS, RouteChecker::CHECKS);
+
         /** @var list<string> $ignored */
         $ignored = $input->getOption('ignore');
         foreach ($ignored as $check) {
-            if ([] === self::filterChecks(ConfigurationChecker::CHECKS, [$check])) {
-                $io->error(\sprintf('Unknown check "%s". The checks are "%s".', $check, implode('", "', ConfigurationChecker::CHECKS)));
+            if ([] === self::filterChecks($checks, [$check])) {
+                $io->error(\sprintf('Unknown check "%s". The checks are "%s".', $check, implode('", "', $checks)));
 
                 return self::INVALID;
             }
         }
 
-        $findings = array_values(array_filter(
-            (new ConfigurationChecker())->check($this->config, $this->getSessionOptions()),
-            static function (Finding $finding) use ($ignored): bool {
-                return [] === self::filterChecks([$finding->getId()], $ignored);
-            }
-        ));
+        $findings = (new ConfigurationChecker())->check($this->config, $this->getSessionOptions());
+
+        // the routes are read unless every check of theirs is skipped
+        $routes = null;
+        if (null !== $this->router && RouteChecker::CHECKS !== self::filterChecks(RouteChecker::CHECKS, $ignored)) {
+            $routes = $this->router->getRouteCollection();
+            $findings = Finding::sortBySeverity(array_merge($findings, $this->routeChecker->check($this->config, $routes)));
+        }
+
+        $findings = array_values(array_filter($findings, static function (Finding $finding) use ($ignored): bool {
+            return [] === self::filterChecks([$finding->getId()], $ignored);
+        }));
 
         $failed = false;
         foreach ($findings as $finding) {
@@ -136,6 +155,14 @@ HELP
             'Skip with --ignore the checks of the headers set by the web server, a proxy or a CDN.',
         ]);
         $io->newLine();
+
+        $unread = null === $routes || !$output->isVerbose() ? [] : $this->routeChecker->findUnreadRoutes($routes);
+        if ([] !== $unread) {
+            $io->text('The controllers of these routes are not read: they are given by a service id rather than by their class, so the attributes they carry are not reviewed.');
+            $io->listing(array_map(static function (string $route, string $controller): string {
+                return OutputFormatter::escape(\sprintf('%s: %s', $route, $controller));
+            }, array_keys($unread), $unread));
+        }
 
         foreach ($findings as $finding) {
             $io->writeln(\sprintf(' <%s> %s </> <info>%s</info>', self::STYLES[$finding->getLevel()], strtoupper($finding->getLevel()), $finding->getId()));

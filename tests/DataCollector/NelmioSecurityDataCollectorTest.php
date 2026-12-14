@@ -13,12 +13,20 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\Tests\DataCollector;
 
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChange;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChanges;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\Filter;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\NoiseDetectorInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
 use Nelmio\SecurityBundle\DataCollector\NelmioSecurityDataCollector;
+use Nelmio\SecurityBundle\DependencyInjection\Configuration;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
+use Nelmio\SecurityBundle\SecurityCheck\RouteChecker;
+use Nelmio\SecurityBundle\Tests\SecurityCheck\Fixtures\RelaxingController;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -230,6 +238,170 @@ final class NelmioSecurityDataCollectorTest extends TestCase
         $this->assertSame('The bundle only sets headers on the main request.', array_column($collector->getHeaders(), 'hint', 'name')['Referrer-Policy']);
         $this->assertSame([], $collector->getRejectedCookies());
         $this->assertSame([], $collector->getIssuedCookies());
+    }
+
+    public function testItListsTheChangesOfThePolicy(): void
+    {
+        $request = Request::create('/');
+        $changes = PolicyChanges::of($request);
+        $changes->add(PolicyChange::add('img-src', ['https://img.example.org', 'https://cdn.example.org'], null, 'SecurityHeaders::addCspSource() in Controller.php:12'));
+        $changes->add(PolicyChange::set('upgrade-insecure-requests', true, PolicyChange::ENFORCE, '#[ContentSecurityPolicy] on Controller::show()'));
+        $changes->all()[0]->setOutcome(PolicyChange::ENFORCE, PolicyChange::APPLIED);
+
+        $collector = $this->collect($request, new Response(), self::settings(['csp' => true]));
+
+        $this->assertSame([
+            [
+                'origin' => 'SecurityHeaders::addCspSource() in Controller.php:12',
+                'operation' => 'add',
+                'directive' => 'img-src',
+                'value' => 'https://img.example.org https://cdn.example.org',
+                'outcomes' => [
+                    'enforce' => 'applied',
+                    'report' => 'Not applied: the response did not go through the Content Security Policy listener.',
+                ],
+            ],
+            [
+                'origin' => '#[ContentSecurityPolicy] on Controller::show()',
+                'operation' => 'set',
+                'directive' => 'upgrade-insecure-requests',
+                'value' => '',
+                'outcomes' => [
+                    'enforce' => 'Not applied: the response did not go through the Content Security Policy listener.',
+                ],
+            ],
+        ], $collector->getCspChanges());
+    }
+
+    public function testTheChangesOfAPolicyThatIsNotConfigured(): void
+    {
+        $request = Request::create('/');
+        PolicyChanges::of($request)->add(PolicyChange::add('img-src', 'https://img.example.org', PolicyChange::REPORT, 'csp_add_source() in page.html.twig'));
+
+        $collector = $this->collect($request, new Response());
+
+        $this->assertSame(['report' => 'The Content Security Policy is not configured (nelmio_security.csp).'], $collector->getCspChanges()[0]['outcomes']);
+    }
+
+    public function testItListsTheChangesOfTheOtherHeaders(): void
+    {
+        $request = Request::create('/');
+        $changes = HeaderChanges::of($request);
+        $changes->add(HeaderChange::frameOptions('SAMEORIGIN', '#[FrameOptions] on Controller::show()'));
+        $changes->add(HeaderChange::permission('camera', ['self', 'https://meet.example.org'], 'SecurityHeaders::setPermission() in Controller.php:12'));
+        $changes->add(HeaderChange::referrerPolicy(['no-referrer', 'same-origin'], '#[ReferrerPolicy] on Controller::show()'));
+        $changes->all()[0]->setOutcome(HeaderChange::APPLIED);
+
+        $collector = $this->collect($request, new Response(), self::settings(['clickjacking' => true, 'referrer_policy' => true]));
+
+        $this->assertSame([
+            [
+                'header' => 'X-Frame-Options',
+                'change' => 'SAMEORIGIN',
+                'origin' => '#[FrameOptions] on Controller::show()',
+                'outcome' => 'applied',
+            ],
+            [
+                'header' => 'Permissions-Policy',
+                'change' => 'camera=(self "https://meet.example.org")',
+                'origin' => 'SecurityHeaders::setPermission() in Controller.php:12',
+                'outcome' => 'The Permissions-Policy header is not configured (nelmio_security.permissions_policy).',
+            ],
+            [
+                'header' => 'Referrer-Policy',
+                'change' => 'no-referrer, same-origin',
+                'origin' => '#[ReferrerPolicy] on Controller::show()',
+                'outcome' => 'Not applied: the response did not go through the Referrer-Policy listener.',
+            ],
+        ], $collector->getHeaderChanges());
+        $this->assertSame([], $collector->getCspChanges());
+    }
+
+    public function testItNamesTheChangeThatRemovedTheFrameOptions(): void
+    {
+        $request = Request::create('/');
+        $change = HeaderChange::frameOptions('ALLOW', '#[FrameOptions] on Controller::widget()');
+        HeaderChanges::of($request)->add($change);
+        $change->setOutcome(HeaderChange::APPLIED);
+
+        $collector = $this->collect($request, new Response(), self::settings(['clickjacking' => true]));
+
+        $this->assertSame('The change made by #[FrameOptions] on Controller::widget() removed it.', array_column($collector->getHeaders(), 'hint', 'name')['X-Frame-Options']);
+    }
+
+    public function testASubRequestShowsNoChange(): void
+    {
+        $mainRequest = Request::create('/');
+        $subRequest = Request::create('/fragment');
+        PolicyChanges::of($subRequest)->add(PolicyChange::add('img-src', 'https://img.example.org', null, 'csp_add_source() in fragment.html.twig'));
+        HeaderChanges::of($subRequest)->add(HeaderChange::frameOptions('DENY', '#[FrameOptions] on Fragment::show()'));
+        $requestStack = new RequestStack();
+        $requestStack->push($mainRequest);
+        $requestStack->push($subRequest);
+
+        $collector = new NelmioSecurityDataCollector(self::settings(['csp' => true]), [], null, null, $requestStack);
+        $collector->collect($subRequest, new Response());
+        $collector->lateCollect();
+
+        $this->assertSame([], $collector->getCspChanges());
+        $this->assertSame([], $collector->getHeaderChanges());
+    }
+
+    public function testAResponseWithoutChange(): void
+    {
+        $collector = $this->collect(Request::create('/'), new Response(), self::settings(['csp' => true]));
+
+        $this->assertSame([], $collector->getCspChanges());
+        $this->assertSame([], $collector->getHeaderChanges());
+    }
+
+    public function testItReviewsTheRouteOfTheRequest(): void
+    {
+        $collector = $this->collectRoute(self::routeRequest('video', RelaxingController::class.'::addSource'));
+
+        $this->assertSame([
+            [
+                'id' => 'csp.routes',
+                'level' => 'info',
+                'message' => 'The route "video" ('.RelaxingController::class.'::addSource()) relaxes the Content Security Policy: frame-src now allows https://player.vimeo.com.',
+                'recommendation' => 'Make sure the page needs these sources, and allow them as precisely as it can.',
+            ],
+        ], array_values(array_filter($collector->getFindings(), static function (array $finding): bool {
+            return 'csp.routes' === $finding['id'];
+        })));
+    }
+
+    public function testTheFindingsOfTheRouteAreSortedWithTheOthers(): void
+    {
+        $collector = $this->collectRoute(self::routeRequest('invalid', RelaxingController::class.'::invalid'));
+
+        $findings = $collector->getFindings();
+        $this->assertSame(['error', 'csp.routes'], [$findings[0]['level'], $findings[0]['id']]);
+        $this->assertSame(1, $collector->getFindingCounts()['error']);
+    }
+
+    #[DataProvider('provideRequestsWithoutRouteReview')]
+    public function testOnlyTheRouteOfTheMainRequestIsReviewed(bool $subRequest, bool $routeName): void
+    {
+        $request = self::routeRequest($routeName ? 'video' : null, RelaxingController::class.'::addSource');
+        $requestStack = new RequestStack();
+        if ($subRequest) {
+            $requestStack->push(Request::create('/'));
+        }
+        $requestStack->push($request);
+
+        $collector = $this->collectRoute($request, $requestStack);
+
+        $this->assertNotContains('csp.routes', array_column($collector->getFindings(), 'id'));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function provideRequestsWithoutRouteReview(): iterable
+    {
+        yield 'a sub-request' => [true, true];
+        yield 'a request without route' => [false, false];
     }
 
     public function testItFindsTheRejectedSignedCookies(): void
@@ -520,6 +692,33 @@ final class NelmioSecurityDataCollectorTest extends TestCase
     {
         $collector = new NelmioSecurityDataCollector($settings ?? self::settings(), [], null, $filter, null, $dumpDataCollector);
         $collector->collect($request, $response);
+        $collector->lateCollect();
+
+        return $collector;
+    }
+
+    private static function routeRequest(?string $route, string $controller): Request
+    {
+        $request = Request::create('/');
+        $request->attributes->set('_controller', $controller);
+        if (null !== $route) {
+            $request->attributes->set('_route', $route);
+        }
+
+        return $request;
+    }
+
+    /**
+     * Collects a request with a configuration whose policy the RelaxingController fixture relaxes.
+     */
+    private function collectRoute(Request $request, ?RequestStack $requestStack = null): NelmioSecurityDataCollector
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'csp' => ['enforce' => ['default-src' => ['self'], 'frame-src' => ['https://www.youtube.com']]],
+        ]]);
+
+        $collector = new NelmioSecurityDataCollector(self::settings(['csp' => true]), $config, null, null, $requestStack, null, new RouteChecker());
+        $collector->collect($request, new Response());
         $collector->lateCollect();
 
         return $collector;

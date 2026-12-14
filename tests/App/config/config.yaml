@@ -105,3 +105,14 @@ nelmio_security:
       fullscreen: ['self', 'https://trusted-domain.com']
       # Block USB access completely
       usb: []
+
+services:
+  Nelmio\SecurityBundle\Tests\App\Controller\ContentSecurityPolicyServiceAction:
+    autowire: true
+    public: true
+  Nelmio\SecurityBundle\Tests\App\Controller\HeaderServiceAction:
+    autowire: true
+    public: true
+  Nelmio\SecurityBundle\Tests\App\Controller\CspAddSourceTemplateAction:
+    autowire: true
+    public: true
