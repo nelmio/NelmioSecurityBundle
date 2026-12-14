@@ -45,13 +45,13 @@ final class ShaComputer implements ShaComputerInterface
     public function computeForStyle(string $html): string
     {
         if (1 !== preg_match_all('/<style[^>]*+>/i', $html, $m)) {
-            throw new \InvalidArgumentException('Invalid script, you should use a single <style> tag.');
+            throw new \InvalidArgumentException('Invalid style, you should use a single <style> tag.');
         }
 
         preg_match('/^\s*+<style[^>]*+>((?s).*)<\/style>\s*+$/i', $html, $matches);
 
         if (!isset($matches[1])) {
-            throw new \InvalidArgumentException('Invalid script, no <style> tag found.');
+            throw new \InvalidArgumentException('Invalid style, no <style> tag found.');
         }
 
         return $this->compute($matches[1]);
