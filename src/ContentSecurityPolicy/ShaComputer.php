@@ -76,7 +76,12 @@ final class ShaComputer implements ShaComputerInterface
 
     private function compute(string $data): string
     {
-        return \sprintf('%s-%s', $this->type, base64_encode($this->computeHash($data)));
+        return \sprintf('%s-%s', $this->type, base64_encode($this->computeHash($this->textAsParsedByBrowser($data))));
+    }
+
+    private function textAsParsedByBrowser(string $rawText): string
+    {
+        return str_replace(["\r\n", "\r", "\0"], ["\n", "\n", "\u{FFFD}"], $rawText);
     }
 
     private function computeHash(string $data): string
