@@ -13,11 +13,16 @@ declare(strict_types=1);
 
 namespace Nelmio\SecurityBundle\DataCollector;
 
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChange;
+use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyChanges;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Exception\ExceptionInterface;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Filter\Filter;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChange;
+use Nelmio\SecurityBundle\HeaderChange\HeaderChanges;
 use Nelmio\SecurityBundle\SecurityCheck\ConfigurationChecker;
 use Nelmio\SecurityBundle\SecurityCheck\Finding;
+use Nelmio\SecurityBundle\SecurityCheck\RouteChecker;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -43,6 +48,8 @@ use Symfony\Component\HttpKernel\DataCollector\LateDataCollectorInterface;
  * @phpstan-import-type HeaderState from SecuritySnapshot
  * @phpstan-import-type ViolationReport from SecuritySnapshot
  * @phpstan-import-type FindingData from SecuritySnapshot
+ * @phpstan-import-type CspChange from SecuritySnapshot
+ * @phpstan-import-type HeaderChangeData from SecuritySnapshot
  * @phpstan-import-type RawHeader from ResponseAnalyzer
  * @phpstan-import-type CookieFlags from ResponseAnalyzer
  * @phpstan-import-type Analysis from ResponseAnalyzer
@@ -96,6 +103,7 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
     private ?Filter $cspReportFilter;
     private ?RequestStack $requestStack;
     private ?DumpDataCollector $dumpDataCollector;
+    private RouteChecker $routeChecker;
 
     /**
      * The response of the last request collected, read again once the
@@ -119,7 +127,8 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         ?ParameterBagInterface $parameters = null,
         ?Filter $cspReportFilter = null,
         ?RequestStack $requestStack = null,
-        ?DumpDataCollector $dumpDataCollector = null
+        ?DumpDataCollector $dumpDataCollector = null,
+        ?RouteChecker $routeChecker = null
     ) {
         $this->settings = $settings;
         $this->config = $config;
@@ -127,6 +136,7 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         $this->cspReportFilter = $cspReportFilter;
         $this->requestStack = $requestStack;
         $this->dumpDataCollector = $dumpDataCollector;
+        $this->routeChecker = $routeChecker ?? new RouteChecker();
     }
 
     public function collect(Request $request, Response $response, ?\Throwable $exception = null): void
@@ -152,12 +162,17 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         if ([] === $snapshot->policies['enforce'] && [] === $snapshot->policies['report']) {
             $snapshot->cspSkipReason = $this->explainMissingPolicy($request, $response, $mainRequest);
         }
+        $snapshot->cspChanges = $mainRequest ? $this->collectCspChanges($request) : [];
+        $snapshot->headerChanges = $mainRequest ? $this->collectHeaderChanges($request) : [];
         $snapshot->signedCookieNames = $this->settings['signed_cookies'];
         $snapshot->rejectedCookies = $mainRequest ? $this->collectRejectedCookies($request) : [];
         $snapshot->reports = $this->collectReports($request);
         $snapshot->findings = array_map(
             static fn (Finding $finding): array => $finding->toArray(),
-            (new ConfigurationChecker())->check($this->config, $this->getSessionOptions())
+            Finding::sortBySeverity(array_merge(
+                (new ConfigurationChecker())->check($this->config, $this->getSessionOptions()),
+                $this->checkRoute($request, $mainRequest)
+            ))
         );
 
         $this->data = ['snapshot' => $snapshot];
@@ -336,6 +351,28 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
     }
 
     /**
+     * The changes made to the Content Security Policy of the response, by an attribute, the
+     * SecurityHeaders service or a Twig function, with their outcome in each policy.
+     *
+     * @return list<CspChange>
+     */
+    public function getCspChanges(): array
+    {
+        return $this->getSnapshot()->cspChanges;
+    }
+
+    /**
+     * The changes made to the Permissions-Policy, X-Frame-Options and Referrer-Policy headers of
+     * the response, by an attribute or the SecurityHeaders service, with their outcome.
+     *
+     * @return list<HeaderChangeData>
+     */
+    public function getHeaderChanges(): array
+    {
+        return $this->getSnapshot()->headerChanges;
+    }
+
+    /**
      * The sources of the given type in the policies of the response, without duplicates.
      *
      * @param 'nonce'|'hash' $type
@@ -419,6 +456,21 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
         }
 
         return $counts;
+    }
+
+    /**
+     * The relaxations the attributes of the controller of the request make, as nelmio:security:check lists them.
+     *
+     * @return list<Finding>
+     */
+    private function checkRoute(Request $request, bool $mainRequest): array
+    {
+        $route = $request->attributes->get('_route');
+        if (!$mainRequest || !\is_string($route)) {
+            return [];
+        }
+
+        return $this->routeChecker->checkRoute($this->config, $route, $request->attributes->get('_controller'));
     }
 
     private function getSnapshot(): SecuritySnapshot
@@ -524,9 +576,18 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
                     ? 'No directive is configured under csp.report.'
                     : $this->explainMissingPolicy($request, $response, $mainRequest);
             case 'X-Frame-Options':
-                return $response->isRedirection()
-                    ? 'Not sent on redirects.'
-                    : 'No clickjacking.paths rule set it for this path, or an ALLOW rule removed it.';
+                if ($response->isRedirection()) {
+                    return 'Not sent on redirects.';
+                }
+
+                $changes = HeaderChanges::find($request);
+                foreach (null !== $changes ? $changes->all() : [] as $change) {
+                    if (HeaderChange::FRAME_OPTIONS === $change->getHeader() && HeaderChange::APPLIED === $change->getOutcome()) {
+                        return \sprintf('The change made by %s removed it.', $change->getOrigin());
+                    }
+                }
+
+                return 'No clickjacking.paths rule set it for this path, or an ALLOW rule removed it.';
             case 'X-Content-Type-Options':
                 return $response->isRedirection() ? 'Not sent on redirects.' : null;
             case 'Permissions-Policy':
@@ -538,6 +599,72 @@ final class NelmioSecurityDataCollector extends DataCollector implements LateDat
             default:
                 return null;
         }
+    }
+
+    /**
+     * @return list<CspChange>
+     */
+    private function collectCspChanges(Request $request): array
+    {
+        $changes = PolicyChanges::find($request);
+        if (null === $changes) {
+            return [];
+        }
+
+        // Without a policy, no listener applied the changes
+        $unapplied = ($this->settings['features']['csp'] ?? false)
+            ? 'Not applied: the response did not go through the Content Security Policy listener.'
+            : 'The Content Security Policy is not configured (nelmio_security.csp).';
+
+        $collected = [];
+        foreach ($changes->all() as $change) {
+            $outcomes = [];
+            foreach ($change->getPolicies() as $policy) {
+                $outcomes[$policy] = $change->getOutcomes()[$policy] ?? $unapplied;
+            }
+
+            $value = PolicyChange::ADD === $change->getOperation() ? implode(' ', $change->getSources()) : $change->getValue();
+
+            $collected[] = [
+                'origin' => $change->getOrigin(),
+                'operation' => $change->getOperation(),
+                'directive' => $change->getDirective(),
+                'value' => true === $value ? '' : $value,
+                'outcomes' => $outcomes,
+            ];
+        }
+
+        return $collected;
+    }
+
+    /**
+     * @return list<HeaderChangeData>
+     */
+    private function collectHeaderChanges(Request $request): array
+    {
+        $changes = HeaderChanges::find($request);
+        if (null === $changes) {
+            return [];
+        }
+
+        $collected = [];
+        foreach ($changes->all() as $change) {
+            $header = $change->getHeader();
+            $feature = self::HEADERS[$header];
+            // Without the feature, no listener applied the change
+            $outcome = $change->getOutcome() ?? (($this->settings['features'][$feature] ?? false)
+                ? \sprintf('Not applied: the response did not go through the %s listener.', $header)
+                : \sprintf('The %s header is not configured (nelmio_security.%s).', $header, $feature));
+
+            $collected[] = [
+                'header' => $header,
+                'change' => $change->describe(),
+                'origin' => $change->getOrigin(),
+                'outcome' => $outcome,
+            ];
+        }
+
+        return $collected;
     }
 
     /**

@@ -34,6 +34,8 @@ final class PermissionsPolicyListenerTest extends ListenerTestCase
     public static function provideVariousConfigs(): iterable
     {
         yield [null, new PermissionsPolicyListener([])];
+        // Every feature of the configuration left out
+        yield ['', new PermissionsPolicyListener(['camera' => null, 'microphone' => null])];
         yield ['camera=()', new PermissionsPolicyListener(['camera' => []])];
         yield ['camera=(self)', new PermissionsPolicyListener(['camera' => ['self']])];
         yield ['camera=(*)', new PermissionsPolicyListener(['camera' => ['*']])];
@@ -52,6 +54,16 @@ final class PermissionsPolicyListenerTest extends ListenerTestCase
         $response = $this->callListener($listener, '/', false);
 
         $this->assertNull($response->headers->get('Permissions-Policy'));
+    }
+
+    public function testAnExistingHeaderIsKept(): void
+    {
+        $response = new Response();
+        $response->headers->set('Permissions-Policy', 'camera=(self)');
+
+        (new PermissionsPolicyListener(['camera' => [], 'microphone' => []]))->onKernelResponse($this->createResponseEvent(Request::create('/'), true, $response));
+
+        $this->assertSame(['camera=(self)'], $response->headers->all('permissions-policy'));
     }
 
     private function callListener(PermissionsPolicyListener $listener, string $path, bool $mainReq): Response

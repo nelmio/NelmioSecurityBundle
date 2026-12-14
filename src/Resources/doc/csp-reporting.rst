@@ -39,7 +39,9 @@ Declare a route for it, with the path used in ``report-uri``:
 
 ``report-uri`` is deprecated in favor of the ``report-to`` directive, which takes the
 name of an endpoint declared in the ``Reporting-Endpoints`` header (see `Reporting API`_).
-Declare the endpoints under ``reporting_endpoints`` and the bundle sends that header:
+Declare the endpoints under ``reporting_endpoints`` and the bundle sends that header. The
+route above receives the reports of both directives: give its path as the URL of the
+endpoint, no other route or controller is needed:
 
 .. code-block:: yaml
 
@@ -74,6 +76,16 @@ The above configuration sends the following headers:
 * The ``Reporting-Endpoints`` header goes on every main response, redirects and responses
   that are not HTML included: ``csp.hosts``, ``csp.content_types`` and ``csp.request_matcher``
   only restrict the policy. The header is harmless where no policy names its endpoints.
+* Browsers only send reports to an endpoint served over HTTPS, or from ``localhost``: they
+  ignore the others, and resolve a path against the URL of the page. On a site served over
+  plain HTTP, the browsers that support ``report-to`` therefore send no report at all; only
+  the others still send theirs, to ``report-uri``.
+* The Reporting API sends its reports as CORS requests. To an endpoint on another origin
+  than the page, a subdomain included, the browser first sends a preflight ``OPTIONS``
+  request, which the route above refuses: the reports are lost. Keep the endpoint on the
+  origin of your pages, as a path, or allow ``POST`` requests with a ``Content-Type`` header
+  from these origins on its route, e.g. with NelmioCorsBundle. The reports sent to
+  ``report-uri`` are not concerned: they need no preflight.
 
 The ``ContentSecurityPolicyController`` accepts both formats on the same route: the
 single report sent to ``report-uri``, and the batches of reports the Reporting API sends
@@ -102,10 +114,8 @@ brings is cut the same way.
     so that a configuration written for 3.10 keeps working. It changes nothing, since every report is
     reduced this way, and ``false`` is refused. You can remove it: a later 4.x version deprecates it.
 
-To collect the reports with a controller of your own, ``Report::allFromRequest()`` reads both
-formats and returns the CSP violations of the request, ``Report::fromRequest()`` returns the first
-one only, and ``Report::fromReportingApiBody()`` creates a report from the ``body`` of a single
-Reporting API report.
+To collect the reports with a controller of your own, or the reports of the other types, see
+`Using your own endpoint`_.
 
 This part of the configuration helps to filter noise collected by this endpoint:
 
@@ -164,5 +174,103 @@ fills your logs with reports you know to be harmless, drop them with ``dismiss``
 
 The ``browser_bugs`` filter drops the violations triggered by the extensions of Chrome, Firefox and
 Safari, and by the ``view-source`` page of Firefox.
+
+Using your own endpoint
+-----------------------
+
+A policy only names its endpoint: the browsers post their reports to the URL declared for it, whatever
+handles that URL. The ``ContentSecurityPolicyController`` is one choice among three:
+
+* Keep the controller of the bundle, and listen to the ``ReportEvent`` it dispatches to do more with each
+  CSP violation, such as storing it. The filters have already dropped the noise, and the violation is
+  logged as well:
+
+  .. code-block:: php
+
+      use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\ReportEvent;
+      use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+
+      #[AsEventListener]
+      final class CspViolationListener
+      {
+          public function __invoke(ReportEvent $event): void
+          {
+              $report = $event->getReport();
+              // $report->getDirective(), $report->getUri(), $report->getData()…
+          }
+      }
+
+* Send the reports to a collection service, with the absolute URL it gives you. The service must accept
+  the CORS preflight requests of the browsers, as explained above. If it gives another URL for the
+  reports sent to ``report-uri``, set ``report-uri`` as well:
+
+  .. code-block:: yaml
+
+      # config/packages/nelmio_security.yaml
+      nelmio_security:
+          reporting_endpoints:
+              csp-endpoint: https://reports.example.com/csp
+          csp:
+              enforce:
+                  report-to: csp-endpoint
+                  report-uri: https://reports.example.com/csp-legacy
+                  default-src: ['self']
+
+* Handle the reports in a controller of your own, with the path of its route as the URL. The filters,
+  the ``ReportEvent`` and the log of the bundle are then left out:
+
+  .. code-block:: php
+
+      use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Exception\ExceptionInterface;
+      use Nelmio\SecurityBundle\ContentSecurityPolicy\Violation\Report;
+      use Symfony\Component\HttpFoundation\Request;
+      use Symfony\Component\HttpFoundation\Response;
+      use Symfony\Component\Routing\Attribute\Route;
+
+      final class ReportController
+      {
+          #[Route('/my-reports', methods: ['POST'])]
+          public function __invoke(Request $request): Response
+          {
+              try {
+                  $reports = Report::allOfTypesFromRequest($request);
+              } catch (ExceptionInterface $e) {
+                  return new Response('', $e->getCode()); // 400, 411 or 413
+              }
+
+              foreach ($reports as $report) {
+                  if ('csp-violation' === $report->getType()) {
+                      // $report->getDirective(), $report->getUri(), $report->getData()…
+                  } else {
+                      // $report->getUrl(), $report->getBody()…
+                  }
+              }
+
+              return new Response('', 204);
+          }
+      }
+
+``Report::allFromRequest()`` reads both formats and returns the CSP violations of the request,
+``Report::fromRequest()`` returns the first one only, and ``Report::fromReportingApiBody()`` creates a
+report from the ``body`` of a single ``csp-violation`` report.
+
+``Report::allOfTypesFromRequest()`` also returns the reports of the other types the Reporting API sends
+to the same endpoints:
+
+* ``coep`` and ``coop``, the violations of the :doc:`cross-origin isolation </cross-origin-isolation>`
+  policies;
+* ``integrity-violation``, the resources an ``Integrity-Policy`` header blocks or would block;
+* ``permissions-policy-violation`` and ``potential-permissions-policy-violation``, sent for the
+  ``Permissions-Policy`` header;
+* ``deprecation``, ``intervention`` and ``crash``, which the browsers send to the endpoint named
+  ``default``.
+
+Its second argument lists the types to return, all of them when it is left out; a type outside this
+list is refused. The reports of other types, such as ``network-error``, are ignored, and a request is
+read up to its first 100 reports. ``getType()`` returns the type of a report, ``getUrl()`` the URL of
+the page it comes from, and ``getBody()`` the fields of its body, under the names its specification
+gives them (``blockedURL``, ``disposition``…). Only these fields are kept, when their value has the
+expected type, with string values cut at 8192 bytes. A CSP violation has no body: its fields are given by
+``getData()`` and its getters, which return ``null`` for the other types.
 
 .. _`Reporting API`: https://www.w3.org/TR/reporting-1/

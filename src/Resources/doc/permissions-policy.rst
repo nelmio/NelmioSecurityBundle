@@ -62,6 +62,11 @@ The above configuration would generate the following header:
 
     Permissions-Policy: fullscreen=(self), camera=(), microphone=(self), geolocation=(*), payment=(self "https://payments.example.com")
 
+A ``Permissions-Policy`` header already set on the response is left untouched, so a controller can give
+one page another policy, such as ``camera=(self)`` on a video call page. The header it sets replaces the
+whole configured policy: list every feature in it, or change the features one by one as described in
+`Changing the header of a response`_. Before 3.10, the configured policy replaced it.
+
 Supported directive values:
 
 * ``~`` or ``null`` to disable the directive entirely (default)
@@ -153,5 +158,38 @@ xr_spatial_tracking            self
 
     Some directive names are experimental and may not be supported by all browsers.
     Using unsupported directives will generate console warnings in browsers like Chrome.
+
+Changing the header of a response
+---------------------------------
+
+A video call page needs the camera and the microphone that the rest of your site disables. Allow them on
+that page with an attribute on its controller, a class or a method:
+
+.. code-block:: php
+
+    use Nelmio\SecurityBundle\Attribute\PermissionsPolicy;
+
+    #[PermissionsPolicy(['camera' => ['self'], 'microphone' => ['self']])]
+    public function call(): Response
+    {
+        // ...
+    }
+
+Or with the ``Nelmio\SecurityBundle\SecurityHeaders`` service, when the allowlist depends on the request:
+
+.. code-block:: php
+
+    $securityHeaders->setPermission('camera', ['self', $room->getProviderOrigin()]);
+
+Each change replaces the allowlist of one feature, and the other features keep their configured
+allowlist. A feature is written as in the header (``display-capture``) or as in the configuration
+(``display_capture``). An allowlist holds ``*``, ``self``, ``src`` or origins, or is empty to disable the
+feature; ``default``, ``null`` and the features the bundle does not know are refused. The last change of a
+feature wins: the attribute of the method replaces that of the class.
+
+The change is not applied when ``permissions_policy`` is not enabled, or when the response already carries
+a ``Permissions-Policy`` header. With ``permissions_policy`` enabled and no ``policies``, the header lists
+the features changed for the response. The :doc:`profiler </web-profiler>` lists the changes made for each
+response, and why one was not applied.
 
 .. _`permissions policy`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy

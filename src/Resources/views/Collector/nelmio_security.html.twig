@@ -316,6 +316,36 @@
                     </table>
                 {% endif %}
 
+                {% if collector.headerChanges is not empty %}
+                    <h3>Changes made for this response</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Header</th>
+                                <th scope="col">Change</th>
+                                <th scope="col">Made by</th>
+                                <th scope="col">Outcome</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for change in collector.headerChanges %}
+                                <tr>
+                                    <th>{{ change.header }}</th>
+                                    <td><code>{{ change.change }}</code></td>
+                                    <td>{{ change.origin }}</td>
+                                    <td>
+                                        {% if change.outcome == 'applied' %}
+                                            <span class="label status-success">applied</span>
+                                        {% else %}
+                                            <span class="label status-warning">not applied</span> {{ change.outcome }}
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+
                 <h3>Warnings</h3>
                 {% if analysis.warnings is empty %}
                     <div class="empty">
@@ -406,7 +436,7 @@
             </div>
         </div>
 
-        <div class="tab {{ csp_mode == 'none' and not collector.isFeatureEnabled('csp') ? 'disabled' }}">
+        <div class="tab {{ csp_mode == 'none' and not collector.isFeatureEnabled('csp') and collector.cspChanges is empty ? 'disabled' }}">
             <h3 class="tab-title">Content Security Policy</h3>
 
             <div class="tab-content">
@@ -458,6 +488,39 @@
                     {% endfor %}
 
                     <p class="text-muted">Green: nonces and hashes. Red: weakening keywords. The debug toolbar may add its own nonces.</p>
+                {% endif %}
+
+                {% if collector.cspChanges is not empty %}
+                    <h3>Changes made for this response</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Change</th>
+                                <th scope="col">Made by</th>
+                                <th scope="col">Outcome</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for change in collector.cspChanges %}
+                                <tr>
+                                    <td><code>{{ change.operation }} {{ change.directive }}{{ change.value is not empty ? ' ' ~ change.value }}</code></td>
+                                    <td>{{ change.origin }}</td>
+                                    <td>
+                                        {% for policy, outcome in change.outcomes %}
+                                            <div>
+                                                {{ policy == 'enforce' ? 'Enforced' : 'Report only' }}:
+                                                {% if outcome == 'applied' %}
+                                                    <span class="label status-success">applied</span>
+                                                {% else %}
+                                                    <span class="label status-warning">not applied</span> {{ outcome }}
+                                                {% endif %}
+                                            </div>
+                                        {% endfor %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 {% endif %}
 
                 {% set restrictions = collector.cspRestrictions %}
@@ -527,7 +590,7 @@
 
             <div class="tab-content">
                 <p class="text-muted">
-                    <code>nelmio:security:check</code> for this environment. For production: <code>bin/console nelmio:security:check --env=prod</code>.
+                    <code>nelmio:security:check</code> for this environment, and for the route of this request. For production: <code>bin/console nelmio:security:check --env=prod</code>.
                 </p>
 
                 {% if collector.findings is empty %}

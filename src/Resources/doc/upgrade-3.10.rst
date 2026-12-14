@@ -64,6 +64,13 @@ Changes in behavior
   deprecated (see below). Calls with positional arguments work as before. A call with named arguments
   must use the new names, and a class extending ``ConfigurationDirectiveSetBuilder`` that overrides
   ``create()`` must declare it as ``create($config, $kind, ?string $legacyKind = null): self``.
+* A ``Referrer-Policy``, ``Permissions-Policy``, ``Cross-Origin-Embedder-Policy``,
+  ``Cross-Origin-Opener-Policy`` (or their ``-Report-Only`` variants), ``Cross-Origin-Resource-Policy`` or
+  ``X-Content-Type-Options`` header that the response already carries is no longer replaced by the
+  configured one, as was already the case for ``Content-Security-Policy``, ``X-Frame-Options``,
+  ``Strict-Transport-Security`` and ``Reporting-Endpoints``. A header set by your controller, or by a
+  listener of your application that runs before the bundle's, is now sent instead of the configured one:
+  remove it where the configured value should apply.
 
 New features
 ------------
@@ -76,8 +83,9 @@ New features
 * The ``reporting_endpoints`` option sends the ``Reporting-Endpoints`` header, whose endpoints the
   ``report-to`` directive and the ``report_to`` option of ``cross_origin_isolation`` name. The report
   endpoint accepts the batches of reports of the Reporting API. See :doc:`/csp-reporting`.
-* The ``nelmio:security:check`` command reviews the configuration against a baseline of security headers.
-  See :doc:`/security-check`.
+* The ``nelmio:security:check`` command reviews the configuration against a baseline of security headers,
+  and lists the routes whose controller relaxes a policy with one of the attributes below. See
+  :doc:`/security-check`.
 * The ``csp.nonce.shared`` option, set to ``false``, gives scripts and styles distinct nonces. See
   :doc:`/csp-inline-scripts`.
 * The ``csp.report_endpoint.known_fields_only`` option reduces the reports sent to ``report-uri`` to the
@@ -90,6 +98,15 @@ New features
   longer needed.
 * A panel of the Symfony profiler shows the security headers, with an indicative grade, the Content
   Security Policy, the signed cookies and the violation reports of each request. See :doc:`/web-profiler`.
+* A page can add sources to its Content Security Policy, or set a directive, with the
+  ``#[ContentSecurityPolicy]`` attribute on its controller (Symfony 6.2 or later), the
+  ``Nelmio\SecurityBundle\SecurityHeaders`` service, or the ``csp_add_source()`` Twig function. See
+  :doc:`/content-security-policy`.
+* A page can change its ``Permissions-Policy``, ``X-Frame-Options`` and ``Referrer-Policy`` headers with
+  the ``#[PermissionsPolicy]``, ``#[FrameOptions]`` and ``#[ReferrerPolicy]`` attributes on its controller
+  (Symfony 6.2 or later), or the ``setPermission()``, ``setFrameOptions()`` and ``setReferrerPolicy()``
+  methods of the ``SecurityHeaders`` service. See :doc:`/permissions-policy`, :doc:`/clickjacking` and
+  :doc:`/referrer-policy`.
 
 Deprecations
 ------------

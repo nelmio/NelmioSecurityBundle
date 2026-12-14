@@ -132,16 +132,7 @@ final class ConfigurationChecker
             }
         }
 
-        $sorted = [];
-        foreach (Finding::LEVELS as $level) {
-            foreach ($findings as $finding) {
-                if ($level === $finding->getLevel()) {
-                    $sorted[] = $finding;
-                }
-            }
-        }
-
-        return $sorted;
+        return Finding::sortBySeverity($findings);
     }
 
     /**

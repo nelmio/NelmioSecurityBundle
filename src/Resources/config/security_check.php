@@ -21,6 +21,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             ->args([
                 [], // the configuration of the bundle, set by the extension
                 (new ReferenceConfigurator('parameter_bag'))->nullOnInvalid(),
+                (new ReferenceConfigurator('router'))->nullOnInvalid(),
             ])
             ->tag('console.command', [
                 'command' => SecurityCheckCommand::NAME,

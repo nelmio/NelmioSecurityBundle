@@ -40,6 +40,16 @@ class ContentTypeListenerTest extends ListenerTestCase
         );
     }
 
+    public function testAnExistingHeaderIsKept(): void
+    {
+        $response = new Response();
+        $response->headers->set('X-Content-Type-Options', 'NoSniff');
+
+        (new ContentTypeListener(true))->onKernelResponse($this->createResponseEvent(Request::create('/'), true, $response));
+
+        $this->assertSame(['NoSniff'], $response->headers->all('x-content-type-options'));
+    }
+
     private function callListener(ContentTypeListener $listener, string $path, bool $mainReq): Response
     {
         $request = Request::create($path);

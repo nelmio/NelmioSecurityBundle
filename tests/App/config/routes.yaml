@@ -74,3 +74,29 @@ test_report_combined:
   path: /test-report-combined
   defaults:
     _controller: Nelmio\SecurityBundle\Tests\App\Controller\HomepageAction
+
+csp_changes_attribute:
+  path: /csp/changes/attribute
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\ContentSecurityPolicyAttributeAction
+
+csp_changes_service:
+  path: /csp/changes/service
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\ContentSecurityPolicyServiceAction
+
+csp_changes_template:
+  path: /csp/changes/template
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\CspAddSourceTemplateAction
+
+header_changes_attribute:
+  path: /header/changes/attribute
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HeaderAttributesAction
+
+# Under a DENY rule of clickjacking.paths
+header_changes_service:
+  path: /clickjacking/deny/header-changes
+  defaults:
+    _controller: Nelmio\SecurityBundle\Tests\App\Controller\HeaderServiceAction

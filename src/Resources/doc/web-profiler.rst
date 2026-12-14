@@ -25,13 +25,17 @@ disabled. For each request, the "Nelmio Security" panel shows:
   and the keywords that weaken it, such as ``'unsafe-inline'`` or ``'unsafe-eval'``, in red. When no policy
   is sent, the panel says why: a redirect, the ``hosts``, ``content_types`` or ``request_matcher`` options,
   or the output of ``dump()`` (see :doc:`/csp-inline-scripts`);
+* the changes the page made to its policy, with the ``#[ContentSecurityPolicy]`` attribute, the
+  ``SecurityHeaders`` service or the ``csp_add_source()`` Twig function: what made each change, and why a
+  change was not applied (see :doc:`/content-security-policy`). The changes made to ``Permissions-Policy``,
+  ``X-Frame-Options`` and ``Referrer-Policy`` are listed with the security headers;
 * the :doc:`signed cookies </signed-cookies>` the response issues, and the ones the browser sent with a
   missing or invalid signature, which the application never sees;
 * on a request to the :doc:`report endpoint </csp-reporting>`, the violation reports it carried, and
   whether each one was logged or dismissed as noise;
 * the findings of the :doc:`nelmio:security:check </security-check>` command, for the configuration of the
-  current environment. Production often has another configuration: run the command with ``--env=prod``
-  to review it.
+  current environment, and for the route of the request: whether the attributes of its controller relax a
+  policy. Production often has another configuration: run the command with ``--env=prod`` to review it.
 
 The toolbar shows the grade, or the number of security headers on a redirect, and turns yellow when the
 policy is missing or a signed cookie was rejected.
