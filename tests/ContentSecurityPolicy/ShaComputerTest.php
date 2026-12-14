@@ -50,6 +50,9 @@ class ShaComputerTest extends TestCase
             [$md, "<script crossorigin=\"anonymous\">console.log('hello world!');</script>"],
             [$md, "<SCRIPT>console.log('hello world!');</SCRIPT>"],
             [$md, "<SCRIPT crossorigin=\"anonymous\">console.log('hello world!');</SCRIPT>"],
+            [$mdMultiline, "\r\n            <script>\r\n            console.log('hello world!');\r\n            </script>\r\n\r\n            "],
+            [$mdMultiline, "\r            <script>\r            console.log('hello world!');\r            </script>\r\r            "],
+            ['sha256-LLM6WuImTpLzD95GkpqFRbwb2Gm8LY/JnJI3z/19j3M=', "<script>console.log('hello world!');//\0</script>"],
         ];
     }
 
@@ -81,6 +84,9 @@ class ShaComputerTest extends TestCase
             [$md, '<style type="text/css">body { background-color: black; }</style>'],
             [$md, '<STYLE>body { background-color: black; }</STYLE>'],
             [$md, '<STYLE crossorigin="anonymous">body { background-color: black; }</STYLE>'],
+            [$mdMultiline, "\r\n            <style>\r\n                body {\r\n                    background-color: black;\r\n                }\r\n            </style>\r\n\r\n            "],
+            [$mdMultiline, "\r            <style>\r                body {\r                    background-color: black;\r                }\r            </style>\r\r            "],
+            ['sha256-DLqnABHkhYvihZ/qEYxUvg5TkF8Aa2Qz8lRIevpJTxo=', "<style>body { background-color: black; }/*\0*/</style>"],
         ];
     }
 
