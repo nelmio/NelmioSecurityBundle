@@ -98,12 +98,13 @@ class ShaComputerTest extends TestCase
     /**
      * @dataProvider provideInvalidStyleCode
      */
-    public function testComputeStyleShouldFail(string $code): void
+    public function testComputeStyleShouldFail(string $code, string $message): void
     {
-        $this->expectException('InvalidArgumentException');
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
 
         $shaComputer = new ShaComputer('sha256');
-        $shaComputer->computeForScript($code);
+        $shaComputer->computeForStyle($code);
     }
 
     public static function provideInvalidScriptCode(): array
@@ -119,10 +120,10 @@ class ShaComputerTest extends TestCase
     public static function provideInvalidStyleCode(): array
     {
         return [
-            [' <style> </style> <style> </style> '],
-            [' <style>'],
-            [''],
-            [' <style></style'],
+            [' <style> </style> <style> </style> ', 'Invalid style, you should use a single <style> tag.'],
+            [' <style>', 'Invalid style, no <style> tag found.'],
+            ['', 'Invalid style, you should use a single <style> tag.'],
+            [' <style></style', 'Invalid style, no <style> tag found.'],
         ];
     }
 }
